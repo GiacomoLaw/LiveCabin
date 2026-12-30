@@ -22,7 +22,7 @@ Moving off before boarding or loading is done puts everyone and everything in pl
 
 **Check for updates** is on the first screen, beside the version. The app also looks once as it opens and says so if there is a new one, but only installs it when you press **Update now**: it then downloads it from this repository's releases, checks it against the SHA-256 GitHub has for it, and opens again with your flight where it was. Keep `LiveCabin.exe` in a folder of your own (not Program Files), as it replaces itself.
 
-To publish a version: raise `<Version>` in `src/App/App.csproj`, build, and make a GitHub release tagged `v<version>` with `LiveCabin.exe` attached. The first line of its notes is shown in the app.
+To publish a version: raise `<Version>` in `src/App/App.csproj`, then on GitHub choose Actions, Release, Run workflow, and say what changed in a line, which is shown in the app. It tests, builds and opens the app on Windows first, and releases nothing if any of that fails. By hand instead: build, and make a release tagged `v<version>` with `LiveCabin.exe` attached.
 
 ## What it needs
 
