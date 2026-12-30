@@ -77,3 +77,7 @@ For flight simulation only. Not connected with or endorsed by British Airways, A
 ## What passengers do
 
 Each has habits of their own, stays with a film or a book for as long as people do, looks up now and then, and goes back to it after a meal or a trip to the toilet. They sleep by the clock where the aircraft is. How often they get up is set against a [study of 1,540 passengers on ten flights](https://pmc.ncbi.nlm.nih.gov/articles/PMC5889623): on four hours in the air about two in five never leave their seat, and those by the window get up least. A test holds it to that.
+
+## Long flights
+
+On the 777s First and Club are served by hand from the galley, and so is First on the 747: a welcome drink before the doors close, canapés, dinner course by course, coffee, and a meal before landing. Everybody else has the trolleys. On flights of more than five hours the lights and the blinds go down once all have eaten, half of the crew at a time go to rest, in First the crew make up the bed, and the lights come up slowly before the last meal. It is in `web/js/longhaul.js`.

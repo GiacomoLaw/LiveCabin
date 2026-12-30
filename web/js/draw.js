@@ -3,8 +3,9 @@
 import { FIGURES } from "./art.js";
 import { L_ } from "./cabin.js";
 import { compsOf, DOLLY, sides } from "./hold.js";
-import { clothOf, deck747, hold747, seatBack747, upper747 } from "./scene747.js";
-import { BED, bed, cloth777, deck777, duvet, hold777, seatBack777 } from "./scene777.js";
+import { clothOf, deck747, hold747, seatBack747, upper747, windows747 } from "./scene747.js";
+import { BED, bed, cloth777, deck777, duvet, hold777, seatBack777, windows777 } from "./scene777.js";
+import { blinds } from "./longhaul.js";
 import { Still } from "./still.js";
 import { cabinScene, holdScene, wrap, seatBack } from "./scene.js";
 
@@ -13,7 +14,7 @@ const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect
 // ---------- pictures ----------
 // Pictures of people and things together take up no more than this, and go when they have not been shown for longest. The whole aircraft is
 // kept only at the size it is being shown.
-const kept = new Map(), MOST = 48e6, shown = new Set();
+const kept = new Map(), MOST = 34e6, shown = new Set();
 let held = 0, tidied = 0;
 export const memory = () => ({ pictures: [...kept.values()].filter((x) => x.img && !x.big).length, held: Math.round(held / 1e6), aircraft: [...kept.values()].filter((x) => x.img && x.big).reduce((a, x) => a + (x.img.width * x.img.height * 4) / 1e6, 0), strips: [...shown].map((s) => (s.strips.length * 384 * s.high * 8) / 1e6) });
 function tidy() {
@@ -21,8 +22,8 @@ function tidy() {
   if (now - tidied < 400) return;
   tidied = now;
   // (what is left over from making them is a great deal, which the browser does not see as such: the app lets the page clear it away)
-  if (globalThis.gc && !making && !queue.length && made > 60 && now - swept > 5000) { made = 0; swept = now; globalThis.gc({ type: "major", execution: "async" }); }
-  for (const [k, x] of kept) if (x.big && x.img && now - x.at > 6000) { x.img.close?.(); kept.delete(k); }
+  if (globalThis.gc && !making && !queue.length && made && now - swept > (made > 60 ? 5000 : 30000)) { made = 0; swept = now; globalThis.gc({ type: "major", execution: "async" }); }
+  for (const [k, x] of kept) if (x.big && x.img && now - x.at > 2500) { x.img.close?.(); kept.delete(k); }
   if (held < MOST) return;
   // (never one that is part of what is on the screen)
   const used = new Set(); for (const s of shown) for (const m of s.men?.values() || []) used.add(m.f.img);
@@ -40,25 +41,42 @@ function picture(key, svg, box, px, first = false) {
   tidy();
   const slot = { img: null, at: performance.now(), size: 0, used: ++clock, box, big: first };
   kept.set(key, slot);
-  const job = async () => {
-    making++;
-    try {
-      const i = new Image();
-      i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(wrap(svg(), box, px));
-      await i.decode();
-      slot.img = await createImageBitmap(i);
-      i.src = "";
-      if (!first) held += slot.size = slot.img.width * slot.img.height * 4;
-    } catch { kept.delete(key); }
-    making--;
-    made += first ? 61 : 1;
-    next();
-  };
+  const job = { key, slot, svg, box, px, first };
   first ? queue.unshift(job) : queue.push(job);
-  next();
+  // (those asked for in the same frame are made together)
+  if (first) next(); else if (!soon) soon = setTimeout(() => { soon = 0; next(); }, 0);
   return null;
 }
-const next = () => { while (making < 6 && queue.length) queue.shift()(); };
+// What it takes to make a picture is mostly the document around it, so the small ones are made a dozen at a time, side by side in one
+const SHEET = 12;
+let soon = 0;
+function next() {
+  while (making < 4 && queue.length) {
+    const one = queue.shift(), jobs = [one];
+    if (!one.first) for (let i = 0; i < queue.length && jobs.length < SHEET; ) if (!queue[i].first && queue[i].px == one.px) jobs.push(queue.splice(i, 1)[0]); else i++;
+    make(jobs);
+  }
+}
+async function make(jobs) {
+  making++;
+  const { px, first } = jobs[0], size = jobs.map(({ box: [, , w, h] }) => [Math.ceil(w * px), Math.ceil(h * px)]), high = Math.max(...size.map((x) => x[1])), at = [];
+  let wide = 0; for (const [w] of size) { at.push(wide); wide += w + 2; }
+  try {
+    const i = new Image(), cells = first ? jobs[0].svg() : jobs.map(({ svg, box: [x, y, w, h] }, n) => `<svg x="${at[n]}" y="0" width="${size[n][0]}" height="${size[n][1]}" viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="none">${svg()}</svg>`).join("");
+    i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(first ? wrap(cells, jobs[0].box, px) : wrap(cells, [0, 0, wide, high], 1));
+    await i.decode();
+    if (first) jobs[0].slot.img = await createImageBitmap(i);
+    else {
+      const all = await createImageBitmap(i);
+      await Promise.all(jobs.map(async ({ slot }, n) => { slot.img = await createImageBitmap(all, at[n], 0, ...size[n]); held += slot.size = slot.img.width * slot.img.height * 4; }));
+      all.close();
+    }
+    i.src = "";
+  } catch { for (const { key, slot } of jobs) if (!slot.img) kept.delete(key); }
+  making--;
+  made += first ? 61 : 1;
+  next();
+}
 // (one that was let go of is made again as soon as it is asked for)
 const put = (c, img, [x, y, w, h]) => img.width && c.drawImage(img, x, y, w, h);
 // how fine: a few steps only, so zooming does not make everything again
@@ -376,10 +394,12 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   // the finest there is of the aircraft while a finer one is made
   const big = L.aircraft != "a320", { W, LEN, view: VIEW } = L, name = layer == "hold" ? `hold ${big ? L.id : L.aircraft}` : `${layer} ${L.id}${L.smoking ? " smoking" : ""}`, level = Math.min(L.finest, px),
     draws = () => (layer == "hold" ? (L.suites ? hold777(L) : big ? hold747(L) : holdScene()) : layer == "upper" ? upper747(L) : L.suites ? deck777(L) : big ? deck747(L) : cabinScene(L));
-  let at = level, back = picture(`scene ${name} ${level}`, draws, VIEW, level, true);
-  if (!back) for (const x of [2.6, 1.8, 1.4, 1.1, 0.8, 0.55]) if ((back ||= kept.get(`scene ${name} ${x}`)?.img)) { at = x; break; }
-  const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (making || queue.length ? Math.floor(t / 400) : "") : "",
-    made = still.fit([name, back ? at : 0, S.turn && !lod ? S.turn.litter.length + (making ? Math.floor(t / 400) : "") : "", bags].join("|"), s, view, wide, tall, L.bounds.x0 - 40, L.bounds.x1 + 40, t, (c) => {
+  const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (making || queue.length ? Math.floor(t / 400) : "") : "", keyOf = (at) => [name, at, S.turn && !lod ? S.turn.litter.length + (making ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
+  // The aircraft itself is only wanted while the still picture is made: once that has all of it, it is let go of
+  const done = still.all && !still.stale(keyOf(level), s, view, wide, tall, ...ends, t);
+  let at = level, back = done ? null : picture(`scene ${name} ${level}`, draws, VIEW, level, true);
+  if (!back && !done) for (const x of [2.6, 1.8, 1.4, 1.1, 0.8, 0.55]) if ((back ||= kept.get(`scene ${name} ${x}`)?.img)) { at = x; break; }
+  const made = still.fit(keyOf(back || done ? at : 0), s, view, wide, tall, ...ends, t, (c) => {
       // the wings, fading away from the aircraft
       const [w0, w1, w2, w3, w4, far] = L.wing;
       if (layer != "upper") for (const up of [-1, 1]) {
@@ -411,6 +431,11 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
     c.fillStyle = S.door[d.id] ? "#8c8f92" : "#8f97a5"; c.fillRect(d.x - d.w / 2, y + 1, d.w, 12);
     if (!S.door[d.id]) { c.fillStyle = "#0004"; c.fillRect(d.x - d.w / 2, y + 1, 2, 12); c.fillRect(d.x + d.w / 2 - 2, y + 1, 2, 12); }
   }
+  // the windows: dark outside, or with the blind down
+  if (big && (S.dark || S.hush)) {
+    const down = blinds(S), list = (L.windows ||= (L.suites ? windows777 : windows747)(L));
+    for (let i = 0; i < list.length; i++) { const w = list[i], shut = ((i * 61) % 97) / 97 < down * 0.94; if ((!shut && !S.dark) || !seen(w.x)) continue; c.save(); c.translate(w.x, w.y); c.rotate((w.tilt * Math.PI) / 180); c.fillStyle = shut ? "#e6e3dc" : "#141d2e"; rr(c, -12, -3.5, 24, 7, 3); c.fill(); if (shut) { c.strokeStyle = "#0005"; c.lineWidth = 1; c.stroke(); } c.restore(); }
+  }
   for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }
   if (S.turn && !lod) truckAt(c, S, L, px, seen);
   const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && !p.deck && seen(p.x));
@@ -418,7 +443,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
     for (const p of people) { c.fillStyle = p.call ? "#f0a65a" : p.k == "sleep" ? "#7f93b5" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, p.st == "seat" ? 14 : 18, 0, TAU); c.fill(); }
     c.fillStyle = "#dfe5ea"; for (const k of S.carts) c.fillRect(k.x - 36, L.ay(k.a, k.x) - 20, 72, 40);
     for (const p of S.turn?.staff || []) { c.fillStyle = "#f0a65a"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
-    for (const p of S.crew) if (!p.deck) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
+    for (const p of S.crew) if (!p.deck && !p.hidden) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
     if (frame) outline(c, view, frame, L.W);
     return;
   }
@@ -430,12 +455,13 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   // (and whoever is just sitting down, until they are settled)
   for (const p of people) if (p.st == "seat" && t - facing(p, t).since <= SETTLE) person(c, p, t, px, close);
   for (const p of people) if (p.st != "seat") { luggage(c, p, px); person(c, p, t, px, close); }
-  for (const p of S.crew) if (seen(p.x) && !p.deck) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
+  for (const p of S.crew) if (seen(p.x) && !p.deck && !p.hidden) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   if (S.turn) helpers(c, S, t, px, close, seen);
   if (L.smoking) smoke(c, S, L, people, t, seen);
   // the dark, and the light of whoever is reading or looking at a screen
-  const night = { Low: 0.52, Dimmed: 0.42, Soft: 0.2 }[S.lights] || 0;
-  if (night) { c.fillStyle = `rgba(10,20,40,${night})`; c.fillRect(0, 0, LEN, W); }
+  const night = S.dim > 0.015 ? S.dim : 0, dawn = S.wake && S.lights == "Coming up" ? 1 : 0;
+  // (warmer as it comes up in the morning)
+  if (night) { c.fillStyle = dawn ? `rgba(58,28,34,${night})` : `rgba(10,20,40,${night})`; c.fillRect(0, 0, LEN, W); }
   for (const p of people) {
     if (night && p.st == "seat" && GLOWS[p.k]) put(c, glow(GLOWS[p.k]), [p.x - 66, p.y - 44, 88, 88]);
     if (p.call) { const g = c.createRadialGradient(p.x + 26, p.y, 1, p.x + 26, p.y, 17); g.addColorStop(0, "rgba(255,190,90,.9)"); g.addColorStop(1, "rgba(255,190,90,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x + 26, p.y, 17, 0, TAU); c.fill(); c.fillStyle = "#ffd48a"; c.beginPath(); c.arc(p.x + 26, p.y, 4.5 + Math.sin(t / 250), 0, TAU); c.fill(); }

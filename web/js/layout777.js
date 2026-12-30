@@ -70,6 +70,7 @@ export function b777(id, kind) {
     }),
     cockpit: [430, 310], toClean: { 0: ["fwd"], 1: ["midB", ...(V.sides[1] ? ["midR"] : [])], 2: ["midA", ...(V.sides[0] ? ["midL"] : [])], 3: ["doorB"], 4: ["doorA"], 6: ["aftL"], 7: ["aftR"] },
     runs: [0, 1].flatMap((a) => [run("f", a, 640, Q.fwd, ["cc" + (1 + a)]), run("c", a, g2, Q.club, ["cc" + (3 + a), "cc" + (5 + a)]), run("w", a, r2, Q.plus, ["cc" + (7 + a)], true), run("e", a, r2, Q.eco, ["cc" + (9 + a)]), run("t", a, r3, Q.aft, ["cc" + (11 + a), "cc" + (13 + a)], true)]),
+    hand: ["f0", "f1", "c0", "c1"], bunk: [end + 34, 295],
     stretch: (x, r, q) => { const d = D.reduce((b, v) => (Math.abs(v - x) < Math.abs(b - x) ? v : b)); return { to: [d - 18 + r * 36, q < 0.5 ? 74 + r * 36 : W - 110 + r * 36], face: q < 0.5 ? 270 : 90, door: "nearest" }; },
     cater: [{ door: "2R", name: "forward", n: 9, few: 4, at: [g2, 250], rot: 180 }, { door: D.length + "R", name: "aft", n: kind == "b77w" ? 14 : 12, few: 6, at: [end + 30, 250], rot: 0 }],
   };

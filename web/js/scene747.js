@@ -46,10 +46,17 @@ const royalFit = (L) => {
     ${closet(5512, 424, 120, 74)}${closet(5512, 112, 120, 74)}${closet(5712, 240, 26, 130)}`;
 };
 
+// where the windows are along both sides, from x0 to x1
+export function windowsAt(L, half, MID, x0, x1, gap) {
+  const out = [];
+  for (let x = x0; x < x1; x += gap) for (const side of [-1, 1]) if (!L.doors.some((d) => Math.abs(d.x - x - 12) < 71)) out.push({ x: x + 12, y: MID + side * (half(x + 12) - 6), tilt: (Math.atan2(half(x + 24) - half(x), 24) * 180 * side) / Math.PI });
+  return out;
+}
+export const windows747 = (L) => windowsAt(L, half, MID, 330, 5560, 51);
 export function deck747(L) {
   const { LEN } = L, vinyl = 5520, kinds = {}, id = (s) => { const c = clothOf(s), k = s.cls + c; kinds[k] ||= [s.cls != "eco", CLOTH[c]]; return k; };
   const seats = L.seats.map((s) => `<use href="#${id(s)}" x="${-s.x}" y="${-s.y.toFixed(1)}"/>`).join(""), windows = [];
-  for (let x = 330; x < 5560; x += 51) for (const side of [-1, 1]) if (!L.doors.some((d) => Math.abs(d.x - x - 12) < 70)) { const y = MID + side * (half(x + 12) - 6), tilt = (Math.atan2(half(x + 24) - half(x), 24) * 180 * side) / Math.PI; windows.push(`<g transform="translate(${x + 12} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})">${box(-12, -3.5, 24, 7, 3, "cv-win")}</g>`); }
+  for (const { x, y, tilt } of windows747(L)) windows.push(`<g transform="translate(${x} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})">${box(-12, -3.5, 24, 7, 3, "cv-win")}</g>`);
   const lane = (a, x0, x1) => Array.from({ length: 120 }, (_, i) => { const x = x0 + ((x1 - x0) * i) / 119; return `${x.toFixed(0)} ${L.ay(a, x).toFixed(0)}`; }).join("L");
   return `${hullOf(LEN)}<defs>${Object.entries(kinds).map(([k, [f, c]]) => `<g id="${k}" >${shape(f, c)}${back(f, c)}</g>`).join("")}<clipPath id="in"><path d="${body(150, LEN - 10, 12)}"/></clipPath></defs>
     <g clip-path="url(#in)">${box(90, 0, LEN, W, 3, "cv-floor")}${[...L.cross.map((x) => [x - 46, 92]), [vinyl, LEN - vinyl]].map(([x, w]) => fill(x, 0, w, W, 0, "#8c8f92") + Array.from({ length: Math.floor(w / 17) }, (_, i) => line(`M${x + 6 + i * 17} 8V${W - 8}`, "#0000000f", 1)).join("")).join("")}

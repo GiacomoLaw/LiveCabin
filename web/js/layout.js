@@ -156,6 +156,8 @@ function b747(id, smoking) {
     cockpit: [846, 368], toClean: { 0: ["fwdL", "fwdM"], 1: ["fwdR"], 2: ["midA"], 3: ["midB"], 4: ["midC"], 5: ["midD"], 6: ["aftA", "aftC"], 7: ["aftB", "aftD"] },
     runs: [{ id: "f0", a: 0, home: 925, rows: rowsAt(0, 1, 7), crew: ["cc1"] }, { id: "f1", a: 1, home: 925, rows: rowsAt(1, 1, 7), crew: ["cc2"] }, { id: "b0", a: 0, home: 1760, rows: rowsAt(0, 15, 25), crew: ["cc3", "cc11"] }, { id: "b1", a: 1, home: 1760, rows: rowsAt(1, 15, 25), crew: ["cc4", "cc12"] },
       { id: "m0", a: 0, home: 4035, rows: rowsAt(0, 27, 36).reverse(), crew: ["cc5"] }, { id: "m1", a: 1, home: 4035, rows: rowsAt(1, 27, 36).reverse(), crew: ["cc6"] }, { id: "a0", a: 0, home: 4035, rows: rowsAt(0, 37, 53), crew: ["cc7", "cc9"] }, { id: "a1", a: 1, home: 4035, rows: rowsAt(1, 37, 53), crew: ["cc8", "cc10"] }],
+    // First is served by hand; and there are seats kept for the crew to rest in
+    hand: ["f0", "f1"], restSeats: [[4130, 138], [4130, 90], [4130, 42], [4214, 138], [4214, 90], [4214, 42]],
     stretch: (x, r, q) => { const d = D.reduce((b, v) => (Math.abs(v - x) < Math.abs(b - x) ? v : b)); return { to: [d - 18 + r * 36, q < 0.5 ? 70 + r * 40 : W - 110 + r * 40], face: q < 0.5 ? 270 : 90, door: "nearest" }; },
     cater: [{ door: "2R", name: "forward", n: 9, few: 4, at: [1752, 250], rot: 180 }, { door: "4R", name: "aft", n: 14, few: 6, at: [4050, 260], rot: 0 }],
     upper: { ...UPPER, stairs: [846, 305], foot: [846, 368] },

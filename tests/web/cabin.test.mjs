@@ -443,3 +443,28 @@ test("the 777s have the seats of British Airways' maps, with a way to each, and 
     assert.equal(up, 0); assert.ok(S.people.filter((p) => p.had.length).length > 165);
   }
 });
+
+test("a long flight has its night: served by hand at the front, lights and blinds down, half the crew resting, and up again in time", async () => {
+  const { blinds } = await import("../../web/js/longhaul.js");
+  for (const [layout_, first] of [["ba77w", 8], ["rp747", 35]]) {
+    const L = layout(layout_), total = 560, S = create({ seed: 5, pax: 220, layout: layout_, both: true, dep: "EGLL", from: "London", to: "Tokyo", cargo: 4000 }, 0), env = (m) => { const h = (13 + m / 60) % 24; return { ...demoAt(m, total), hour: h, dark: h > 18 || h < 6 }; };
+    press(S, "board"); while (S.stage != "ready" && S.t < 7200) step(S, 1, env(0));
+    const hand = S.people.filter((p) => (L.suites ? ["first", "biz"] : ["first"]).includes(L.byId[p.seat].cls)), most = {}; assert.ok(hand.filter((p) => p.welcomed).length > hand.length * 0.6);
+    let night = 0, resting = 0, day = 0;
+    for (let m = 0; S.stage != "empty" && m < total + 100; m += 1 / 60) {
+      step(S, 1, env(m)); const a = action(S), q = summary(S); if (a?.[0] && a[0] != "turn") press(S, a[0]);
+      if (q.resting) { resting = Math.max(resting, q.resting); assert.ok(S.hush && !S.wake); assert.ok(q.resting <= S.crew.length / 2); }
+      if (S.hush && !S.wake && S.t > S.hush + 3600) { night = Math.max(night, q.asleep); assert.ok(blinds(S) == 1 && S.dim > 0.4); }
+      if (S.wake && S.stage == "cruise" && S.t > S.wake + 2400) { day = Math.max(day, q.asleep); assert.ok(S.dim < 0.3 && blinds(S) == 0); }
+      if (S.secure) assert.ok(!q.resting && !S.crew.some((c) => c.hidden));
+    }
+    console.log(layout_, "most asleep in the night", night, "after it", day, "crew resting", resting, "by hand", String(S.fine.done), "trolleys", String(S.done));
+    assert.equal(S.stage, "empty"); assert.deepEqual(S.fine.done, ["drinks", "dinner", "after", "brunch"]); assert.ok(night > 80 && day < 45 && resting == S.crew.length / 2);
+    assert.ok(hand.filter((p) => p.had.length >= 4).length > hand.length * 0.8);
+    if (L.suites) assert.ok(S.people.some((p) => p.bed == "made"));
+    const text = [...S.log.map((x) => x.text), ...S.people.flatMap((p) => [p.act, ...p.diary.map((d) => d[1])]), ...S.crew.map((c) => c.act)]; assert.ok(!text.some((x) => /undefined|NaN/.test(x)));
+  }
+  // a budget airline has none of it, and nor does a short flight
+  const B = create({ seed: 5, pax: 150, layout: "ba772", service: "budget", both: true, to: "Rome" }, 0); press(B, "board"); while (B.stage != "ready" && B.t < 7200) step(B, 1, demoAt(0, 150)); for (let m = 0; m < 140; m += 1 / 60) step(B, 1, demoAt(m, 150));
+  assert.ok(!B.fine && !B.hush && !B.people.some((p) => p.welcomed));
+});

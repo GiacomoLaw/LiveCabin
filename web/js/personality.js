@@ -82,7 +82,7 @@ export function roams(S, p, s, by) {
   if (friend && r < 0.4) return { going: `Going to see ${first(friend)} in ${friend.seat}`, there: `Leaning over to talk to ${first(friend)} in ${friend.seat}`, secs: between(S, 50, 160), to: ((o) => [o.x - 29, L_(S).ay(o.a, o.x - 29) + o.side * 8])(L_(S).byId[friend.seat]), face: L_(S).byId[friend.seat].side > 0 ? 90 : 270 };
   if (r < 0.66) return binTrip(S, s);
   const spot = L_(S).stretch(p.x, rnd(S), rnd(S));
-  return { going: "Going for a stretch", there: pick(S, [`Stretching their legs by the ${spot.door} door`, "Asking the crew for some water", "Doing calf raises, a little self-consciously"]), secs: between(S, 60, 190), to: spot.to, face: spot.face };
+  return { going: "Going for a stretch", there: pick(S, [`Stretching their legs by the ${spot.door} door`, "Asking the crew for some water", ...(S.hush && !S.wake ? ["Helping themselves to a snack by the galley", "Helping themselves to a snack by the galley"] : []), "Doing calf raises, a little self-consciously"]), secs: between(S, 60, 190), to: spot.to, face: spot.face };
 }
 
 // ---------- what they are doing, in words ----------

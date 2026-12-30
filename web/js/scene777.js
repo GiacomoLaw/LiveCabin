@@ -1,7 +1,7 @@
 // The still parts of the 777s: the main deck as on British Airways' seat maps, with the flight deck ahead of it, and the holds
 import { HOLDS } from "./hold.js";
 import { taper } from "./layout777.js";
-import { back, CLOTH, closet, crewSeat, floorOf, galley, lavatory, outlines, shape, wall, wheel } from "./scene747.js";
+import { back, CLOTH, closet, crewSeat, floorOf, galley, lavatory, outlines, shape, wall, wheel, windowsAt } from "./scene747.js";
 import { box, fill, line, round, under, word } from "./scene.js";
 
 const W = 590, MID = 295, TAIL = 610;
@@ -36,9 +36,10 @@ function flightDeck() {
     ${box(228, m - 17, 96, 34, 4, "cv-console")}${[242, 254, 266, 278].map((x) => fill(x, m - 10, 5, 20, 1, "#aab2bd")).join("")}${seat(291, m - 57)}${seat(291, m + 57)}${seat(388, m - 80)}${wall(434, m - 150, m - 6)}${wall(434, m + 44, m + 150)}`;
 }
 
+export const windows777 = (L) => windowsAt(L, halfOf(L.LEN), MID, 760, L.LEN - 220, 53);
 export function deck777(L) {
   const { LEN, fit: P } = L, half = halfOf(LEN), { body, hull } = outlines(half, MID, -18, TAIL), inside = body(14, LEN - 6, 13), windows = [];
-  for (let x = 760; x < LEN - 220; x += 53) for (const side of [-1, 1]) if (!L.doors.some((d) => Math.abs(d.x - x - 12) < 72)) { const y = MID + side * (half(x + 12) - 6), tilt = (Math.atan2(half(x + 24) - half(x), 24) * 180 * side) / Math.PI; windows.push(`<g transform="translate(${x + 12} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})">${box(-12, -3.5, 24, 7, 3, "cv-win")}</g>`); }
+  for (const { x, y, tilt } of windows777(L)) windows.push(`<g transform="translate(${x} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})">${box(-12, -3.5, 24, 7, 3, "cv-win")}</g>`);
   const lane = (a) => Array.from({ length: 120 }, (_, i) => { const x = 762 + ((LEN - 1022) * i) / 119; return `${x.toFixed(0)} ${L.ay(a, x).toFixed(0)}`; }).join("L"), suites = L.seats.filter((s) => s.suite), plain = L.seats.filter((s) => !s.suite),
     parts = P.walls.map((x) => wall(x, 14, 128) + wall(x, 188, 402) + wall(x, 462, W - 14)).join(""),
     // the centre of the suites is divided all the way along

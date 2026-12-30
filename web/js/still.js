@@ -4,12 +4,17 @@ const STRIP = 384, MOST = 5.5e6;
 
 export class Still {
   constructor(bg) { this.bg = bg; this.strips = []; this.key = null; this.s = 0; this.last = 0; this.since = 0; }
+  // whether it has to be made again to show this
+  stale(key, s, view, w, h, x0, x1, t) {
+    if (s != this.last) { this.last = s; this.since = t; }
+    const hw = w / 2 / s, hh = h / 2 / s, off = this.s / s, moved = this.s == s && (view.y - hh < this.y0 - 0.5 || view.y + hh > this.y1 + 0.5 || Math.max(view.x - hw, x0) < this.x0 - 0.5 || Math.min(view.x + hw, x1) > this.x1 + 0.5);
+    return !(this.key == key && !moved && (this.s == s || (t - this.since < 130 && off > 0.7 && off < 1.45)));
+  }
   // Made again when what is in it has changed, when the view has left it, or when the zoom has settled on another size. While
   // zooming the one there is gets stretched. bare(c) draws the still part. Says whether it was made again
   fit(key, s, view, w, h, x0, x1, t, bare) {
-    if (s != this.last) { this.last = s; this.since = t; }
-    const hw = w / 2 / s, hh = h / 2 / s, off = this.s / s, moved = this.s == s && (view.y - hh < this.y0 - 0.5 || view.y + hh > this.y1 + 0.5 || Math.max(view.x - hw, x0) < this.x0 - 0.5 || Math.min(view.x + hw, x1) > this.x1 + 0.5);
-    if (this.key == key && !moved && (this.s == s || (t - this.since < 130 && off > 0.7 && off < 1.45))) return false;
+    if (!this.stale(key, s, view, w, h, x0, x1, t)) return false;
+    const hw = w / 2 / s, hh = h / 2 / s;
     const y0 = Math.floor((view.y - hh - 70) * s) / s, high = Math.ceil((2 * hh + 140) * s);
     let a = x0, b = x1;
     // (close up it would be very long: then only what is around the view)
@@ -29,7 +34,7 @@ export class Still {
       bare(x.bare);
       x.full.setTransform(1, 0, 0, 1, 0, 0); x.full.drawImage(x.bare.canvas, 0, 0);
     }
-    Object.assign(this, { key, s, x0: a, x1: a + long / s, y0, y1: y0 + high / s, high });
+    Object.assign(this, { all: a <= x0 + 1 && b >= x1 - 1, key, s, x0: a, x1: a + long / s, y0, y1: y0 + high / s, high });
     return true;
   }
   // the part around [x0, y0, x1, y1] again: as it is with nobody there, and then what over(c) draws, which cannot go outside it
