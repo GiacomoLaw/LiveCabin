@@ -7,14 +7,14 @@ import { between, pick, rnd } from "./people.js";
 const MIN = 60, seatOf = (S, p) => L_(S).byId[p.seat], legs = (s) => s.x - 29, face = (s) => (s.side > 0 ? 90 : 270), name = (p) => p.name.split(" ")[0];
 // whose service this is: the seats, and the crew who bring it. Not on a budget airline, nor where everybody is served from a trolley
 export const handed = (S) => (S.cfg.service != "budget" && L_(S).hand) || null;
-export const byHand = (S) => { const L = L_(S), ids = handed(S); return ids ? (L.byHand ||= L.runs.filter((r) => ids.includes(r.id))) : []; };
+export const byHand = (S) => { const L = L_(S), ids = handed(S); return ids ? L.handRuns || (L.byHand ||= L.runs.filter((r) => ids.includes(r.id))) : []; };
 export const handCrew = (S) => byHand(S).flatMap((r) => r.crew);
 
 const WELCOME = ["a glass of champagne", "a glass of champagne", "orange juice", "sparkling water"], AFTER = ["coffee", "tea", "a mint tea", "a glass of port", "coffee and a chocolate"];
 // each round: what it is called, its courses, and how long each takes to eat, in minutes
 const COURSES = { drinks: ["drinks and canapés", [10, 20]], starter: ["the starters", [7, 11]], main: ["the main courses", [13, 21]], pudding: ["the desserts and cheese", [6, 11]], tray: ["the trays", [16, 26]], after: ["coffee", [7, 14]], brunch: ["the last meal", [14, 22]], welcome: ["welcome drinks", [5, 9]], clear: ["a tray", [1, 1]] };
 const ROUNDS = { drinks: ["Drinks and canapés in", ["drinks"]], dinner: ["Dinner by courses in", ["starter", "main", "pudding"]], tray: ["A meal on one tray in", ["tray", "clear"]], after: ["Coffee and liqueurs in", ["after", "clear"]], brunch: ["The meal before landing in", ["brunch", "clear"]] };
-const where = (S) => (L_(S).suites ? "First and Club" : "First");
+const where = (S) => ({ ba: "Club", saa: "Business", rp747: "First" })[L_(S).id] || "First and Club";
 
 function nextRound(S, env) {
   const F = S.fine, time = env.toGo - 24, long = env.total >= 150, last = F.done.at(-1);
@@ -40,7 +40,7 @@ export function fineStep(S, env) {
     if (["dinner", "tray", "brunch"].includes(k)) {
       const n = S.people.filter((p) => byHand(S).some((r) => r.a == seatOf(S, p).a && r.rows.includes(seatOf(S, p).row))).length;
       // (their own menu: the last main course is the one without meat or fish)
-      const card = fineMenu(S.cfg.dep, partOf(S.hour) == "morning", k == "brunch");
+      const card = fineMenu(S.cfg.dep, partOf(S.hour) == "morning", k == "brunch" || env.total < 100);
       F.card = card; F.menu = card.main.map((what, i) => ({ what, green: i == 2, left: Math.ceil(n * [0.46, 0.38, 0.32][i]) + 1 }));
       say(S, `On the menu in ${where(S)}: ${F.menu.map((x) => x.what).join(", ").replace(/, ([^,]*)$/, " or $1")}`);
     }
@@ -108,7 +108,7 @@ export function dish(S, id, course) {
 }
 // Before the doors close, something to drink for those at the front: what one of the crew can do now, or nothing
 export function welcome(S, c) {
-  if (!handed(S) || !["boarding", "ready"].includes(S.stage) || S.demo || S.cfg.quick || c.id == "cc1") return null;
+  if (!handed(S) || !L_(S).welcome || !["boarding", "ready"].includes(S.stage) || S.demo || S.cfg.quick || c.id == "cc1") return null;
   const r = byHand(S).find((r) => r.crew.includes(c.id)); if (!r) return null;
   // (the one at the door is busy there, so the other in First has both aisles)
   const L = L_(S), mine = byHand(S).filter((q) => q.a == r.a || c.id == "cc2"), who = S.people.filter((p) => { const s = seatOf(S, p); return p.st == "seat" && !p.welcomed && p.k != "sleep" && mine.some((q) => q.a == s.a && q.rows.includes(s.row)); }).slice(0, 3);

@@ -98,6 +98,8 @@ function a320(id) {
     cockpit: [0, AY], toClean: { 0: ["fwd"], 2: ["aftR"], 3: ["aftL"] },
     // the trolleys of a service: whose they are, where they are kept, and the rows each goes along
     runs: [{ id: "front", a: 0, home: 176, rows: rows.slice(0, half).map((r) => r.n), crew: ["cc1", "cc2"] }, { id: "aft", a: 0, home: 2500, rows: rows.slice(half).map((r) => r.n).reverse(), crew: ["cc4", "cc3"] }],
+    // With food included the front has trays brought by hand, by the two in the front galley; the other two take a trolley each from the back
+    ...(last ? { hand: ["front"], handRuns: [{ id: "front", a: 0, rows: ahead.map((r) => r.n), crew: ["cc1", "cc2"] }], cartRuns: ((eco, k) => [{ id: "mid", a: 0, home: 2500, rows: eco.slice(0, k), crew: ["cc3"] }, { id: "aft", a: 0, home: 2500, rows: eco.slice(k), crew: ["cc4"] }])(rows.filter((r) => r.cls == "eco").map((r) => r.n), Math.floor((rows.length - ahead.length) / 2)) } : {}),
     // where to stretch the legs, given a number from 0 to 1 twice
     stretch: (x, r, q) => (x > 1000 ? { to: [2505 + r * 45, q < 0.5 ? 150 : 222], face: 180, door: "aft" } : { to: [132 + r * 28, q < 0.5 ? 160 : 215], face: 0, door: "forward" }),
     cater: [{ door: "1R", name: "forward", n: 4, few: 1, at: [118, 104], rot: 180 }, { door: "4R", name: "aft", n: 7, few: 4, at: classic ? [2606, 110] : [2586, 78], rot: 0 }],
@@ -157,7 +159,7 @@ function b747(id, smoking) {
     runs: [{ id: "f0", a: 0, home: 925, rows: rowsAt(0, 1, 7), crew: ["cc1"] }, { id: "f1", a: 1, home: 925, rows: rowsAt(1, 1, 7), crew: ["cc2"] }, { id: "b0", a: 0, home: 1760, rows: rowsAt(0, 15, 25), crew: ["cc3", "cc11"] }, { id: "b1", a: 1, home: 1760, rows: rowsAt(1, 15, 25), crew: ["cc4", "cc12"] },
       { id: "m0", a: 0, home: 4035, rows: rowsAt(0, 27, 36).reverse(), crew: ["cc5"] }, { id: "m1", a: 1, home: 4035, rows: rowsAt(1, 27, 36).reverse(), crew: ["cc6"] }, { id: "a0", a: 0, home: 4035, rows: rowsAt(0, 37, 53), crew: ["cc7", "cc9"] }, { id: "a1", a: 1, home: 4035, rows: rowsAt(1, 37, 53), crew: ["cc8", "cc10"] }],
     // First is served by hand; and there are seats kept for the crew to rest in
-    hand: ["f0", "f1"], restSeats: [[4130, 138], [4130, 90], [4130, 42], [4214, 138], [4214, 90], [4214, 42]],
+    hand: ["f0", "f1"], welcome: true, restSeats: [[4130, 138], [4130, 90], [4130, 42], [4214, 138], [4214, 90], [4214, 42]],
     stretch: (x, r, q) => { const d = D.reduce((b, v) => (Math.abs(v - x) < Math.abs(b - x) ? v : b)); return { to: [d - 18 + r * 36, q < 0.5 ? 70 + r * 40 : W - 110 + r * 40], face: q < 0.5 ? 270 : 90, door: "nearest" }; },
     cater: [{ door: "2R", name: "forward", n: 9, few: 4, at: [1752, 250], rot: 180 }, { door: "4R", name: "aft", n: 14, few: 6, at: [4050, 260], rot: 0 }],
     upper: { ...UPPER, stairs: [846, 305], foot: [846, 368] },

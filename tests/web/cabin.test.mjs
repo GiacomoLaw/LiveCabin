@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { overtake, action, create, menuOf, nextFlight, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
-import { ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
+import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
 import { layout } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
@@ -227,8 +227,8 @@ test("what is served depends on where the flight leaves from", () => {
   const S = create({ seed: 2, pax: 160, layout: "saa", dep: "FACT", from: "Cape Town", to: "Johannesburg" }, 0), env = (hour) => ({ ...demoAt(45), belts: false, toGo: 200, total: 240, hour });
   for (let i = 0; i < 6000; i++) step(S, 1, env(19));
   const had = new Set(S.people.flatMap((p) => p.had));
-  assert.ok(menuFrom("FACT").meal.some((x) => had.has(x)) && !had.has("lasagne"), [...had].join());
-  assert.ok(S.log.some((x) => x.text.startsWith("On the menu from Cape Town: ")));
+  assert.ok(menuFrom("FACT").meal.some((x) => had.has(x)) && fineMenu("FACT").main.some((x) => had.has(x)) && !had.has("lasagne"), [...had].join());
+  assert.ok(S.log.some((x) => /^(On the menu|In economy) from Cape Town: /.test(x.text)));
   for (const service of ["full", "budget"]) {
     const T = create({ seed: 2, pax: 160, layout: "eco", service, dep: "OERK" }, 0);
     for (let i = 0; i < 6000; i++) step(T, 1, env(19));
@@ -347,7 +347,8 @@ test("every meal has three to choose from, one without meat, and each person has
     for (const list of Object.values(S.trio)) { assert.equal(list.length, 3); assert.ok(list.every((x) => x.left >= 0)); assert.ok(list.filter((x) => x.n).length >= 2); }
     const all = Object.values(S.trio).flat(), served = all.reduce((a, x) => a + x.n, 0), tray = new Set(all.map((x) => x.what));
     assert.equal(served, S.people.reduce((a, p) => a + p.had.filter((x) => tray.has(x)).length, 0));
-    assert.ok(served > 90);
+    // (the front has a menu of its own)
+    assert.ok(served > (layout == "eco" ? 90 : 60), `${layout} ${served}`);
     if (layout == "saa" || total == 230) console.log(S.log.filter((x) => /^(Served|On the menu|In )/.test(x.text) && x.text != "In the cruise").map((x) => x.text).reverse().join(" | "));
   }
 });
@@ -470,7 +471,7 @@ test("a long flight has its night: served by hand at the front, lights and blind
 });
 
 test("the front has a menu of its own, neighbours in the centre talk, and crying is told of only now and then", async () => {
-  const { fineMenu, menuFrom } = await import("../../web/js/menus.js");
+  
   for (const icao of ["EGLL", "LFPG", "OMDB", "VIDP", "RJTT", "KJFK", "FAOR", "SBGR", ""]) {
     const m = fineMenu(icao, false); for (const k of ["starter", "main", "pudding"]) assert.equal(new Set(m[k]).size, 3); assert.ok(!m.main.some((x) => menuFrom(icao).meal.includes(x)), icao);
   }
@@ -481,4 +482,23 @@ test("the front has a menu of its own, neighbours in the centre talk, and crying
   assert.ok(pairs.size >= 3, `rows talking ${[...pairs]}`);
   assert.ok(S.people.filter((p) => L.byId[p.seat].suite).some((p) => p.had.some((x) => fineMenu("RJTT").main.includes(x))));
   const cries = S.log.filter((x) => /is crying/.test(x.text)).length; console.log("rows talking across the centre", pairs.size, "crying told of", cries); assert.ok(cries <= 8);
+});
+
+test("boarding is by group, and trolleys come from a galley one behind the other", () => {
+  for (const [id, service] of [["ba77w", "full"], ["ba772", "full"], ["ba", "full"], ["saa", "full"], ["eco", "budget"], ["ba", "budget"]]) {
+    const L = layout(id), wide = L.aisles > 1, S = create({ seed: 4, pax: wide ? 225 : 135, layout: id, service, both: wide, dep: "EGLL", from: "London", to: "Rome", cargo: 0 }, 0), came = [], total = 170; let out = 0;
+    press(S, "board"); while (S.stage != "ready" && S.t < 7200) { step(S, 1, demoAt(0, total)); for (const p of S.people) if (p.st != "out" && !p.came) { p.came = true; came.push(p); assert.ok(p.wave <= S.wave); } }
+    assert.equal(S.stage, "ready"); assert.ok(S.t < (wide ? 45 : 40) * 60, `${id} ${S.t / 60}`);
+    const calls = S.log.filter((x) => x.text.startsWith("Now boarding: ")).map((x) => x.text.slice(14)).reverse(); assert.ok(calls.length >= (service == "budget" ? 2 : 3), calls.join()); assert.ok(!calls.some((x) => /undefined|NaN/.test(x)));
+    // each group stays together, and the later ones do come later
+    const mean = (w) => { const at = came.map((p, i) => [p.wave, i]).filter((x) => x[0] == w).map((x) => x[1]); return at.reduce((a, b) => a + b, 0) / at.length; }, waves = [...new Set(came.map((p) => p.wave))].sort((a, b) => a - b); for (let i = 1; i < waves.length; i++) assert.ok(mean(waves[i]) > mean(waves[i - 1]));
+    if (id == "ba77w" || service == "budget" || id == "ba") console.log(id, service, "boards in", (S.t / 60).toFixed(0), "min:", calls.join(" | "));
+    for (let m = 0; m < total; m += 1 / 60) {
+      step(S, 1, demoAt(m, total)); const a = action(S); if (a?.[0]) press(S, a[0]);
+      for (const c of S.carts) { if (c.x != c.home) out++; for (const o of S.carts) if (o != c && o.a == c.a && o.home == c.home && o.x != o.home && c.x != c.home) assert.ok(Math.abs(o.x - c.x) > 100, `${id} ${m} ${c.id} ${o.id}`); }
+      if (wide) assert.ok(S.carts.every((c) => c.home > L.doors.at(-1).x));
+    }
+    assert.ok(out > 600); assert.equal(S.carts.length, 0);
+    const front = S.people.filter((p) => L.byId[p.seat].cls != "eco" && L.byId[p.seat].cls != "plus"); if (service == "full") { assert.ok(S.fine.done.length >= 2, String(S.fine.done)); assert.ok(front.filter((p) => p.had.length).length > front.length * 0.8); } else assert.ok(!S.fine);
+  }
 });

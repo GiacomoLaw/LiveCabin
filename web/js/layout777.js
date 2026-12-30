@@ -52,9 +52,10 @@ export function b777(id, kind) {
   put(posts, [[596, 220, 180], [596, 266, 180], [g2 - 25, 335, 180], [g2 - 25, 255, 180], [g2 + 27, 335, 0], [g2 + 27, 255, 0], [end - 2, 330, 180], [end - 2, 260, 180], ...[385, 351, 239, 205, 317, 273].map((y) => [end + 38, y, 0])]);
   put(jumps, [[712, 545, 180], [712, 45, 180], [g2 - 82, 560, 0], [g2 - 82, 30, 0], [wt - 62, 560, 0], [wt - 62, 30, 0], [end - 66, 530, 0], [end - 66, 60, 0], [end - 66, 488, 0], [end - 66, 102, 0], ...(D.length > 4 ? [[D[2] - 78, 560, 0], [D[2] - 78, 30, 0], [D[2] + 84, 560, 180], [D[2] + 84, 30, 180]] : [[712, 508, 180], [712, 82, 180]])]);
   if (kind == "b772") { jumps.cc3 = { x: g2 - 48, y: 560, rot: 0 }; jumps.cc4 = { x: g2 - 48, y: 30, rot: 0 }; }
+  // (the trolleys all come from the galleys in the tail, and work their way back to them)
   const X = (n) => rows.find((r) => r.n >= n).x - 29, rowsAt = (a, [from, to]) => rows.filter((r) => r.n >= from && r.n <= to && seats.some((s) => s.row == r.n && s.a == a)).map((r) => r.n), Q = P.split, half = ([a, b]) => Math.round((a + b) / 2);
   const parts = [["First", Q.fwd, 0], ["First and Club", Q.fwd, 1], ["Club", Q.club, 0], ["Club", Q.club, 1], ["Club", [half(Q.club), Q.club[1]], 0], ["Club", [half(Q.club), Q.club[1]], 1], ["World Traveller Plus", Q.plus, 0], ["World Traveller Plus", Q.plus, 1], ["World Traveller", Q.eco, 0], ["World Traveller", Q.eco, 1], ["aft World Traveller", Q.aft, 0], ["aft World Traveller", Q.aft, 1], ["aft World Traveller", [half(Q.aft), Q.aft[1]], 0], ["aft World Traveller", [half(Q.aft), Q.aft[1]], 1]].slice(0, P.crew);
-  const r2 = P.cross.at(-2), r3 = P.cross.at(-1), run = (id, a, home, part, crew, turned) => ({ id: id + a, a, home, rows: turned ? rowsAt(a, part).reverse() : rowsAt(a, part), crew: crew.filter((c) => +c.slice(2) <= P.crew) });
+  const r3 = P.cross.at(-1), run = (id, a, home, part, crew, turned) => ({ id: id + a, a, home, rows: turned ? rowsAt(a, part).reverse() : rowsAt(a, part), crew: crew.filter((c) => +c.slice(2) <= P.crew) });
   return {
     id, aircraft: kind, name: P.name, W, LEN, lane: 22, aisles: 2, ay, turns: turn, cross: P.cross, bounds: { x0: -30, x1: LEN + 640, y0: -34, y1: W + 34 }, smoking: false, view: [-60, -34, LEN + 740, W + 68], wing: P.wing, finest: 1.8, suites: true, fit: P, pilots: [[285, 352], [285, 238]],
     end: end - 60, rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: Q.club[1], front: 2, lavs,
@@ -69,8 +70,8 @@ export function b777(id, kind) {
         bye: (both) => (hello && (i == 0 || both) ? [[hello, W - 74], "Saying goodbye at the door", "", 90] : [at, i % 3 ? "Waiting for the cabin to empty" : "Tidying the galley", i % 3 ? "" : "galley", posts[c].rot]) };
     }),
     cockpit: [430, 310], toClean: { 0: ["fwd"], 1: ["midB", ...(V.sides[1] ? ["midR"] : [])], 2: ["midA", ...(V.sides[0] ? ["midL"] : [])], 3: ["doorB"], 4: ["doorA"], 6: ["aftL"], 7: ["aftR"] },
-    runs: [0, 1].flatMap((a) => [run("f", a, 640, Q.fwd, ["cc" + (1 + a)]), run("c", a, g2, Q.club, ["cc" + (3 + a), "cc" + (5 + a)]), run("w", a, r2, Q.plus, ["cc" + (7 + a)], true), run("e", a, r2, Q.eco, ["cc" + (9 + a)]), run("t", a, r3, Q.aft, ["cc" + (11 + a), "cc" + (13 + a)], true)]),
-    hand: ["f0", "f1", "c0", "c1"], bunk: [end + 34, 295],
+    runs: [0, 1].flatMap((a) => [run("f", a, 640, Q.fwd, ["cc" + (1 + a)]), run("c", a, g2, Q.club, ["cc" + (3 + a), "cc" + (5 + a)]), run("w", a, r3, Q.plus, ["cc" + (7 + a)]), run("e", a, r3, Q.eco, ["cc" + (9 + a)]), run("t", a, r3, Q.aft, ["cc" + (11 + a), "cc" + (13 + a)])]),
+    hand: ["f0", "f1", "c0", "c1"], bunk: [end + 34, 295], welcome: true,
     stretch: (x, r, q) => { const d = D.reduce((b, v) => (Math.abs(v - x) < Math.abs(b - x) ? v : b)); return { to: [d - 18 + r * 36, q < 0.5 ? 74 + r * 36 : W - 110 + r * 36], face: q < 0.5 ? 270 : 90, door: "nearest" }; },
     cater: [{ door: "2R", name: "forward", n: 9, few: 4, at: [g2, 250], rot: 180 }, { door: D.length + "R", name: "aft", n: kind == "b77w" ? 14 : 12, few: 6, at: [end + 30, 250], rot: 0 }],
   };

@@ -37,6 +37,23 @@ const beside = (S, p, s = seatOf(S, p)) => {
 };
 const past = (S, p, s = seatOf(S, p)) => { const m = L_(S).ay(s.a, s.x); return beside(S, p, s).filter((q) => Math.abs(q.y - m) < Math.abs(s.y - m)); };
 const queues = (S) => Object.fromEntries(Object.keys(L_(S).banks).map((k) => [k, []])), empty = (S) => Object.fromEntries(L_(S).lavs.map((l) => [l.id, null]));
+const zones = (S, L) => { const eco = L.rows.filter((r) => r.cls == "eco").map((r) => r.n), n = eco.length > 24 || L.aisles > 1 ? 3 : 2, each = Math.ceil(eco.length / n); return Array.from({ length: n }, (_, i) => eco.slice(i * each, (i + 1) * each)).filter((x) => x.length).reverse(); };
+const PART = { first: "First", club: "Club", biz: "Business", plus: "World Traveller Plus" };
+function waveOf(S, L, p) {
+  if (budget(S)) return rnd(S) < 0.18 ? 1 : 2;
+  const s = seatOf(S, p), with_ = S.people.filter((q) => q.group == p.group);
+  if (with_.some((q) => (q.child && q.age < 5) || q.age > 75)) return 0;
+  const at = ["first", "club", "biz", "plus"].indexOf(s.cls);
+  return at >= 0 ? at + 1 : 5 + zones(S, L).findIndex((z) => z.includes(s.row));
+}
+export function waveName(S, w) {
+  const L = L_(S);
+  if (budget(S)) return w == 1 ? "those with priority boarding" : "everybody else";
+  if (!w) return "families with small children, and anyone who needs more time";
+  const there = [1, 2, 3, 4].filter((i) => L.rows.some((r) => r.cls == ["first", "club", "biz", "plus"][i - 1])), n = w < 5 ? there.indexOf(w) + 1 : there.length + w - 4;
+  if (w < 5) return `group ${n}, ${w == 3 && L.suites ? "Club" : PART[["first", "club", "biz", "plus"][w - 1]]}`;
+  const z = zones(S, L)[w - 5]; return `group ${n}, rows ${z[0]} to ${z.at(-1)}`;
+}
 export function create(cfg, now = Date.now()) {
   const S = { v: VERSION, seed: cfg.seed ?? (Math.random() * 2 ** 31) | 0, t: 0, now, cfg: { layout: "ba", pax: 150, quick: false, both: false, service: "full", smoking: false, ...cfg }, stage: "waiting", log: [], events: [], calls: [],
     q: {}, lavs: {}, carts: [], done: [], svc: null, door: {}, bins: {}, told: {}, hand: null, belts: true, spawn: 0, flown: false };
@@ -47,9 +64,11 @@ export function create(cfg, now = Date.now()) {
   personality(S);
   S.hold = load(S);
   S.crew.forEach((c, i) => { [c.x, c.y] = L.team[i].start; });
-  // groups board together: whoever sits in front of the cabin's first rows and families first, then anyone
+  // They are called by group, as at the gate: whoever needs more time, then each cabin from the front, then the rest from the back. Those who
+  // travel together come together. A budget airline only has those who paid to go first, and then everybody
   const key = new Map();
-  for (const p of S.people) if (!key.has(p.group)) key.set(p.group, (seatOf(S, p).cls != "eco" ? 0 : p.kind == "family" ? 0.25 : 0.5) + rnd(S));
+  for (const p of S.people) if (!key.has(p.group)) key.set(p.group, waveOf(S, L, p) + rnd(S) * 0.98);
+  for (const p of S.people) p.wave = Math.floor(key.get(p.group));
   S.order = [...S.people].sort((a, b) => key.get(a.group) - key.get(b.group)).map((p) => p.id);
   say(S, "The crew are on board, getting the cabin ready");
   return S;
@@ -151,6 +170,11 @@ function binFor(S, s) {
 }
 function boarding(S, dt) {
   dt *= S.cfg.quick ? 2.5 : 1;
+  // the next group is called once the one before has nearly all come through
+  if (S.order.length && S.people[+S.order[0].slice(1)].wave != null) {
+    const left = S.order.filter((id) => S.people[+id.slice(1)].wave <= (S.wave ?? -1)).length;
+    if (left < (S.wave == null ? 1 : 5)) { const next = Math.min(...S.order.map((id) => S.people[+id.slice(1)].wave).filter((w) => w > (S.wave ?? -1))); if (Number.isFinite(next)) { S.wave = next; say(S, `Now boarding: ${waveName(S, next)}`); } }
+  }
   const L = L_(S), [near, far] = L.board,
     aisle = S.people.filter((p) => ["in", "stow", "shuffle"].includes(p.st) && L.inAisle(p));
   // the next through each door, a few seconds after the last
@@ -160,15 +184,15 @@ function boarding(S, dt) {
     S.next[k] -= dt;
     const x = L.doors.find((d) => d.id == door).x, in0 = L.ay(0, x);
     if (S.next[k] > 0 || S.people.some((p) => p.st == "in" && Math.abs(p.x - x) < 45 && (p.y > in0 + 20 || (L.inAisle(p) && Math.abs(p.y - in0) < 40)))) continue;
-    const i = S.order.findIndex((id) => { const p = S.people[+id.slice(1)]; return !S.door[far] || L.second(seatOf(S, p).x) == Boolean(k); });
+    const i = S.order.findIndex((id) => { const p = S.people[+id.slice(1)]; return (p.wave ?? -1) <= (S.wave ?? 99) && (!S.door[far] || L.second(seatOf(S, p).x) == Boolean(k)); });
     if (i < 0) continue;
     const p = S.people[+S.order.splice(i, 1)[0].slice(1)], s = seatOf(S, p);
-    Object.assign(p, { st: "in", x, y: L.W + 60, act: "Coming on board", path: [[x, in0], ...L.go(0, x, s.a, legs(s))] });
+    Object.assign(p, { st: "in", x, y: L.W + 60, act: p.wave == 0 && p.age > 75 ? "Coming on board, with time to spare" : "Coming on board", path: [[x, in0], ...L.go(0, x, s.a, legs(s))] });
     S.next[k] = between(S, 4.5, 9);
   }
   for (const p of S.people) {
     if (p.st == "in") {
-      if (walk(p, dt, p.child || p.age > 70 ? 58 : 76, room(aisle, p))) {
+      if (walk(p, dt, p.age > 75 ? 46 : p.child || p.age > 70 ? 58 : 76, room(aisle, p))) {
         const s = seatOf(S, p), over = past(S, p, s).length;
         p.st = "stow";
         p.left = (p.bag ? between(S, 8, 24) : 3) + over * between(S, 3, 6);
@@ -252,7 +276,9 @@ function relax(S, p) {
       return;
     }
   }
-  const trip = canGoUp(S) && !S.told[40] && !S.svc && !(S.fine?.k && ["first", "biz"].includes(s.cls)) && !p.child && S.people.filter((q) => q.st == "roam").length < 5 && roams(S, p, s, ease(s) * (S.t - S.airAt > 4 * 60 * MIN ? 2.5 : 1));
+  const trip = canGoUp(S) && !S.told[40] && !S.svc && !(S.fine?.k && s.cls != "eco" && s.cls != "plus") && !p.child && S.people.filter((q) => q.st == "roam").length < 5 && !(p.roamed > S.t) && roams(S, p, s, ease(s));
+  // (and not again for a good while)
+  if (trip) p.roamed = S.t + 50 * MIN;
   if (trip) return void wander(S, p, s, trip);
   // asleep for the night, people wake now and then, turn over and are off again
   if (p.k == "sleep" && !(p.on?.left > 60) && nightly(S) && !low && S.toGo > 75 && rnd(S) < 0.65) {
@@ -589,7 +615,7 @@ const SERVICES = {
 };
 const given = (k) => !["gifts", "duty", "collect"].includes(k);
 // about how many minutes a round takes: as long as the trolley with the most people to see
-const rounds = (S) => { const L = L_(S), hand = byHand(S); return hand.length ? L.runs.filter((x) => !hand.includes(x)) : L.runs; }, working = (S) => { const hand = handCrew(S); return S.crew.filter((c) => !hand.includes(c.id)); };
+const rounds = (S) => { const L = L_(S), hand = byHand(S); return hand.length ? L.cartRuns || L.runs.filter((x) => !hand.includes(x)) : L.runs; }, working = (S) => { const hand = handCrew(S); return S.crew.filter((c) => !hand.includes(c.id)); };
 const busiest = (S) => { const L = L_(S); return L.aisles == 1 ? S.people.length / L.runs.length : (S.people.length / L.seats.length) * Math.max(...rounds(S).map((r) => L.seats.filter((s) => s.a == r.a && r.rows.includes(s.row)).length)); };
 const lasts = (S, k) => (SERVICES[k][3] + 90 + busiest(S) * (SERVICES[k][1] / 6) * 1.2) / 60;
 // What to bring round next, if there is time for it: everything is to be over about 22 minutes before landing, when the cabin is made
@@ -635,7 +661,7 @@ function services(S, dt, env) {
     if (["meal", "meal2", "snack", "snack2"].includes(v.k)) {
       loadMeals(S, v.k);
       const from = S.cfg.from ? ` from ${S.cfg.from}` : "", of = (l) => `${l[0].what}, ${l[1].what} or ${l[2].what}`;
-      if (S.trio.meal) say(S, `${S.trio.snack ? `In ${{ ba: "Club", rp747: handed(S) ? "Business" : "First and Business", ba77w: "World Traveller Plus", ba772: "World Traveller Plus" }[L.id] || "business"}` : handed(S) ? (L.suites ? "In World Traveller Plus and World Traveller" : "In Business and Economy") : "On the menu"}${from}: ${of(S.trio.meal)}`);
+      if (S.trio.meal) say(S, `${S.trio.snack ? `In ${{ ba: "Club", rp747: handed(S) ? "Business" : "First and Business", ba77w: "World Traveller Plus", ba772: "World Traveller Plus" }[L.id] || "business"}` : handed(S) ? ({ rp747: "In Business and Economy", ba77w: "In World Traveller Plus and World Traveller", ba772: "In World Traveller Plus and World Traveller" }[L.id] || "In economy") : "On the menu"}${from}: ${of(S.trio.meal)}`);
       if (S.trio.snack) say(S, `${S.trio.meal ? (L.suites ? "In World Traveller" : "In economy") : "On the menu"}${from}: ${of(S.trio.snack)}`);
     }
     // the lights come up for the one before landing, and most of those asleep wake
@@ -660,8 +686,10 @@ function services(S, dt, env) {
   }
 }
 function cart(S, c, dt) {
-  const L = L_(S), away = c.i >= c.rows.length || S.rough, row = away ? null : L.rows.find((r) => r.n == c.rows[c.i]),
-    to = away ? c.home : row.x - 30, d = to - c.x, pace = (away ? (S.rough ? 95 : 65) : 42) * dt;
+  const L = L_(S), away = c.i >= c.rows.length || S.rough, out = Math.sign(c.x - c.home), row = away ? null : L.rows.find((r) => r.n == c.rows[c.i]),
+    to = away ? c.home : row.x - 30, d = to - c.x, far = !away && !c.i && Math.abs(d) > 250, pace = (away ? (S.rough ? 95 : 65) : far ? 70 : 42) * dt;
+  // those that share a galley and an aisle leave it one after the other, the one with the furthest to go first, and wait behind each other on the way back
+  if (Math.abs(d) > 1 && S.carts.some((o) => o != c && o.a == c.a && o.home == c.home && (away ? !(o.back && o.x == o.home) && Math.abs(o.x - o.home) < Math.abs(c.x - c.home) && Math.abs(o.x - c.x) < 190 : c.x == c.home && !c.i && S.carts.indexOf(o) < S.carts.indexOf(c) && o.i < o.rows.length && Math.abs(o.x - o.home) < 230))) { for (const id of c.crew) crew(S, id).act = away ? "Waiting to take the trolley back" : "Bringing a trolley out of the galley"; return; }
   c.x = Math.abs(d) <= pace ? to : c.x + Math.sign(d) * pace;
   c.back = away && c.x == c.home;
   const [name, per, mins] = SERVICES[c.k], label = c.k.startsWith("collect") ? "Collecting rubbish" : name;
@@ -672,6 +700,7 @@ function cart(S, c, dt) {
     p.rot = i ? 180 : 0;
     p.item = "serve";
     p.act = away ? (S.rough ? "Taking the trolley back, it is too rough" : "Taking the trolley back") : `${label}, row ${row.n}`;
+    if (far) p.act = "Taking the trolley to the first row";
   });
   // tables come down as a trolley with something on it gets close
   if (!away && given(c.k) && !c.k.startsWith("shop")) for (const n of c.rows.slice(c.i, c.i + 3)) for (const p of S.people) if (seated(p) && !p.tray && p.k != "sleep" && !(p.scared > 0) && seatOf(S, p).row == n && seatOf(S, p).a == c.a) { p.tray = true; p.rec = false; }
@@ -1011,7 +1040,7 @@ function tick(S, dt, env) {
   if (S.secure) {
     securing(S, dt);
     if (S.stage == "approach" && env.agl < 2200 && !S.sat) { S.carts = []; S.svc = null; S.secured ||= S.t; sitCrew(S); }
-  } else { services(S, dt, env); fineStep(S, env); idling(S, env); }
+  } else { services(S, dt, env); if (slow) fineStep(S, env); idling(S, env); }
   if (slow) { calling(S, slow); smokeStep(S, slow); babies(S, slow); }
   if (slow) moments(S, slow, (text) => say(S, text, "life"));
   if (S.stage == "waiting" || S.stage == "boarding") {

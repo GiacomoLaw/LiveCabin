@@ -457,7 +457,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   if (lod) {
     dark(c, S, L);
     for (const p of people) { c.fillStyle = p.call ? "#f0a65a" : p.k == "sleep" ? "#7f93b5" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, p.st == "seat" ? 14 : 18, 0, TAU); c.fill(); }
-    c.fillStyle = "#dfe5ea"; for (const k of S.carts) c.fillRect(k.x - 36, L.ay(k.a, k.x) - 20, 72, 40);
+    c.fillStyle = "#dfe5ea"; for (const k of S.carts) if (k.x != k.home) c.fillRect(k.x - 36, L.ay(k.a, k.x) - 20, 72, 40);
     for (const p of S.turn?.staff || []) { c.fillStyle = "#f0a65a"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
     for (const p of S.crew) if (!p.deck && !p.hidden) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
     if (frame) outline(c, view, frame, L.W);
@@ -466,7 +466,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   const near = who(S, picked);
   for (const [i, [x, y]] of (L.pilots || []).entries()) if (seen(x)) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot: 180, x, y, path: [], top: "#e9ecf2", hair: i ? "#4a3324" : "#3a2a20", skin: i ? "#c98f66" : "#e2b48f" }, t, px, close);
   if (near && !near.deck && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
-  for (const k of S.carts) if (seen(k.x)) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, L.ay(k.a, k.x)); if (img) put(c, img, CART); c.restore(); }
+  for (const k of S.carts) if (seen(k.x) && k.x != k.home) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, L.ay(k.a, k.x)); if (img) put(c, img, CART); c.restore(); }
   if (near && !near.deck && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
   // (and whoever is just sitting down, until they are settled)
   for (const p of people) if (p.st == "seat" && t - facing(p, t).since <= SETTLE) person(c, p, t, px, close);

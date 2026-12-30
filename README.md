@@ -81,3 +81,9 @@ Each has habits of their own, stays with a film or a book for as long as people 
 ## Long flights
 
 On the 777s First and Club are served by hand from the galley, and so is First on the 747: a welcome drink before the doors close, canapés, dinner course by course, coffee, and a meal before landing. Everybody else has the trolleys. On flights of more than five hours the lights and the blinds go down once all have eaten, half of the crew at a time go to rest, in First the crew make up the bed, and the lights come up slowly before the last meal. It is in `web/js/longhaul.js`.
+
+On a nine-hour flight they get up a little under three times on average, about four in five of those for the toilet, as in a [survey of 706 long-haul passengers at Munich](https://www.fzt.haw-hamburg.de/pers/Scholz/ewade/2007/CEAS2007/papers2007/ceas-2007-383.pdf).
+
+## Boarding
+
+Passengers are called by group: whoever needs more time, then each cabin from the front, then the rest by rows from the back. A budget airline has priority boarding, and then everybody.
