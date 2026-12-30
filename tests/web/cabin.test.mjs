@@ -310,3 +310,13 @@ test("a turnaround cleans, caters and loads, then the same crew fly the next fli
   nextFlight(S, { pax: 70, to: "Rome" }); step(S, 1, demoAt(5));
   assert.equal(S.stage, "taxi"); assert.equal(summary(S).on, 70); assert.equal(S.hold.st, "stowed");
 });
+
+test("opened again on the way in, it is not parked until the engines are off", () => {
+  const S = create({ seed: 8, pax: 90 }, 0);
+  for (let m = 40; m < 105; m += 1 / 60) step(S, 1, demoAt(m));
+  const on = { ...demoAt(1e6), engines: true, belts: true };
+  assert.equal(S.stage, "approach");
+  step(S, 1, { ...on, phase: "takeoff", gs: 90 }); assert.equal(S.stage, "taxiin");
+  for (const phase of ["taxi", "gate", "taxi"]) { step(S, 1, { ...on, phase }); assert.equal(S.stage, "taxiin", phase); }
+  step(S, 1, { ...on, phase: "parked", engines: false }); assert.equal(S.stage, "parked");
+});

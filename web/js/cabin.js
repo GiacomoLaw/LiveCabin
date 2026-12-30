@@ -681,7 +681,9 @@ function stageFrom(S, env) {
   else if (p == "takeoff" && !S.flown) to = "takeoff";
   else if (p == "taxi" && !S.flown && (["waiting", "boarding", "ready", "takeoff"].includes(was) || (was == "turn" && S.turn.next))) to = "taxi";
   else if (p == "landed" && S.flown && UP.includes(was)) to = "taxiin";
-  else if ((p == "parked" || p == "gate") && S.flown && [...UP, "taxiin"].includes(was)) to = "parked";
+  // (the app was opened again since the takeoff, by an update say, and only sees an aircraft on the ground)
+  else if (["taxi", "takeoff"].includes(p) && S.flown && UP.includes(was)) to = "taxiin";
+  else if (S.flown && ((p == "parked" && [...UP, "taxiin"].includes(was)) || (p == "gate" && UP.includes(was)))) to = "parked";
   // (once down it stays down, and an empty cabin stays empty)
   if (["parked", "leaving", "empty"].includes(was) || (was == "turn" && !S.turn.next)) to = was;
   if (to == "approach" && S.stage == "climb") to = "climb";

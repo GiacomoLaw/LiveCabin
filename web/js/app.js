@@ -91,7 +91,7 @@ function pause() {
 setInterval(() => {
   if (!S) return;
   if (document.hidden || away) advance();
-  if (Date.now() - keptAt > 10e3) keep();
+  if (renewing || Date.now() - keptAt > 10e3) keep();
   if (!away) panel();
 }, 500);
 
@@ -198,7 +198,7 @@ function linkWords() {
 }
 function header() {
   const f = flight, name = S ? esc([f.number, [f.dep?.icao, f.arr?.icao].filter(Boolean).join(" to ")].filter(Boolean).join(", ")) || "A320" : "Live Cabin";
-  put("top", `<h1>${name}</h1>${S ? `<span class="st">${STAGES[S.stage]}</span>` : ""}${linkWords()}<span class="r">${demo ? [1, 10, 30].map((r) => `<button type="button" data-do="rate${r}" aria-pressed="${demo.rate == r}">${r}×</button>`).join("") : ""}<button type="button" data-do="sound" aria-pressed="${prefs.sound}" title="Read the crew's announcements aloud">Sound</button>${shell ? `<button type="button" data-do="ontop" aria-pressed="${prefs.ontop}" title="Keep this window above X-Plane">On top</button>` : ""}${S ? '<button type="button" data-do="new">New flight</button>' : ""}</span>`);
+  put("top", `<h1>${name}</h1>${S ? `<span class="st">${STAGES[S.stage]}</span>` : ""}${linkWords()}<span class="r">${demo ? [1, 10, 30].map((r) => `<button type="button" data-do="rate${r}" aria-pressed="${demo.rate == r}">${r}×</button>`).join("") : ""}<button type="button" data-do="sound" aria-pressed="${prefs.sound}" title="Read the crew's announcements aloud">Sound</button>${shell ? `<button type="button" data-do="ontop" aria-pressed="${prefs.ontop}" title="Keep this window above X-Plane">On top</button>` : ""}${shell && S ? '<button type="button" data-do="updates" title="Look for a new version. Your flight carries on through it">Updates</button>' : ""}${S ? '<button type="button" data-do="new">New flight</button>' : ""}</span>`);
 }
 // what to say on the way in: the one that is due stands out, and those said are ticked
 const landing = (a) => (!calls(S).length || calls(S).every((n) => S.told[n]) ? "" : `<span class="calls"><span class="mute">Minutes to landing</span>${calls(S).map((n) => `<button type="button" data-do="m${n}" title="${callText(n).join(". ")}"${a?.[0] == "m" + n ? ' class="pri"' : ""}${S.told[n] ? " disabled" : ""}>${S.told[n] ? "✓ " : ""}${n}</button>`).join("")}</span>`);
@@ -243,7 +243,8 @@ document.addEventListener("click", (e) => {
   if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) speechSynthesis?.cancel(); }
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell(prefs.ontop ? "ontop" : "notontop"); }
   else if (["check", "install"].includes(k)) { if (k == "install") keep(true); return tell(k); }
-  else if (k == "later") { update = { ...update, state: "idle" }; return updates(); }
+  else if (k == "updates") { asked = true; updates(); if (!["found", "installing", "checking"].includes(update?.state)) tell("check"); return; }
+  else if (k == "later") { asked = false; update = { ...update, state: "idle" }; return updates(); }
   else if (k == "cabin" || k == "hold") { if (layer != k) { layer = k; picked = null; view.y = AISLE; view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true); } }
   else if (k == "belt") switchBelts(S, !S.belts);
   else if (k == "auto") switchBelts(S, null);
@@ -420,13 +421,14 @@ function setup() {
 
 // ---------- updates ----------
 // only in the app's own window, which does the looking and the installing (src/App/Updater.cs)
-let update = null;
+// (during a flight the bar only shows when asked for, or when there is a new version)
+let update = null, asked = false;
 function updates() {
   const el = $("update"), u = update;
-  el.hidden = !shell || !u || (Boolean(S) && !["found", "installing", "failed"].includes(u.state));
+  el.hidden = !shell || !u || (Boolean(S) && !asked && !["found", "installing", "failed"].includes(u.state));
   if (el.hidden) return;
   const words = { idle: "", checking: "Looking for a new version…", newest: "You have the newest version.", found: `Version ${esc(u.version)} is ready.${u.words ? ` ${esc(u.words)}` : ""}`, installing: "Updating. Live Cabin closes and opens again by itself…", failed: `${esc(u.words)}.` }[u.state] || "";
-  put("update", `<span class="grow"><span class="mute">Live Cabin ${esc(u.current)}</span> ${words}</span>${u.state == "found" ? '<button type="button" class="pri" data-do="install">Update now</button><button type="button" data-do="later">Later</button>' : ""}${["idle", "newest", "failed"].includes(u.state) ? '<button type="button" data-do="check">Check for updates</button>' : ""}`);
+  put("update", `<span class="grow"><span class="mute">Live Cabin ${esc(u.current)}</span> ${words}</span>${u.state == "found" ? '<button type="button" class="pri" data-do="install">Update now</button><button type="button" data-do="later">Later</button>' : ""}${["idle", "newest", "failed"].includes(u.state) ? '<button type="button" data-do="check">Check for updates</button>' : ""}${S && asked && ["idle", "newest", "failed"].includes(u.state) ? '<button type="button" data-do="later">Close</button>' : ""}${S && u.state == "found" ? '<span class="mute">Your flight carries on where it is.</span>' : ""}`);
 }
 shell?.addEventListener("message", (e) => { if (e.data?.update) { update = e.data.update; if (update.state == "failed" && renewing) { renewing = false; if (demo) store.set(KEPT, null); } updates(); } });
 
