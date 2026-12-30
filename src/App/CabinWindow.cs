@@ -69,7 +69,12 @@ namespace LiveCabin
                 }
             };
             // minimised, nothing is drawn
-            Resize += (_, __) => web.CoreWebView2?.PostWebMessageAsJson(WindowState == FormWindowState.Minimized ? "{\"away\":true}" : "{\"away\":false}");
+            Resize += (_, __) =>
+            {
+                bool away = WindowState == FormWindowState.Minimized;
+                Performance.Away(away);
+                web.CoreWebView2?.PostWebMessageAsJson(away ? "{\"away\":true}" : "{\"away\":false}");
+            };
             FormClosing += (_, __) => Keep();
         }
 

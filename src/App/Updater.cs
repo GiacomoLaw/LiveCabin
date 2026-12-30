@@ -36,23 +36,21 @@ namespace LiveCabin
 
         public static async Task Install(Updates updates, Release u)
         {
-            string fresh = Exe + ".new", old = Exe + ".old";
-            try
+            var folder = Path.GetDirectoryName(Exe);
+            if (Place.CanWrite(folder))
             {
-                await updates.Download(u, fresh);
-                File.Delete(old);
-                // Windows lets a running program's file be renamed, though not replaced
-                File.Move(Exe, old);
-                try { File.Move(fresh, Exe); }
-                catch (Exception)
-                {
-                    File.Move(old, Exe);
-                    throw;
-                }
+                await updates.Download(u, Exe + ".new");
+                Place.Swap(Exe + ".new", Exe, Exe + ".old");
             }
-            catch (UnauthorizedAccessException)
+            else
             {
-                throw new InvalidDataException("Live Cabin cannot change its own folder. Move LiveCabin.exe to a folder of yours, such as Documents");
+                // in a folder such as Program Files: Windows asks first
+                var here = Path.Combine(Program.Folder, "update");
+                Directory.CreateDirectory(here);
+                var fresh = Path.Combine(here, Place.Exe);
+                await updates.Download(u, fresh);
+                Installed.PutThere(fresh, folder);
+                try { File.Delete(fresh); } catch (Exception) { }
             }
             Process.Start(new ProcessStartInfo(Exe, "--wait-pid " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
         }

@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -57,6 +58,43 @@ public class Tests
 
     static Sample At(int sec, bool ground, double agl, double gs, double vs, bool engines = true, double g = 1) =>
         new Sample { Time = T0.AddSeconds(sec), Lat = 51, Lon = 0, AltFt = agl + 200, AglFt = agl, GroundSpeedKt = gs, VerticalSpeedFpm = vs, OnGround = ground, EnginesRunning = engines, G = g };
+
+    [Fact]
+    public void GoesInAFolderAndOutAgain()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "lc-" + Guid.NewGuid().ToString("N"));
+        string from = Path.Combine(root, "Downloads", "LiveCabin (1).exe"), to = Path.Combine(root, "Games", "Live Cabin"), exe = Path.Combine(to, Place.Exe);
+        Directory.CreateDirectory(Path.GetDirectoryName(from));
+        try
+        {
+            File.WriteAllText(from, "one");
+            Place.Put(from, to);
+            Assert.Equal("one", File.ReadAllText(exe));
+            File.WriteAllText(from, "two");
+            Place.Put(from, to);
+            Assert.Equal("two", File.ReadAllText(exe));
+            Assert.True(File.Exists(from));
+            // installed where it already is
+            Place.Put(exe, to);
+            Assert.Equal("two", File.ReadAllText(exe));
+            Assert.True(Place.CanWrite(to));
+            Assert.Equal(to, Place.Within(to));
+            Assert.Equal(Path.Combine(root, "Live Cabin"), Place.Within(root));
+            // what is not the program's own stays
+            File.WriteAllText(Path.Combine(to, "mine.txt"), "keep");
+            Assert.True(Place.Remove(to));
+            Assert.False(File.Exists(exe));
+            Assert.True(File.Exists(Path.Combine(to, "mine.txt")));
+            File.Delete(Path.Combine(to, "mine.txt"));
+            Place.Put(from, to);
+            Assert.True(Place.Remove(to));
+            Assert.False(Directory.Exists(to));
+            foreach (var bad in new[] { "", "  ", "Games", to + "C:\\Games", to + "?", from, Path.GetPathRoot(root) })
+                try { Place.Check(bad); Assert.True(false); } catch (InvalidDataException) { }
+            Assert.Equal(to, Place.Check(" \"" + to + "\" "));
+        }
+        finally { Directory.Delete(root, true); }
+    }
 
     [Fact]
     public void FollowsAFlight()
@@ -179,6 +217,11 @@ public class Tests
             return x.Asked - before;
         }
         await Minute();
+        int parked = await Minute();
+        // the engines are seen to start within a few looks
+        x.Values[XPlane.Names[7]] = "[1,1]";
+        for (int i = 0; i < 4; i++) await l.Once(now = now.AddSeconds(2));
+        Assert.Contains("\"phase\":\"gate\"", l.ToJson(now));
         int gate = await Minute();
         x.Values[XPlane.Names[2]] = x.Values[XPlane.Names[3]] = "11000";
         x.Values[XPlane.Names[4]] = "230";
@@ -186,8 +229,8 @@ public class Tests
         x.Values[XPlane.Names[7]] = "[1,1]";
         await Minute();
         int cruise = await Minute();
-        Console.WriteLine($"     {gate} requests a minute at the gate, {cruise} in the cruise");
-        Assert.True(cruise < gate / 2);
+        Console.WriteLine($"     {parked} requests a minute parked, {gate} on the move, {cruise} in the cruise");
+        Assert.True(cruise < gate / 2 && parked < gate / 2);
         Assert.Contains("\"phase\":\"cruise\"", l.ToJson(now));
         // rough air, a pause and the descent are still noticed
         x.Values["sim/flightmodel/forces/g_nrml"] = "1.4";

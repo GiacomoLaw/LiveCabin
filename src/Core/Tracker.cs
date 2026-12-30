@@ -66,8 +66,8 @@ namespace LiveCabin.Core
             return "cruise";
         }
 
-        // Level and high up in the cruise, where only the g-force is worth asking for at every look
-        public bool Settled => Phase == "cruise" && Last != null && !Last.Paused && Last.AglFt > 10000 && Math.Abs(vs) < 150;
+        // Level and high up in the cruise, or parked with the engines off, where hardly anything is worth asking for at every look
+        public bool Settled => Last != null && !Last.Paused && (Phase == "cruise" ? Last.AglFt > 10000 && Math.Abs(vs) < 150 : Phase == "parked" && Last.GroundSpeedKt < 1);
 
         // How far the g-force strays from its average: about 0.01 in smooth air
         public double Bump

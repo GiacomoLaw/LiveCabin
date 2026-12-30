@@ -5,8 +5,11 @@ using Microsoft.Web.WebView2.Core;
 
 namespace LiveCabin
 {
-    // Keeps the app out of X-Plane's way: the lowest priority, so that it only has the processor when nothing else wants it, and Windows'
-    // efficiency mode (EcoQoS), for this program and for each of those that WebView2 runs for it.
+    // Keeps the app out of X-Plane's way, for this program and each of those that WebView2 runs for it:
+    // - below it in priority for the processor, so that X-Plane always goes first, and at the very bottom while minimised
+    // - in Windows' efficiency mode (EcoQoS), which on a processor with two kinds of core leaves the fast ones to X-Plane
+    // - below it in priority for the graphics card too, which draws the page: X-Plane is mostly held up by the processor, so that is
+    //   the one to spare
     static class Performance
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -15,18 +18,34 @@ namespace LiveCabin
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool SetProcessInformation(IntPtr process, int infoClass, ref PowerThrottling info, uint size);
 
-        // No graphics card at all: the page is drawn by the processor, so that the whole card and its memory are X-Plane's.
-        public const string Browser = "--disable-gpu --disable-gpu-compositing --disable-background-timer-throttling --autoplay-policy=no-user-gesture-required";
+        [DllImport("gdi32.dll")]
+        static extern int D3DKMTSetProcessSchedulingPriorityClass(IntPtr process, int priority);
+
+        public const string Browser = "--disable-background-timer-throttling --autoplay-policy=no-user-gesture-required";
+
+        static bool away;
+        static Action all;
+
+        // whether the window is out of sight
+        public static void Away(bool on)
+        {
+            if (away == on) return;
+            away = on;
+            StayOutOfTheWay(Process.GetCurrentProcess());
+            all?.Invoke();
+        }
 
         public static void StayOutOfTheWay(Process p)
         {
-            try { p.PriorityClass = ProcessPriorityClass.Idle; } catch (Exception) { }
+            try { p.PriorityClass = away ? ProcessPriorityClass.Idle : ProcessPriorityClass.BelowNormal; } catch (Exception) { }
             try
             {
                 var eco = new PowerThrottling { Version = 1, ControlMask = 1, StateMask = 1 };
                 SetProcessInformation(p.Handle, 4, ref eco, (uint)Marshal.SizeOf(typeof(PowerThrottling)));
             }
             catch (Exception) { } // (Windows without efficiency mode: the priority does it)
+            // (0 is idle and 1 below normal)
+            try { D3DKMTSetProcessSchedulingPriorityClass(p.Handle, away ? 0 : 1); } catch (Exception) { }
         }
 
         // WebView2 starts some of its programs later, and starts them again, so each is seen to as it comes
@@ -42,6 +61,7 @@ namespace LiveCabin
                 catch (Exception) { } // (an older WebView2 cannot say which they are)
             }
             try { env.ProcessInfosChanged += (_, __) => All(); } catch (Exception) { }
+            all = All;
             All();
         }
     }

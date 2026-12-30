@@ -29,7 +29,7 @@ jobs:
           Copy-Item out/LiveCabin.exe give/
           Start-Process node -ArgumentList "tools/fake-xplane.mjs" -WindowStyle Hidden
           Start-Sleep 2
-          $app = Start-Process give/LiveCabin.exe -PassThru
+          $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable" -PassThru
           Start-Sleep 25
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

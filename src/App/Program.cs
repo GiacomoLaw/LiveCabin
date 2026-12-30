@@ -27,6 +27,39 @@ namespace LiveCabin
             int from = Array.IndexOf(args, "--wait-pid");
             if (from >= 0 && from + 1 < args.Length && int.TryParse(args[from + 1], out var pid))
                 try { Process.GetProcessById(pid).WaitForExit(15000); } catch (Exception) { }
+            // (what it does for itself, installing: see Installed.cs)
+            string After(string what) { int i = Array.IndexOf(args, what); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+            if (After("--put") is string into)
+            {
+                try { Place.Put(Application.ExecutablePath, Place.Check(into)); }
+                catch (Exception) { Environment.ExitCode = 1; }
+                return;
+            }
+            if (After("--remove") is string outOf)
+            {
+                Application.EnableVisualStyles();
+                Environment.ExitCode = Installed.Remove(outOf);
+                return;
+            }
+            bool serve = Array.IndexOf(args, "--serve") >= 0, off = Array.IndexOf(args, "--uninstall") >= 0;
+            if (off || !serve)
+            {
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+            }
+            if (off) { Installed.Uninstall(); return; }
+            // opened from wherever it was downloaded to. One that has just updated itself goes straight on with the flight
+            if (!serve && from < 0 && Array.IndexOf(args, "--portable") < 0 && Installed.Ask)
+                using (var setup = new SetupWindow())
+                {
+                    var answer = setup.ShowDialog();
+                    if (answer == DialogResult.OK)
+                    {
+                        Process.Start(new ProcessStartInfo(Path.Combine(setup.Done, Place.Exe), "--wait-pid " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
+                        return;
+                    }
+                    if (answer != DialogResult.Ignore) return;
+                }
             using (var one = new Mutex(true, "Deuterium.LiveCabin", out bool first))
             {
                 if (!first)
@@ -40,13 +73,12 @@ namespace LiveCabin
                 using (var server = new Server(Page, () => link.ToJson(DateTime.UtcNow)))
                 {
                     // (for looking at it in a browser, or testing: no window, only the page)
-                    if (Array.IndexOf(args, "--serve") >= 0)
+                    if (serve)
                     {
                         Console.WriteLine(server.Url);
                         Thread.Sleep(Timeout.Infinite);
                     }
-                    Application.EnableVisualStyles();
-                    Application.SetCompatibleTextRenderingDefault(false);
+                    Installed.Refresh();
                     Unpack();
                     Updater.ClearOld();
                     Open(server.Url);

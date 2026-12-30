@@ -14,7 +14,7 @@ When everyone is off, **Start a turnaround** carries on with the same aircraft a
 
 ## Using it
 
-1. Download `LiveCabin.exe` from the [latest release](../../releases/latest), put it in a folder of your own such as Documents, and run it. It is not signed, so Windows SmartScreen may warn the first time: More info, then Run anyway.
+1. Download `LiveCabin.exe` from the [latest release](../../releases/latest) and run it. Choose the folder to install it in, and press **Install**: it goes in the Start menu, and is uninstalled from Windows' settings like any other program. It needs no administrator unless the folder does, such as Program Files. **Use it without installing** runs it from where it is. It is not signed, so Windows SmartScreen may warn the first time: More info, then Run anyway.
 2. Enter the route and passengers, or press **Fill in from SimBrief**. With X-Plane open, the departure is the airport you are parked at.
 3. **Open the cabin**, then **Start boarding**.
 
@@ -45,10 +45,11 @@ The seatbelt sign is read from `AirbusFBW/SeatBeltSignsOn` (ToLiss) where the ai
 
 It is made to leave X-Plane's frame rate alone:
 
-- It does not use the graphics card: the page is drawn by the processor, so the card and its memory stay X-Plane's.
-- It runs at the lowest priority and in Windows' efficiency mode, so it only gets the processor when nothing else wants it.
-- It draws only as often as there is something to see, and not at all while minimised.
-- It asks X-Plane for a few numbers every two seconds, and for much less in the cruise. Nothing is loaded into X-Plane.
+- It is below X-Plane in priority for the processor and for the graphics card, so X-Plane always goes first, and at the very bottom while minimised.
+- It runs in Windows' efficiency mode, which on a processor with two kinds of core leaves the fast ones to X-Plane.
+- The cabin is kept as a finished picture and only who or what changes is drawn again, by the graphics card, as X-Plane is mostly held up by the processor.
+- It draws as smoothly as it can for a small share of one processor core, and not at all while minimised.
+- It asks X-Plane for a few numbers every two seconds, and for much less in the cruise or while parked. Nothing is loaded into X-Plane.
 
 ## How it works
 

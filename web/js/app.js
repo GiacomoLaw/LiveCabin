@@ -66,27 +66,29 @@ function keep(update = false) {
   if (S && (!demo || renewing)) store.set(KEPT, { S, flight, demo, at: keptAt });
 }
 addEventListener("pagehide", () => keep());
-// Drawn only as often as there is something to see: smoothly while it is dragged or zoomed, less so while people walk about, and a few
-// times a second otherwise. Not at all while the window is minimised or hidden.
+// Drawn as smoothly as it can be for a small, steady share of one processor core: what a frame takes on this PC, beside whatever else it is
+// doing, says how long to wait for the next. Not at all while the window is minimised or hidden.
 let touched = 0, away = false, stripAt = 0;
 for (const e of ["pointerdown", "pointermove", "wheel", "keydown", "resize"]) addEventListener(e, () => { if (touched < performance.now() - 200) { touched = performance.now(); clearTimeout(waiting); waiting = setTimeout(turn, 0); } }, { passive: true });
 shell?.addEventListener("message", (e) => { if (e.data && "away" in e.data) { away = e.data.away; turn(); } });
-let waiting = 0;
+let waiting = 0, cost = 5;
 function turn() {
   clearTimeout(waiting);
   if (away || document.hidden) return;
   requestAnimationFrame((t) => {
-    if (S) { advance(); paint(t); }
+    const from = performance.now();
+    try { if (S) { advance(); paint(t); } } catch (e) { console.error(e); }
     clearTimeout(waiting);
-    waiting = setTimeout(turn, pause());
+    // (once this comes round the frame is on the screen, so it is known what all of it took)
+    waiting = setTimeout(() => { const took = performance.now() - from; cost += (Math.min(60, took) - cost) * 0.2; waiting = setTimeout(turn, Math.max(0, pause() - took)); }, 0);
   });
 }
 document.addEventListener("visibilitychange", turn);
 function pause() {
   if (!S) return 500;
-  if (performance.now() - touched < 1500) return 33;
+  if (performance.now() - touched < 1500) return Math.max(16, cost * 1.6);
   const half = $("view").clientWidth / 2 / view.k, moves = layer == "hold" ? Object.values(S.hold.doors).some(Boolean) : S.turn?.truck || S.turn?.staff.length || S.carts.length || [...S.people, ...S.crew].some((p) => p.path.length && Math.abs(p.x - view.x) < half);
-  return moves || view.settling ? 80 : 250;
+  return moves || view.settling ? Math.max(33, cost * 6) : Math.max(100, cost * 12);
 }
 setInterval(() => {
   if (!S) return;
@@ -148,7 +150,7 @@ function paint(t) {
   if (view.follow) { const to = interest(); if (to) { view.x += (to[0] - view.x) * ease; view.y += (to[1] - view.y) * ease; } }
   if (c.clientWidth) { fit(c); hold(); draw(c, S, view, { t, picked, layer }); }
   view.settling = Math.abs(view.x - was[0]) + Math.abs(view.y - was[1]) + Math.abs(view.k - was[2]) * 100 > 0.6;
-  if (s.clientWidth && (t - stripAt > 300 || t - touched < 1500)) { stripAt = t; fit(s); const k = Math.min(s.clientWidth / (BOUNDS.x1 - BOUNDS.x0 + 40), s.clientHeight / 430), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (BOUNDS.x0 + BOUNDS.x1) / 2, y: AISLE, k }, { lod: true, layer, t, frame: { x0: Math.max(BOUNDS.x0, view.x - h), x1: Math.min(BOUNDS.x1, view.x + h) } }); }
+  if (s.clientWidth && t - stripAt > (t - touched < 1500 ? 90 : 300)) { stripAt = t; fit(s); const k = Math.min(s.clientWidth / (BOUNDS.x1 - BOUNDS.x0 + 40), s.clientHeight / 430), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (BOUNDS.x0 + BOUNDS.x1) / 2, y: AISLE, k }, { lod: true, layer, t, frame: { x0: Math.max(BOUNDS.x0, view.x - h), x1: Math.min(BOUNDS.x1, view.x + h) } }); }
 }
 const setFollow = (on) => { view.follow = on; if (on) view.own = false; $("follow").setAttribute("aria-pressed", on); };
 function pointers() {

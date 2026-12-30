@@ -49,7 +49,7 @@ jobs:
         run: |
           Start-Process node -ArgumentList "tools/fake-xplane.mjs" -WindowStyle Hidden
           Start-Sleep 2
-          $app = Start-Process give/LiveCabin.exe -PassThru
+          $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable" -PassThru
           Start-Sleep 25
           if ($app.HasExited) { throw "It closed by itself, with code $($app.ExitCode)" }
           $s = (Invoke-WebRequest http://127.0.0.1:48320/state -UseBasicParsing).Content
@@ -62,6 +62,6 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
           NOTES: ${{ inputs.notes }}
         run: |
-          "$env:NOTES`n`nDownload ``LiveCabin.exe`` below and put it in a folder of your own, such as Documents. It is not signed, so Windows may warn the first time: More info, then Run anyway." | Set-Content notes.md
+          "$env:NOTES`n`nDownload ``LiveCabin.exe`` below and run it to install it. It is not signed, so Windows may warn the first time: More info, then Run anyway." | Set-Content notes.md
           gh release create "v$env:VERSION" give/LiveCabin.exe --target $env:GITHUB_SHA --title "Live Cabin $env:VERSION" --notes-file notes.md
           if ($LASTEXITCODE -ne 0) { throw "The release could not be made" }

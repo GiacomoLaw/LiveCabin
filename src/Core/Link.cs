@@ -36,7 +36,7 @@ namespace LiveCabin.Core
         {
             try
             {
-                // in a settled cruise everything is asked for at every fourth look only
+                // in a settled cruise, or parked, everything is asked for at every fourth look only
                 bool all = !tracker.Settled || ++looks % 4 == 0;
                 var s = await xp.Read(now, all ? null : tracker.Last).ConfigureAwait(false);
                 lock (gate)
