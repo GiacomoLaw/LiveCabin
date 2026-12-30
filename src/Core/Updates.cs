@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 
@@ -16,10 +15,7 @@ namespace LiveCabin.Core
         public string Version, Notes, Url, Sha256;
     }
 
-    // GitHub would not show the releases: the repository is private, and there is no token, or not a right one
-    public sealed class NotAllowedException : Exception { }
-
-    // The newest release on GitHub. The repository may be public, or private with a token that can only read it.
+    // The newest release on GitHub, whose repository is public
     public sealed class Updates : IDisposable
     {
         public const string Latest = "https://api.github.com/repos/GiacomoLaw/LiveCabin/releases/latest", File = "LiveCabin.exe";
@@ -27,13 +23,13 @@ namespace LiveCabin.Core
 
         public Updates(HttpMessageHandler handler = null)
         {
-            // (redirects are followed here by hand, so the token never goes on to another address)
+            // (redirects are followed by hand below, so that every address is seen to be a secure one)
             http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(3) };
         }
 
         public void Dispose() => http.Dispose();
 
-        async Task<HttpResponseMessage> Get(string url, string accept, string token)
+        async Task<HttpResponseMessage> Get(string url, string accept)
         {
             for (int i = 0; i < 5; i++)
             {
@@ -42,7 +38,6 @@ namespace LiveCabin.Core
                 var q = new HttpRequestMessage(HttpMethod.Get, at);
                 q.Headers.UserAgent.ParseAdd("LiveCabin");
                 q.Headers.Accept.ParseAdd(accept);
-                if (!string.IsNullOrEmpty(token) && at.Host == "api.github.com") q.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 var r = await http.SendAsync(q, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
                 if ((int)r.StatusCode < 300 || (int)r.StatusCode > 399 || r.Headers.Location == null) return r;
                 url = new Uri(at, r.Headers.Location).ToString();
@@ -52,11 +47,11 @@ namespace LiveCabin.Core
         }
 
         // The newest release if it is newer than current, or null
-        public async Task<Release> Newer(string current, string token)
+        public async Task<Release> Newer(string current)
         {
-            using (var r = await Get(Latest, "application/vnd.github+json", token).ConfigureAwait(false))
+            using (var r = await Get(Latest, "application/vnd.github+json").ConfigureAwait(false))
             {
-                if (r.StatusCode == HttpStatusCode.NotFound || r.StatusCode == HttpStatusCode.Unauthorized) throw new NotAllowedException();
+                if (r.StatusCode == HttpStatusCode.NotFound) throw new InvalidDataException("There is no release to be seen on GitHub yet");
                 if (r.StatusCode == HttpStatusCode.Forbidden || (int)r.StatusCode == 429) throw new InvalidDataException("GitHub is not answering just now. Try again in an hour");
                 if (!r.IsSuccessStatusCode) throw new InvalidDataException("GitHub answered " + (int)r.StatusCode);
                 var j = Json.Parse(await r.Content.ReadAsStringAsync().ConfigureAwait(false));
@@ -70,9 +65,9 @@ namespace LiveCabin.Core
         }
 
         // Downloads it to path, and keeps it only if it is the file GitHub has on record
-        public async Task Download(Release u, string token, string path)
+        public async Task Download(Release u, string path)
         {
-            using (var r = await Get(u.Url, "application/octet-stream", token).ConfigureAwait(false))
+            using (var r = await Get(u.Url, "application/octet-stream").ConfigureAwait(false))
             {
                 if (!r.IsSuccessStatusCode) throw new InvalidDataException("GitHub answered " + (int)r.StatusCode);
                 var bytes = await r.Content.ReadAsByteArrayAsync().ConfigureAwait(false);

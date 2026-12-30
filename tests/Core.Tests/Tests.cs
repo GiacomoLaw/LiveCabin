@@ -122,20 +122,17 @@ public class Tests
         }
     }
 
-    // GitHub stood in for: a private repository unless the token is right, and the file at another address
+    // GitHub stood in for, with the file at another address
     sealed class FakeGitHub : HttpMessageHandler
     {
-        public string Token, Version = "1.2.0", Digest = "sha256:" + string.Concat(System.Security.Cryptography.SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes("new")).Select(b => b.ToString("x2")));
-        public bool TokenLeaked;
+        public bool None;
+        public string Version = "1.2.0", Digest = "sha256:" + string.Concat(System.Security.Cryptography.SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes("new")).Select(b => b.ToString("x2")));
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken c)
         {
             var r = new HttpResponseMessage(HttpStatusCode.OK);
             if (q.RequestUri.Host != "api.github.com")
-            {
-                TokenLeaked |= q.Headers.Authorization != null;
                 r.Content = new StringContent("new");
-            }
-            else if (Token != null && q.Headers.Authorization?.Parameter != Token) r.StatusCode = HttpStatusCode.NotFound;
+            else if (None) r.StatusCode = HttpStatusCode.NotFound;
             else if (q.RequestUri.AbsolutePath.EndsWith("/latest")) r.Content = new StringContent("{\"tag_name\":\"v" + Version + "\",\"body\":\"Better\",\"assets\":[{\"name\":\"LiveCabin.exe\",\"url\":\"https://api.github.com/a/1\",\"digest\":\"" + Digest + "\"}]}");
             else { r.StatusCode = HttpStatusCode.Redirect; r.Headers.Location = new Uri("https://files.example/x"); }
             return Task.FromResult(r);
@@ -148,23 +145,21 @@ public class Tests
         var g = new FakeGitHub();
         using var u = new Updates(g);
         var path = System.IO.Path.GetTempFileName();
-        var n = await u.Newer("1.1.9", null);
+        var n = await u.Newer("1.1.9");
         Assert.Equal("1.2.0", n.Version);
-        Assert.Null(await u.Newer("1.2.0", null));
-        Assert.Null(await u.Newer("1.10.0", null));
-        g.Token = "right";
-        bool refused = false;
-        try { await u.Newer("1.0.0", "wrong"); } catch (NotAllowedException) { refused = true; }
-        Assert.True(refused);
-        n = await u.Newer("1.0.0", "right");
-        await u.Download(n, "right", path);
+        Assert.Null(await u.Newer("1.2.0"));
+        Assert.Null(await u.Newer("1.10.0"));
+        await u.Download(n, path);
         Assert.Equal("new", System.IO.File.ReadAllText(path));
-        Assert.False(g.TokenLeaked);
         n.Sha256 = new string('0', 64);
         System.IO.File.Delete(path);
         bool kept = false;
-        try { await u.Download(n, "right", path); kept = true; } catch (System.IO.InvalidDataException) { }
+        try { await u.Download(n, path); kept = true; } catch (System.IO.InvalidDataException) { }
         Assert.False(kept || System.IO.File.Exists(path));
+        g.None = true;
+        bool said = false;
+        try { await u.Newer("1.0.0"); } catch (System.IO.InvalidDataException) { said = true; }
+        Assert.True(said);
     }
 
     [Fact]

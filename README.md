@@ -4,7 +4,7 @@ A small Windows window that shows, from above, what the cabin and the hold of yo
 
 ## Using it
 
-1. Run `LiveCabin.exe`. It is not signed, so Windows SmartScreen may warn the first time: More info, then Run anyway.
+1. Download `LiveCabin.exe` from the [latest release](../../releases/latest), put it in a folder of your own such as Documents, and run it. It is not signed, so Windows SmartScreen may warn the first time: More info, then Run anyway.
 2. Enter the route and passengers, or press **Fill in from SimBrief**. With X-Plane open, the departure is the airport you are parked at.
 3. **Open the cabin**, then **Start boarding**.
 
@@ -21,8 +21,6 @@ Moving off before boarding or loading is done puts everyone and everything in pl
 ## Updates
 
 **Check for updates** is on the first screen, beside the version. The app also looks once as it opens and says so if there is a new one, but only installs it when you press **Update now**: it then downloads it from this repository's releases, checks it against the SHA-256 GitHub has for it, and opens again with your flight where it was. Keep `LiveCabin.exe` in a folder of your own (not Program Files), as it replaces itself.
-
-While this repository is private, the app asks for a GitHub token the first time: a fine-grained one with access to LiveCabin only and Contents: Read-only. Windows keeps it for your account alone. If the repository is made public, none is needed.
 
 To publish a version: raise `<Version>` in `src/App/App.csproj`, build, and make a GitHub release tagged `v<version>` with `LiveCabin.exe` attached. The first line of its notes is shown in the app.
 
@@ -49,4 +47,6 @@ To add an airline's layout of the A320: add it to `LAYOUTS` in `layout.js`. To a
 - `dotnet build src/App -c Release -o out` builds `LiveCabin.exe`. GitHub does the same (Actions, Build, Run workflow) and opens it on Windows; the `.exe` is under Artifacts on the run's page.
 - `node tools/fake-xplane.mjs fly` stands in for X-Plane.
 
-The typeface is Archivo, under the SIL Open Font License (`web/fonts/OFL.txt`). Not connected with British Airways or Airbus.
+The typeface is Archivo, under the SIL Open Font License (`web/fonts/OFL.txt`). What else is inside it is in [web/third-party.txt](web/third-party.txt).
+
+For flight simulation only. Not connected with or endorsed by British Airways, Airbus, Laminar Research, ToLiss or SimBrief; their names only say what is shown or what it works with.

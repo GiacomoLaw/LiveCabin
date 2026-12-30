@@ -188,7 +188,7 @@ document.addEventListener("click", (e) => {
   if (!k) return;
   if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) speechSynthesis?.cancel(); }
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell(prefs.ontop ? "ontop" : "notontop"); }
-  else if (["check", "token", "install"].includes(k)) { if (k == "install" && S && !demo) store.set(KEPT, { S, flight, at: Date.now() }); return tell(k); }
+  else if (["check", "install"].includes(k)) { if (k == "install" && S && !demo) store.set(KEPT, { S, flight, at: Date.now() }); return tell(k); }
   else if (k == "later") { update = { ...update, state: "idle" }; return updates(); }
   else if (k == "cabin" || k == "hold") { if (layer != k) { layer = k; picked = null; view.y = AISLE; view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true); } }
   else if (k == "belt") switchBelts(S, !S.belts);
@@ -246,7 +246,9 @@ function setup() {
     <label class="tick"><input type="checkbox" id="both"${form.both ? " checked" : ""} /> Use the aft door too</label>
     <label class="tick"><input type="checkbox" id="quick"${form.quick ? " checked" : ""} /> Quick boarding and loading</label>
     <p id="len" class="all hint"></p>
-    <div class="all row"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button></div></form>`;
+    <div class="all row"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button></div>
+    <details class="all mute" id="about"><summary>Licences and credits</summary><pre></pre></details></form>`;
+  $("about").ontoggle = async () => { const p = $("about").querySelector("pre"); if (!p.textContent) p.textContent = await fetch("third-party.txt").then((r) => r.text()).catch(() => ""); };
   const read = () => { form.number = $("number").value.trim().toUpperCase(); form.pax = Math.max(1, Math.min(layout($("layout").value).seats.length, +$("pax").value || 1)); form.layout = $("layout").value; form.both = $("both").checked; form.quick = $("quick").checked; form.sb = $("sb").value.trim(); form.load = $("load").value; form.bags = $("bags").value === "" ? null : Math.max(0, Math.min(280, Math.round(+$("bags").value) || 0)); form.cargo = Math.max(0, Math.min(5000, Math.round(+$("cargo").value) || 0)); keepPrefs({ form: { load: form.load, cargo: form.cargo, layout: form.layout, pax: form.pax, both: form.both, quick: form.quick, sb: form.sb } }); };
   for (const k of ["dep", "arr"]) {
     const input = $(k), close = () => input.parentNode.querySelector(".found")?.remove();
@@ -295,8 +297,8 @@ function updates() {
   const el = $("update"), u = update;
   el.hidden = !shell || !u || (Boolean(S) && !["found", "installing", "failed"].includes(u.state));
   if (el.hidden) return;
-  const words = { idle: "", checking: "Looking for a new version…", newest: "You have the newest version.", found: `Version ${esc(u.version)} is ready.${u.words ? ` ${esc(u.words)}` : ""}`, installing: "Updating. Live Cabin closes and opens again by itself…", private: "GitHub does not show the releases, because the repository is private.", failed: `${esc(u.words)}.` }[u.state] || "";
-  put("update", `<span class="grow"><span class="mute">Live Cabin ${esc(u.current)}</span> ${words}</span>${u.state == "found" ? '<button type="button" class="pri" data-do="install">Update now</button><button type="button" data-do="later">Later</button>' : u.state == "private" ? '<button type="button" data-do="token">Enter a token</button>' : ""}${["idle", "newest", "private", "failed"].includes(u.state) ? '<button type="button" data-do="check">Check for updates</button>' : ""}`);
+  const words = { idle: "", checking: "Looking for a new version…", newest: "You have the newest version.", found: `Version ${esc(u.version)} is ready.${u.words ? ` ${esc(u.words)}` : ""}`, installing: "Updating. Live Cabin closes and opens again by itself…", failed: `${esc(u.words)}.` }[u.state] || "";
+  put("update", `<span class="grow"><span class="mute">Live Cabin ${esc(u.current)}</span> ${words}</span>${u.state == "found" ? '<button type="button" class="pri" data-do="install">Update now</button><button type="button" data-do="later">Later</button>' : ""}${["idle", "newest", "failed"].includes(u.state) ? '<button type="button" data-do="check">Check for updates</button>' : ""}`);
 }
 shell?.addEventListener("message", (e) => { if (e.data?.update) { update = e.data.update; updates(); } });
 

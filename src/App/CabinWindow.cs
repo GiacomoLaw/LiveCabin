@@ -53,7 +53,6 @@ namespace LiveCabin
                         else if (m == "notontop") TopMost = false;
                         else if (m == "hello") Tell("idle");
                         else if (m == "check" || m == "look") _ = Check(m == "check");
-                        else if (m == "token") { if (Updater.AskToken(this)) _ = Check(true); }
                         else if (m == "install") _ = Install();
                     };
                     // only its own page is shown in it
@@ -84,11 +83,10 @@ namespace LiveCabin
             if (asked) Tell("checking");
             try
             {
-                found = await updates.Newer(Updater.Current, Updater.Token);
+                found = await updates.Newer(Updater.Current);
                 if (found != null) Tell("found", found.Notes.Split('\n')[0].Trim());
                 else if (asked) Tell("newest");
             }
-            catch (NotAllowedException) { if (asked) Tell("private"); }
             catch (Exception e) { if (asked) Tell("failed", e is System.IO.InvalidDataException ? e.Message : "GitHub could not be reached. Check the connection"); }
             finally { busy = false; }
         }
