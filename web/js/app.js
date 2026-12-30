@@ -69,26 +69,30 @@ addEventListener("pagehide", () => keep());
 // Drawn as smoothly as it can be for a small, steady share of one processor core: what a frame takes on this PC, beside whatever else it is
 // doing, says how long to wait for the next. Not at all while the window is minimised or hidden.
 let touched = 0, away = false, stripAt = 0;
-for (const e of ["pointerdown", "pointermove", "wheel", "keydown", "resize"]) addEventListener(e, () => { if (touched < performance.now() - 200) { touched = performance.now(); clearTimeout(waiting); waiting = setTimeout(turn, 0); } }, { passive: true });
+for (const e of ["pointerdown", "pointermove", "wheel", "keydown", "resize"]) addEventListener(e, () => (touched = performance.now()), { passive: true });
 shell?.addEventListener("message", (e) => { if (e.data && "away" in e.data) { away = e.data.away; turn(); } });
-let waiting = 0, cost = 5;
-function turn() {
-  clearTimeout(waiting);
+let loop = 0, cost = 5, drawn = 0, before = 0, beat = 16.7;
+function turn() { if (!loop && !away && !document.hidden) loop = requestAnimationFrame(round); }
+// In step with the screen: every one of its beats, or every second or third, and so on, but evenly
+function round(t) {
+  loop = 0;
   if (away || document.hidden) return;
-  requestAnimationFrame((t) => {
-    const from = performance.now();
-    try { if (S) { advance(); paint(t); } } catch (e) { console.error(e); }
-    clearTimeout(waiting);
-    // (once this comes round the frame is on the screen, so it is known what all of it took)
-    waiting = setTimeout(() => { const took = performance.now() - from; cost += (Math.min(60, took) - cost) * 0.2; waiting = setTimeout(turn, Math.max(0, pause() - took)); }, 0);
-  });
+  if (!S) return void setTimeout(turn, 300);
+  turn();
+  const gap = t - before; before = t;
+  if (gap > 2 && gap < 45) beat += (gap - beat) * 0.1;
+  if (t - drawn < pause() - beat * 0.6) return;
+  drawn = t;
+  const from = performance.now();
+  try { advance(); paint(t); } catch (e) { console.error(e); }
+  // (once this comes round the frame is on the screen, so it is known what all of it took)
+  setTimeout(() => (cost += (Math.min(60, performance.now() - from) - cost) * 0.1), 0);
 }
 document.addEventListener("visibilitychange", turn);
 function pause() {
-  if (!S) return 500;
   if (performance.now() - touched < 1500) return Math.max(16, cost * 1.6);
   const half = $("view").clientWidth / 2 / view.k, moves = layer == "hold" ? Object.values(S.hold.doors).some(Boolean) : S.turn?.truck || S.turn?.staff.length || S.carts.length || [...S.people, ...S.crew].some((p) => p.path.length && Math.abs(p.x - view.x) < half);
-  return moves || view.settling ? Math.max(33, cost * 6) : Math.max(100, cost * 12);
+  return moves || view.settling ? Math.max(16, cost * 7) : Math.max(33, cost * 10);
 }
 setInterval(() => {
   if (!S) return;

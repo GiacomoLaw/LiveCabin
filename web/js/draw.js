@@ -11,7 +11,7 @@ export const BOUNDS = { x0: -334, x1: LEN + 270, y0: -30, y1: W + 30 };
 const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
 // ---------- pictures ----------
-const kept = new Map(), MOST = 600;
+const kept = new Map(), MOST = 900;
 let making = 0, clock = 0;
 const queue = [];
 // a picture by its name; null until it is ready. svg() gives it, box is [x, y, wide, high] and px how fine it is
@@ -77,27 +77,47 @@ const TABLED = ["laptop", "crossword", "sudoku", "journal", "papers", "stickers"
 const TABLE = '<rect x="17" y="-22" width="30" height="44" rx="4" class="cv-under"/><rect x="19" y="-20" width="26" height="40" rx="3" class="cv-table"/><path class="cv-joint" d="M21 0H43"/>',
   VEST = '<path d="M-9 -13H8M-9 13H8" stroke="#eef58a" stroke-width="4.500" stroke-linecap="round" fill="none"/>', HAT = '<circle cx="-1" r="11" fill="#f4f1ea" stroke="#0003"/><path d="M8 -7Q15 0 8 7Z" fill="#f4f1ea" stroke="#0003"/>',
   SCARF = '<path d="M6 -6L13 0L6 6Z" fill="#c9463d"/>';
-function figure(p, step) {
-  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], amount = [0, 0.5, 1, 0.5][step], tray = k == "seat" && !p.crew && (TABLED.includes(item) || ((p.have || p.tray) && item != "sleep")), size = p.child ? (p.age < 5 ? 0.72 : 0.84) : 1;
+// amount is how far through its little movement it is: 0 to 1, or from one foot ahead to the other, -1 to 1, for whoever walks
+function figure(p, amount) {
+  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], tray = k == "seat" && !p.crew && (TABLED.includes(item) || ((p.have || p.tray) && item != "sleep")), size = p.child ? (p.age < 5 ? 0.72 : 0.84) : 1;
   let s = `${f.legs}${tray ? TABLE : ""}${tray && p.have && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}${f.top}`;
   s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", p.top).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
   if (p.vest) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${VEST}`) + HAT;
   else if (p.crew && !p.pilot) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${SCARF}`);
   return size == 1 ? s : `<g transform="scale(${size})">${s}</g>`;
 }
+// How somebody moves: the feet in an even stride; those at work without a break; and in a seat a movement of about a second now and then,
+// each with a time of their own. In steps fine enough to look smooth, and few enough to keep a picture of each
+const BUSY = ["eat", "drink", "game", "laptop", "draw", "toycar", "stickers", "puzzle", "sudoku", "journal", "brushhair", "makeup"];
+function motion(p, t, n, close) {
+  if (p.path.length && facing(p, t).walks > t) return Math.round(Math.sin((t / 880 + n * 0.37) * TAU) * 4) / 4;
+  if (!close || p.k == "sleep") return 0;
+  const long = p.crew ? 1300 : BUSY.includes(p.k) ? 2100 + (n % 5) * 260 : 3400 + (n % 7) * 620, u = ((t + n * 977) % long) / (p.crew ? 1300 : 1050);
+  return u < 1 ? Math.round(Math.sin(u * Math.PI) ** 2 * 4) / 4 : 0;
+}
+// Which way somebody faces as they are drawn, turning there rather than at once; and since when they have been in their seat
+const turns = new WeakMap(), SETTLE = 450;
+function facing(p, t) {
+  let r = turns.get(p);
+  if (!r) turns.set(p, (r = { rot: p.rot, t, st: p.st, since: -1e9, x: p.x, y: p.y, walks: 0 }));
+  if (r.st != p.st) { if (p.st == "seat") r.since = t; r.st = p.st; }
+  if (Math.abs(p.x - r.x) + Math.abs(p.y - r.y) > 0.4) { r.x = p.x; r.y = p.y; r.walks = t + 220; }
+  const off = ((((p.rot - r.rot) % 360) + 540) % 360) - 180;
+  r.rot = Math.abs(off) < 0.5 ? p.rot : r.rot + off * (1 - Math.exp(-Math.min(100, t - r.t) / 95));
+  r.t = t;
+  return r;
+}
 function face(p, t, px, close) {
-  const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), walks = p.path.length > 0,
-    // little movements, each at a pace of their own; everyone holds still while the cabin is seen from far off
-    step = walks ? Math.floor(t / 150 + n) % 4 : close && p.k != "sleep" ? Math.floor(t / (750 + (n % 5) * 170) + n) % 4 : 0, at = pose(p),
-    look = [at.join(), p.top, p.hair, p.skin, p.long, p.child ? (p.age < 5 ? 1 : 2) : 0, p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, p.tray ? 1 : 0].join("|"), key = `${look}|${step == 3 ? 1 : step}|${px}`; // (the way back looks the same as the way there)
-  const img = picture(key, () => figure(p, step), PLACE, px) || (p.last && kept.get(p.last)?.img);
+  const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), amount = motion(p, t, n, close), at = pose(p),
+    look = [at.join(), p.top, p.hair, p.skin, p.long, p.child ? (p.age < 5 ? 1 : 2) : 0, p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, p.tray ? 1 : 0].join("|"), key = `${look}|${amount}|${px}`;
+  const img = picture(key, () => figure(p, amount), PLACE, px) || (p.last && kept.get(p.last)?.img);
   if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
   return { img, at };
 }
-function person(c, p, t, px, close, { img, at } = face(p, t, px, close)) {
+function person(c, p, t, px, close, { img, at } = face(p, t, px, close), rot = p.crew && !p.name ? p.rot : facing(p, t).rot) {
   c.save();
   c.translate(p.x + (at[0] == "seat" && !p.crew ? -3 + (p.tilt || 0) * 7 : 0), p.y);
-  c.rotate((p.rot * Math.PI) / 180);
+  c.rotate((rot * Math.PI) / 180);
   c.scale(0.9, 0.9);
   if (img) put(c, img, PLACE);
   else { c.fillStyle = p.top; c.beginPath(); c.ellipse(-8, 0, 12, 21, 0, 0, TAU); c.fill(); c.fillStyle = p.hair; c.beginPath(); c.arc(-6, 0, 10, 0, TAU); c.fill(); }
@@ -128,8 +148,9 @@ function helpers(c, S, t, px, close, seen) {
   }
 }
 function luggage(c, p, px) {
-  if (!p.bag || p.bin === null && p.st == "stow") return;
-  const at = atBin(p), carried = p.st == "in" || (p.st == "stow" && p.path.length) || p.st == "off" || (p.st == "stand" && !p.path.length && p.left <= 0);
+  const fetches = p.st == "roam" && !p.path.length && /overhead bin/.test(p.act);
+  if (!fetches && (!p.bag || (p.bin === null && p.st == "stow"))) return;
+  const at = fetches || atBin(p), carried = p.st == "in" || (p.st == "stow" && p.path.length) || p.st == "off" || (p.st == "stand" && !p.path.length && p.left <= 0);
   if (!at && !carried) return;
   const n = +p.id.slice(1) % BINS.length, img = picture(`case ${n}|${px}`, () => cabinBag(BINS[n]), CASE, px);
   c.save(); c.translate(p.x, p.y);
@@ -138,6 +159,7 @@ function luggage(c, p, px) {
     c.translate(0, 34);
     const bin = picture(`bin|${px}`, () => openBin, BIN, px); if (bin) put(c, bin, BIN);
     c.translate(0, Math.min(1, Math.max(0, 1 - p.left / 12)) * (p.st == "stow" ? 14 : -14) + (p.st == "stow" ? 8 : 22));
+    if (fetches) return c.restore();
   } else { c.rotate((p.rot * Math.PI) / 180); c.translate(-27, 10); }
   if (img) put(c, img, CASE);
   c.restore();
@@ -252,12 +274,12 @@ function outline(c, view, f) { c.strokeStyle = "#f0a65a"; c.lineWidth = 2.5 / vi
 // frame, so that a full cabin costs no more than an empty one
 function seats(still, S, L, t, seen) {
   // (a few times a second, all at once: touching the picture is what costs)
-  if (t - (still.seated || 0) < 160 && still.men.size) return;
+  if (t - (still.seated || 0) < 105 && still.men.size) return;
   still.seated = t;
   const { men, px, close } = still, again = [];
-  let few = 30;
+  let few = 24;
   for (const p of S.people) {
-    const was = men.get(p.id), on = p.st == "seat" && !p.hidden;
+    const was = men.get(p.id), on = p.st == "seat" && !p.hidden && t - facing(p, t).since > SETTLE;
     if (!on) { if (was) { men.delete(p.id); again.push(was); } continue; }
     if (was && was.p == p && !(was.f.img && !was.f.img.width) && (few <= 0 || !seen(p.x))) continue;
     const f = face(p, t, px, close), tilt = p.tilt || 0;
@@ -271,7 +293,7 @@ function seats(still, S, L, t, seen) {
   const those = (c, list) => {
     // the backs of seats that are reclined, a little further aft, with whoever is in them
     for (const { p, tilt } of list) if (tilt > 0) { const biz = L.byId[p.seat].cls == "biz", img = picture(`back ${biz}|${px}`, () => seatBack(biz), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
-    for (const { p, f } of list) person(c, p, t, px, close, f);
+    for (const { p, f } of list) person(c, p, t, px, close, f, p.rot);
   };
   if (again.length > 40) return still.redo([still.x0, still.y0, still.x1, still.y1], (c) => those(c, all));
   for (const a of again) { const list = all.filter((b) => near(a, b)); still.redo([a.x - AROUND[0], a.y - AROUND[1], a.x + AROUND[2], a.y + AROUND[3]], (c) => those(c, list)); }
@@ -330,6 +352,8 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   if (near && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
   for (const k of S.carts) if (seen(k.x)) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, AISLE); if (img) put(c, img, CART); c.restore(); }
   if (near && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
+  // (and whoever is just sitting down, until they are settled)
+  for (const p of people) if (p.st == "seat" && t - facing(p, t).since <= SETTLE) person(c, p, t, px, close);
   for (const p of people) if (p.st != "seat") { luggage(c, p, px); person(c, p, t, px, close); }
   for (const p of S.crew) if (seen(p.x)) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   if (S.turn) helpers(c, S, t, px, close, seen);

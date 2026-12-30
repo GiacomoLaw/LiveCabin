@@ -72,11 +72,12 @@ export const BRIEF = { shoes: [25, 60], cream: [30, 70], stretch: [20, 50], watc
 // what can be done with the belts on and the tables stowed
 export const QUIET = ["read", "phone", "music", "window", "sleep", "talk", "mag", "rest", "podcast", "pictures", "game", "watch", "ears", "wipe", "yawn", "readaloud", "giggle", "brushhair", "makeup"];
 // why somebody would leave their seat now, and where to: { going, there, secs, to, face }, or nothing
+export const binTrip = (S, s) => ({ going: "Getting up", there: `Getting ${pick(S, ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat", "a laptop", "a neck pillow"])} out of the overhead bin`, secs: between(S, 18, 50), face: s.y > 185 ? 90 : 270 });
 export function roams(S, p, s, x) {
-  if (S.stage != "cruise" || rnd(S) > ({ restless: 0.14, sleeper: 0.01, nervous: 0.02 }[p.trait] ?? 0.045)) return null;
+  if (rnd(S) > ({ restless: 0.22, sleeper: 0.02, nervous: 0.03 }[p.trait] ?? 0.08)) return null;
   const friend = S.people.find((q) => q.group == p.group && q.st == "seat" && q.k != "sleep" && Math.abs(q.x - p.x) > 60), r = rnd(S);
   if (friend && r < 0.4) return { going: `Going to see ${first(friend)} in ${friend.seat}`, there: `Leaning over to talk to ${first(friend)} in ${friend.seat}`, secs: between(S, 50, 160), to: [friend.x - 29, 185 + (friend.y > 185 ? 8 : -8)], face: friend.y > 185 ? 90 : 270 };
-  if (r < 0.62) { const what = pick(S, ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat"]); return { going: "Getting up", there: `Getting ${what} out of the overhead bin`, secs: between(S, 22, 55), face: s.y > 185 ? 90 : 270 }; }
+  if (r < 0.66) return binTrip(S, s);
   const aft = p.x > 1000;
   return { going: "Going for a stretch", there: pick(S, [`Stretching their legs by the ${aft ? "aft" : "forward"} door`, "Asking the crew for some water", "Doing calf raises, a little self-consciously"]), secs: between(S, 60, 190), to: aft ? [between(S, 2505, 2550), pick(S, [150, 222])] : [between(S, 132, 160), pick(S, [160, 215])], face: aft ? 180 : 0 };
 }
