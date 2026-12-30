@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -21,6 +22,11 @@ namespace LiveCabin
         [STAThread]
         static void Main(string[] args)
         {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            // started by the version before, which is closing: wait for it
+            int from = Array.IndexOf(args, "--wait-pid");
+            if (from >= 0 && from + 1 < args.Length && int.TryParse(args[from + 1], out var pid))
+                try { Process.GetProcessById(pid).WaitForExit(15000); } catch (Exception) { }
             using (var one = new Mutex(true, "Deuterium.LiveCabin", out bool first))
             {
                 if (!first)
@@ -42,6 +48,7 @@ namespace LiveCabin
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
                     Unpack();
+                    Updater.ClearOld();
                     Open(server.Url);
                 }
             }

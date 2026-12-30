@@ -5,7 +5,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using LiveCabin.Core;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -15,6 +17,9 @@ namespace LiveCabin
     sealed class CabinWindow : Form
     {
         readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(14, 20, 29) };
+        readonly Updates updates = new Updates();
+        Release found;
+        bool busy;
         readonly string url, place = Path.Combine(Program.Folder, "window.txt");
 
         public CabinWindow(string url)
@@ -46,6 +51,10 @@ namespace LiveCabin
                         var m = e.TryGetWebMessageAsString();
                         if (m == "ontop") TopMost = true;
                         else if (m == "notontop") TopMost = false;
+                        else if (m == "hello") Tell("idle");
+                        else if (m == "check" || m == "look") _ = Check(m == "check");
+                        else if (m == "token") { if (Updater.AskToken(this)) _ = Check(true); }
+                        else if (m == "install") _ = Install();
                     };
                     // only its own page is shown in it
                     web.CoreWebView2.NavigationStarting += (___, e) => e.Cancel = !e.Uri.StartsWith(url, StringComparison.Ordinal);
@@ -61,6 +70,41 @@ namespace LiveCabin
                 }
             };
             FormClosing += (_, __) => Keep();
+        }
+
+        // what the page says about updates: { update: { state, current, version, words } }
+        void Tell(string state, string words = "") =>
+            web.CoreWebView2?.PostWebMessageAsJson("{\"update\":{\"state\":" + Json.Quote(state) + ",\"current\":" + Json.Quote(Updater.Current) + ",\"version\":" + Json.Quote(found?.Version ?? "") + ",\"words\":" + Json.Quote(words) + "}}");
+
+        // asked is whether the button was pressed: the look as the app opens says nothing unless there is a new version
+        async Task Check(bool asked)
+        {
+            if (busy) return;
+            busy = true;
+            if (asked) Tell("checking");
+            try
+            {
+                found = await updates.Newer(Updater.Current, Updater.Token);
+                if (found != null) Tell("found", found.Notes.Split('\n')[0].Trim());
+                else if (asked) Tell("newest");
+            }
+            catch (NotAllowedException) { if (asked) Tell("private"); }
+            catch (Exception e) { if (asked) Tell("failed", e is System.IO.InvalidDataException ? e.Message : "GitHub could not be reached. Check the connection"); }
+            finally { busy = false; }
+        }
+
+        async Task Install()
+        {
+            if (busy || found == null) return;
+            busy = true;
+            Tell("installing");
+            try
+            {
+                await Updater.Install(updates, found);
+                Close();
+            }
+            catch (Exception e) { Tell("failed", e.Message); }
+            finally { busy = false; }
         }
 
         void Restore()

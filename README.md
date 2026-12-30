@@ -18,6 +18,14 @@ It follows the flight from there: boarding and loading, the safety demonstration
 
 Moving off before boarding or loading is done puts everyone and everything in place at once.
 
+## Updates
+
+**Check for updates** is on the first screen, beside the version. The app also looks once as it opens and says so if there is a new one, but only installs it when you press **Update now**: it then downloads it from this repository's releases, checks it against the SHA-256 GitHub has for it, and opens again with your flight where it was. Keep `LiveCabin.exe` in a folder of your own (not Program Files), as it replaces itself.
+
+While this repository is private, the app asks for a GitHub token the first time: a fine-grained one with access to LiveCabin only and Contents: Read-only. Windows keeps it for your account alone. If the repository is made public, none is needed.
+
+To publish a version: raise `<Version>` in `src/App/App.csproj`, build, and make a GitHub release tagged `v<version>` with `LiveCabin.exe` attached. The first line of its notes is shown in the app.
+
 ## What it needs
 
 - X-Plane 12.1.1 or later, with its Web API on, as it is by default (Settings, Network: not "Disable Incoming Traffic").

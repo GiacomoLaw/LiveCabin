@@ -188,6 +188,8 @@ document.addEventListener("click", (e) => {
   if (!k) return;
   if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) speechSynthesis?.cancel(); }
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell(prefs.ontop ? "ontop" : "notontop"); }
+  else if (["check", "token", "install"].includes(k)) { if (k == "install" && S && !demo) store.set(KEPT, { S, flight, at: Date.now() }); return tell(k); }
+  else if (k == "later") { update = { ...update, state: "idle" }; return updates(); }
   else if (k == "cabin" || k == "hold") { if (layer != k) { layer = k; picked = null; view.y = AISLE; view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true); } }
   else if (k == "belt") switchBelts(S, !S.belts);
   else if (k == "auto") switchBelts(S, null);
@@ -211,7 +213,7 @@ function start(f, asDemo = false, kept = null) {
   view.x = 520; view.k = 0;
   $("setup").hidden = true; $("flight").hidden = false;
   view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true);
-  panel();
+  panel(); updates();
 }
 let form = { layout: FIRST, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
 const place = (a) => a && { icao: a[1], name: a[2], city: a[3], lat: a[5], lon: a[6] };
@@ -283,8 +285,20 @@ function setup() {
   };
   el.querySelector("form").onsubmit = (e) => { e.preventDefault(); read(); start({ ...form, mins: form.mins || (form.dep && form.arr ? flightTime(distance(form.dep, form.arr)) : null) }); };
   $("demo").onclick = () => { read(); start({ ...form, number: "DEMO", dep: find("EGKK"), arr: find("LFMN"), mins: 95 }, true); press(S, "board"); };
-  hints(); header(); nearest();
+  hints(); header(); nearest(); updates();
 }
+
+// ---------- updates ----------
+// only in the app's own window, which does the looking and the installing (src/App/Updater.cs)
+let update = null;
+function updates() {
+  const el = $("update"), u = update;
+  el.hidden = !shell || !u || (Boolean(S) && !["found", "installing", "failed"].includes(u.state));
+  if (el.hidden) return;
+  const words = { idle: "", checking: "Looking for a new version…", newest: "You have the newest version.", found: `Version ${esc(u.version)} is ready.${u.words ? ` ${esc(u.words)}` : ""}`, installing: "Updating. Live Cabin closes and opens again by itself…", private: "GitHub does not show the releases, because the repository is private.", failed: `${esc(u.words)}.` }[u.state] || "";
+  put("update", `<span class="grow"><span class="mute">Live Cabin ${esc(u.current)}</span> ${words}</span>${u.state == "found" ? '<button type="button" class="pri" data-do="install">Update now</button><button type="button" data-do="later">Later</button>' : u.state == "private" ? '<button type="button" data-do="token">Enter a token</button>' : ""}${["idle", "newest", "private", "failed"].includes(u.state) ? '<button type="button" data-do="check">Check for updates</button>' : ""}`);
+}
+shell?.addEventListener("message", (e) => { if (e.data?.update) { update = e.data.update; updates(); } });
 
 // ---------- the start ----------
 Object.assign(form, prefs.form);
@@ -295,6 +309,7 @@ fetch("airports.json").then((r) => r.json()).then((a) => { airports = a; nearest
 if (kept?.S?.v == VERSION && Date.now() - kept.at < 12 * 36e5) start(kept.flight, false, kept.S);
 else setup();
 pull(); setInterval(pull, 2000);
+tell("hello"); tell("look");
 requestAnimationFrame(frame);
 // for tests
 window.livecabin = { get S() { return S; }, get demo() { return demo; }, get env() { return env; }, press: (k) => press(S, k), run(sec) { for (let i = 0; i < sec; i++) { const c = current(1 / (demo?.rate || 1)); if (c) step(S, 1, (env = c[0])); } } };
