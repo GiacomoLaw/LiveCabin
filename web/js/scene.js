@@ -9,7 +9,7 @@ const VARS = ":root{--cv-hull:#eceef1;--cv-floor:#4c4e54;--cv-runner:#5d6068;--c
 const OWN = ".word{font:600 15px Archivo,system-ui,sans-serif;fill:#f5f1e6;text-anchor:middle;dominant-baseline:middle}.dim{fill:#cfd4dc}.cv-zzz text{fill:#fff;font:700 13px Archivo,system-ui,sans-serif}.cv-crewseat .cv-shell{fill:#474b53}.cv-crewseat .cv-cush,.cv-crewseat .cv-arm,.cv-crewseat .cv-back{fill:#5f636c}";
 export const wrap = (inner, [x, y, w, h], px, more = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${Math.round(w * px)}" height="${Math.round(h * px)}"><style>${VARS}${CSS}${OWN}${more}</style><defs>${DEFS}</defs>${inner}</svg>`;
 
-const box = (x, y, w, h, r, cls, more = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" class="${cls}"${more}/>`, fill = (x, y, w, h, r, f, more = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"${more}/>`,
+export const box = (x, y, w, h, r, cls, more = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" class="${cls}"${more}/>`, fill = (x, y, w, h, r, f, more = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"${more}/>`,
   round = (x, y, r, cls) => `<circle cx="${x}" cy="${y}" r="${r}" class="${cls}"/>`, line = (d, s, w = 1) => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`,
   under = (x, y, w, h, r) => box(x - 5, y - 5, w + 10, h + 10, r + 5, "cv-under") + box(x - 2, y - 2, w + 4, h + 4, r + 2, "cv-under"), word = (x, y, t, c = "") => `<text class="word ${c}" x="${x}" y="${y}">${t}</text>`;
 
@@ -30,10 +30,10 @@ export function seatBack(biz) {
     ${box(-31, -12, 13, 24, 5, "cv-back")}<path d="M-29 -9.500V9.500" stroke="#fff" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/></g>`;
 }
 // a trolley put away, seen from above
-const stowed = (x, y, w, h) => `${box(x, y, w, h, 2.5, "cv-steel")}${fill(x + 3, y + 3, w - 6, h - 6, 1.5, "none", ' stroke="#6d7781" stroke-opacity=".55"')}${fill(x + w / 2 - 7, y + h - 6, 14, 3, 1.5, "#4b545f")}`;
-const loo = (x, y, up) => `<g transform="translate(${x} ${y}) scale(.82 ${up ? 0.82 : -0.82})">${box(-24, 0, 48, 20, 4, "cv-china")}<path class="cv-china" d="M-17 16H17Q20 50 0 52Q-20 50 -17 16Z"/><path class="cv-pipe" d="M-12 20H12Q14 44 0 46Q-14 44 -12 20Z"/></g>`;
-const lavBox = ({ x, y, w, h }) => `${under(x, y, w, h, 3)}${box(x, y, w, h, 3, "cv-cut")}${box(x + 5, y + 5, w - 10, h - 10, 1, "cv-tiles cv-speckled")}`;
-const basin = (x, y) => `${box(x - 15, y, 30, 40, 3, "cv-wood")}${box(x - 13.5, y, 27, 37, 2, "cv-stone")}${round(x, y + 21, 10, "cv-steel")}${round(x, y + 21, 2, "cv-well")}<path class="cv-tap" d="M${x} ${y + 4}V${y + 13}"/>${box(x - 10, y, 20, 2.5, 1, "cv-mirror")}`;
+export const stowed = (x, y, w, h) => `${box(x, y, w, h, 2.5, "cv-steel")}${fill(x + 3, y + 3, w - 6, h - 6, 1.5, "none", ' stroke="#6d7781" stroke-opacity=".55"')}${fill(x + w / 2 - 7, y + h - 6, 14, 3, 1.5, "#4b545f")}`;
+export const loo = (x, y, up) => `<g transform="translate(${x} ${y}) scale(.82 ${up ? 0.82 : -0.82})">${box(-24, 0, 48, 20, 4, "cv-china")}<path class="cv-china" d="M-17 16H17Q20 50 0 52Q-20 50 -17 16Z"/><path class="cv-pipe" d="M-12 20H12Q14 44 0 46Q-14 44 -12 20Z"/></g>`;
+export const lavBox = ({ x, y, w, h }) => `${under(x, y, w, h, 3)}${box(x, y, w, h, 3, "cv-cut")}${box(x + 5, y + 5, w - 10, h - 10, 1, "cv-tiles cv-speckled")}`;
+export const basin = (x, y) => `${box(x - 15, y, 30, 40, 3, "cv-wood")}${box(x - 13.5, y, 27, 37, 2, "cv-stone")}${round(x, y + 21, 10, "cv-steel")}${round(x, y + 21, 2, "cv-well")}<path class="cv-tap" d="M${x} ${y + 4}V${y + 13}"/>${box(x - 10, y, 20, 2.5, 1, "cv-mirror")}`;
 // the forward one against the side of the aircraft, the aft ones against its rear wall
 function lavatory(l) {
   const { x, y, w, h } = l;

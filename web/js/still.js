@@ -51,12 +51,10 @@ export class Still {
   // onto c, whose middle of the aircraft's own measure is at ox, oy and a centimetre s pixels
   put(c, s, ox, oy, w) {
     const k = s / this.s, y = Math.round(oy + this.y0 * s), high = k == 1 ? this.high : Math.ceil(this.high * k);
-    c.imageSmoothingQuality = "low";
     for (let i = 0; i < this.strips.length; i++) {
       const x = Math.round(ox + this.x0 * s + i * STRIP * k), next = Math.round(ox + this.x0 * s + (i + 1) * STRIP * k);
       if (next <= 0 || x >= w) continue;
       if (k == 1) c.drawImage(this.strips[i].full.canvas, x, y); else c.drawImage(this.strips[i].full.canvas, x, y, next - x, high);
     }
-    c.imageSmoothingQuality = "high";
   }
 }

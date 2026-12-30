@@ -1,13 +1,12 @@
 // The drawing: the still parts (web/js/scene.js) and each person and thing (web/js/art.js) are SVG in PilotCentre's style, made into
 // pictures once and kept, so that a full aircraft costs little to draw beside the simulator.
 import { FIGURES } from "./art.js";
-import { AISLE, LEN, W } from "./layout.js";
 import { L_ } from "./cabin.js";
-import { COMPS, DOLLY, TOP } from "./hold.js";
+import { compsOf, DOLLY, sides } from "./hold.js";
+import { clothOf, deck747, hold747, seatBack747, upper747 } from "./scene747.js";
 import { Still } from "./still.js";
-import { cabinScene, holdScene, VIEW, wrap, seatBack } from "./scene.js";
+import { cabinScene, holdScene, wrap, seatBack } from "./scene.js";
 
-export const BOUNDS = { x0: -334, x1: LEN + 270, y0: -30, y1: W + 30 };
 const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
 // ---------- pictures ----------
@@ -20,6 +19,8 @@ function tidy() {
   const now = performance.now();
   if (now - tidied < 400) return;
   tidied = now;
+  // (what is left over from making them is a great deal, which the browser does not see as such: the app lets the page clear it away)
+  if (globalThis.gc && !making && !queue.length && made > 60 && now - swept > 5000) { made = 0; swept = now; globalThis.gc({ type: "major", execution: "async" }); }
   for (const [k, x] of kept) if (x.big && x.img && now - x.at > 6000) { x.img.close?.(); kept.delete(k); }
   if (held < MOST) return;
   // (never one that is part of what is on the screen)
@@ -49,10 +50,8 @@ function picture(key, svg, box, px, first = false) {
       if (!first) held += slot.size = slot.img.width * slot.img.height * 4;
     } catch { kept.delete(key); }
     making--;
-    made++;
+    made += first ? 61 : 1;
     next();
-    // (what is left over from making them is a great deal, which the browser does not see as such: the app lets the page clear it away)
-    if (globalThis.gc && !making && !queue.length && made > 60 && performance.now() - swept > 5000) { made = 0; swept = performance.now(); setTimeout(() => globalThis.gc({ type: "major", execution: "async" }), 300); }
   };
   first ? queue.unshift(job) : queue.push(job);
   next();
@@ -62,10 +61,10 @@ const next = () => { while (making < 6 && queue.length) queue.shift()(); };
 // (one that was let go of is made again as soon as it is asked for)
 const put = (c, img, [x, y, w, h]) => img.width && c.drawImage(img, x, y, w, h);
 // how fine: a few steps only, so zooming does not make everything again
-const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : want <= 1.1 ? 1.1 : want <= 1.4 ? 1.4 : want <= 1.8 ? 1.8 : 2.6; };
+const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : want <= 0.8 ? 0.8 : want <= 1.1 ? 1.1 : want <= 1.4 ? 1.4 : want <= 1.8 ? 1.8 : 2.6; };
 
 // ---------- people ----------
-const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip",
+const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip", smoke: "yawn",
   podcast: "podcast", pictures: "pictures", game: "mobile", sudoku: "sudoku", journal: "journal", study: "notes", plan: "tablet", papers: "papers", ownfood: "lunchbox", shoes: "shoes", cream: "cream", stretch: "stretch", watch: "watch", rummage: "rummage", brushhair: "brushhair", makeup: "makeup", ears: "ears", wipe: "crumbs", yawn: "yawn", readaloud: "readaloud", toycar: "toycar", stickers: "stickers", giggle: "giggle" },
   CREW = { serve: "offer", galley: "prepare", demo: "demo" };
 // at an overhead bin with a bag, on the way in or out
@@ -84,6 +83,7 @@ function pose(p) {
     if (/asked|wants|Looking after/.test(p.act)) return ["stand", "talk"];
     return ["stand", CREW[p.item] || (p.item == "galley" ? "work" : "none")];
   }
+  if (p.deck && p.up == 3) return ["seat", { smoke: "yawn", drink: "drink", mag: "magazine" }[p.k] || "talk"];
   if (p.st == "roam" && !p.path.length) return ["stand", /overhead bin/.test(p.act) ? "stow" : /talk|water/.test(p.act) ? "talk" : "stretch", p.rot == 90 ? 1 : -1];
   if (p.st != "seat") return atBin(p) ? ["stand", "stow", p.rot == 90 ? 1 : -1] : ["stand", p.path.length ? "walk" : "none"];
   if (p.sick) return ["seat", "sick"];
@@ -92,7 +92,7 @@ function pose(p) {
   if (p.k == "eat" && p.sleepy > 0.6) return ["seat", "eatgreens"];
   if (p.k == "drink" && p.have?.k == "tea") return ["seat", "sip"];
   if (p.k == "phone" && p.sleepy > 0.5) return ["seat", "message"];
-  if (p.k == "window") return ["seat", "window", p.y > AISLE ? -1 : 1];
+  if (p.k == "window") return ["seat", "window", p.side > 0 ? -1 : 1];
   return ["seat", SEATED[p.k] || "belted"];
 }
 const TABLED = ["laptop", "crossword", "sudoku", "journal", "papers", "stickers", "draw", "eat", "eatgreens", "snack"];
@@ -236,7 +236,7 @@ function stowed(c, S, px, lod) {
   for (const list of top.values()) for (const x of list) thing(c, x, px, false, 0);
 }
 function hold(c, S, { picked, t, seen, px, lod }) {
-  const H = S.hold;
+  const H = S.hold, COMPS = compsOf(S), [TOP, BOTTOM] = sides(S), deep = BOTTOM - TOP;
   for (const k of COMPS) {
     const open = H.doors[k.id];
     if (!open) { c.fillStyle = "#8f97a5"; c.fillRect(k.door - k.w / 2, -13, k.w, 9); c.fillStyle = "#0004"; c.fillRect(k.door - k.w / 2, -13, 2, 9); c.fillRect(k.door + k.w / 2 - 2, -13, 2, 9); continue; }
@@ -278,7 +278,7 @@ function hold(c, S, { picked, t, seen, px, lod }) {
   // the net over it all, once the doors are shut
   if (H.st == "stowed") for (const k of COMPS) {
     const own = H.items.filter((x) => x.comp == k.id && !x.uld); if (!own.length) continue;
-    const a = Math.min(...own.map((x) => x.x)) - 34, b = Math.max(...own.map((x) => x.x)) + 34; c.save(); c.beginPath(); c.rect(a, TOP - 4, b - a, 262); c.clip(); c.strokeStyle = "#1b202990"; c.lineWidth = 1.6; c.beginPath(); for (let x = a - 262; x < b + 262; x += 24) { c.moveTo(x, TOP - 4); c.lineTo(x + 262, TOP + 258); c.moveTo(x + 262, TOP - 4); c.lineTo(x, TOP + 258); } c.stroke(); c.restore();
+    const a = Math.min(...own.map((x) => x.x)) - 34, b = Math.max(...own.map((x) => x.x)) + 34; c.save(); c.beginPath(); c.rect(a, TOP - 4, b - a, deep + 8); c.clip(); c.strokeStyle = "#1b202990"; c.lineWidth = 1.6; c.beginPath(); for (let x = a - deep; x < b + deep; x += 24) { c.moveTo(x, TOP - 4); c.lineTo(x + deep, TOP + deep + 4); c.moveTo(x + deep, TOP - 4); c.lineTo(x, TOP + deep + 4); } c.stroke(); c.restore();
   }
 }
 
@@ -292,7 +292,7 @@ function glow(colour) {
   e.width = e.height = 88; g.addColorStop(0, colour); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(0, 0, 88, 88);
   return (glows[colour] = e);
 }
-function outline(c, view, f) { c.strokeStyle = "#f0a65a"; c.lineWidth = 2.5 / view.k; c.fillStyle = "#f0a65a1c"; rr(c, f.x0, -24, f.x1 - f.x0, W + 48, 12); c.fill(); c.stroke(); }
+function outline(c, view, f, W) { c.strokeStyle = "#f0a65a"; c.lineWidth = 2.5 / view.k; c.fillStyle = "#f0a65a1c"; rr(c, f.x0, -24, f.x1 - f.x0, W + 48, 12); c.fill(); c.stroke(); }
 // Draws the cabin into a canvas. view: { x, y, k } is the middle of what is shown and how many pixels a centimetre is
 // Whoever is in a seat is part of the still picture too, and only drawn again when they do something else or move a little, a few of them a
 // frame, so that a full cabin costs no more than an empty one
@@ -316,31 +316,73 @@ function seats(still, S, L, t, seen) {
   const all = [...men.values()].sort((a, b) => a.x - b.x || a.y - b.y), near = (a, b) => Math.abs(a.x - b.x) < 135 && Math.abs(a.y - b.y) < 90;
   const those = (c, list) => {
     // the backs of seats that are reclined, a little further aft, with whoever is in them
-    for (const { p, tilt } of list) if (tilt > 0) { const biz = L.byId[p.seat].cls == "biz", img = picture(`back ${biz}|${px}`, () => seatBack(biz), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
+    for (const { p, tilt } of list) if (tilt > 0) { const o = L.byId[p.seat], biz = o.cls == "biz", big = L.aircraft == "b747", cloth = big ? clothOf(o) : "", img = picture(`back ${big ? o.cls + cloth : biz}|${px}`, () => (big ? seatBack747(o.cls != "eco", cloth) : seatBack(biz)), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
     for (const { p, f } of list) person(c, p, t, px, close, f, p.rot);
   };
   if (again.length > 40) return still.redo([still.x0, still.y0, still.x1, still.y1], (c) => those(c, all));
   for (const a of again) { const list = all.filter((b) => near(a, b)); still.redo([a.x - AROUND[0], a.y - AROUND[1], a.x + AROUND[2], a.y + AROUND[3]], (c) => those(c, list)); }
 }
+// Cigarettes: a glow, and the smoke going up from it; and the haze over the rows where they smoke
+function cigarette(c, p, t) {
+  const n = +p.id.slice(1), a = (p.rot * Math.PI) / 180, x = p.x + Math.cos(a) * 21 - Math.sin(a) * 9, y = p.y + Math.sin(a) * 21 + Math.cos(a) * 9, draw = Math.max(0, Math.sin(t / 1900 + n));
+  c.strokeStyle = "#f7f4ec"; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x - Math.cos(a) * 9, y - Math.sin(a) * 9); c.lineTo(x, y); c.stroke();
+  c.fillStyle = `rgb(255,${110 + 90 * draw},50)`; c.beginPath(); c.arc(x, y, 1.7 + draw, 0, TAU); c.fill();
+  for (let i = 0; i < 4; i++) { const u = (t / 4200 + i / 4 + n * 0.13) % 1; c.fillStyle = `rgba(226,229,233,${0.3 * (1 - u) * Math.min(1, u * 6)})`; c.beginPath(); c.arc(x + Math.sin(u * 5 + n + i) * 9 * u + u * 14, y - u * 22, 3 + u * 15, 0, TAU); c.fill(); }
+}
+// (made small a few times a second and stretched, which is all that something so soft needs)
+const clouds = {};
+function haze(c, id, x0, x1, y0, y1, much, t) {
+  if (much < 0.03) return;
+  const m = (clouds[id] ||= { at: -1e9, c: document.createElement("canvas").getContext("2d") }), w = x1 - x0, h = y1 - y0, k = 1 / 12;
+  if (Math.abs(t - m.at) > 220) {
+    m.at = t; m.c.canvas.width = Math.ceil(w * k); m.c.canvas.height = Math.ceil(h * k);
+    const g = glow("rgba(214,217,222,.5)"), n = Math.max(3, Math.round(w / 170));
+    m.c.scale(k, k);
+    for (let i = 0; i < n; i++) for (const q of [0, 1]) { const r = 330 + ((i * 53) % 90), x = ((i + 0.5) / n) * w + Math.sin(t / 9000 + i * 2 + q) * 34, y = (q ? 0.7 : 0.3) * h + Math.cos(t / 11000 + i + q * 3) * 26; m.c.drawImage(g, x - r / 2, y - r / 2, r, r); }
+  }
+  c.globalAlpha = Math.min(0.5, much * 0.55);
+  c.drawImage(m.c.canvas, x0, y0, w, h);
+  c.globalAlpha = 1;
+}
+function smoke(c, S, L, people, t, seen) {
+  for (const p of people) if (p.k == "smoke") cigarette(c, p, t);
+  for (const cls in S.haze || {}) {
+    if (cls == "up") continue;
+    const xs = (L.puffs ||= {})[cls] ||= L.seats.filter((s) => s.smoke && s.cls == cls).map((s) => s.x);
+    if (xs.length) haze(c, cls, Math.min(...xs) - 150, Math.max(...xs) + 110, 14, L.W - 14, S.haze[cls], t);
+  }
+}
+// the upper deck: the pilots with their flight engineer, whoever is in the lounge, and the crew there
+function upstairs(c, S, L, { t, px, close, picked, lod }) {
+  const up = [...S.people, ...S.crew].filter((p) => p.deck), near = who(S, picked);
+  if (lod) { for (const p of up) { c.fillStyle = p.crew ? "#e2574c" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, 20, 0, TAU); c.fill(); } return; }
+  for (const [i, [x, y, rot]] of [[514, 243, 180], [514, 367, 180], [640, 210, 270]].entries()) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot, x, y, path: [], top: "#e9ecf2", hair: ["#3a2a20", "#4a3324", "#8b8782"][i], skin: ["#e2b48f", "#c98f66", "#e2b48f"][i] }, t, px, close);
+  if (near?.deck) chosen(c, near.x, near.y, t);
+  for (const p of up) person(c, p, t, px, close);
+  if (L.smoking) { for (const p of up) if (p.k == "smoke") cigarette(c, p, t); if (S.haze) haze(c, "up", 900, 1450, 150, 460, S.haze.up, t); }
+}
 const stills = new WeakMap(), AROUND = [64, 44, 66, 44];
 export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin" } = {}) {
   const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), px = fine(view.k, dpr), s = view.k * dpr;
+  tidy();
   let still = stills.get(canvas); if (!still) { stills.set(canvas, (still = new Still(lod ? "#0e141d" : "#19212e"))); shown.add(still); }
   const x0 = view.x - wide / 2 / s - 60, x1 = view.x + wide / 2 / s + 60, seen = (x) => x > x0 && x < x1;
   // the finest there is of the aircraft while a finer one is made
-  const name = layer == "hold" ? "hold" : `cabin ${L.id}`, level = Math.min(2.6, px), draws = () => (layer == "hold" ? holdScene() : cabinScene(L));
+  const big = L.aircraft == "b747", { W, LEN, view: VIEW } = L, name = layer == "hold" ? `hold ${big ? L.id : L.aircraft}` : `${layer} ${L.id}${L.smoking ? " smoking" : ""}`, level = Math.min(L.finest, px),
+    draws = () => (layer == "hold" ? (big ? hold747(L) : holdScene()) : layer == "upper" ? upper747(L) : big ? deck747(L) : cabinScene(L));
   let at = level, back = picture(`scene ${name} ${level}`, draws, VIEW, level, true);
-  if (!back) for (const x of [2.6, 1.8, 1.4, 1.1, 0.55]) if ((back ||= kept.get(`scene ${name} ${x}`)?.img)) { at = x; break; }
+  if (!back) for (const x of [2.6, 1.8, 1.4, 1.1, 0.8, 0.55]) if ((back ||= kept.get(`scene ${name} ${x}`)?.img)) { at = x; break; }
   const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (making || queue.length ? Math.floor(t / 400) : "") : "",
-    made = still.fit([name, back ? at : 0, S.turn && !lod ? S.turn.litter.length + (making ? Math.floor(t / 400) : "") : "", bags].join("|"), s, view, wide, tall, BOUNDS.x0 - 40, BOUNDS.x1 + 40, t, (c) => {
+    made = still.fit([name, back ? at : 0, S.turn && !lod ? S.turn.litter.length + (making ? Math.floor(t / 400) : "") : "", bags].join("|"), s, view, wide, tall, L.bounds.x0 - 40, L.bounds.x1 + 40, t, (c) => {
       // the wings, fading away from the aircraft
-      for (const up of [-1, 1]) {
-        const y = up < 0 ? -14 : W + 14, g = c.createLinearGradient(0, y, 0, y + up * 330); g.addColorStop(0, "#8b95a5"); g.addColorStop(1, "#8b95a500");
-        c.fillStyle = g; c.beginPath(); c.moveTo(905, y); c.quadraticCurveTo(975, y + up * 14, 1000, y + up * 60); c.lineTo(1140, y + up * 330); c.lineTo(1500, y + up * 330); c.lineTo(1520, y); c.closePath(); c.fill();
+      const [w0, w1, w2, w3, w4, far] = L.wing;
+      if (layer != "upper") for (const up of [-1, 1]) {
+        const y = up < 0 ? -14 : W + 14, g = c.createLinearGradient(0, y, 0, y + up * far); g.addColorStop(0, "#8b95a5"); g.addColorStop(1, "#8b95a500");
+        c.fillStyle = g; c.beginPath(); c.moveTo(w0, y); c.quadraticCurveTo(w0 + (w1 - w0) * 0.74, y + up * 14, w1, y + up * 60); c.lineTo(w2, y + up * far); c.lineTo(w3, y + up * far); c.lineTo(w4, y); c.closePath(); c.fill();
       }
       if (back) put(c, back, VIEW); else { c.fillStyle = "#eceef1"; rr(c, -60, -14, LEN + 100, W + 28, 60); c.fill(); }
       if (layer == "hold") stowed(c, S, px, lod);
-      else if (S.turn && !lod) litter(c, S, L, px);
+      else if (S.turn && !lod && layer == "cabin") litter(c, S, L, px);
     });
   const close = view.k > 0.62;
   if (made) { still.men = new Map(); still.px = px; still.close = close; }
@@ -348,39 +390,43 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
 
   const shake = !lod && S.shake > 0.09 ? S.shake * 10 * s : 0, ox = Math.round(wide / 2 - view.x * s + Math.sin(t / 47) * shake), oy = Math.round(tall / 2 - view.y * s + Math.sin(t / 61) * shake);
   c.setTransform(1, 0, 0, 1, 0, 0);
+  // (those who move are drawn quickly: at the size they are it cannot be told from the best)
+  c.imageSmoothingQuality = "low";
   if (ox + still.x0 * s > 0 || ox + still.x1 * s < wide || oy + still.y0 * s > 0 || oy + still.y1 * s < tall) { c.fillStyle = still.bg; c.fillRect(0, 0, wide, tall); }
   still.put(c, s, ox, oy, wide);
   c.setTransform(s, 0, 0, s, ox, oy);
-  if (layer == "hold") { hold(c, S, { picked, t, seen, px, lod }); if (frame) outline(c, view, frame); return; }
+  if (layer == "hold") { hold(c, S, { picked, t, seen, px, lod }); if (frame) outline(c, view, frame, L.W); return; }
 
+  if (layer == "upper") { upstairs(c, S, L, { t, px, close, picked, lod }); if (frame) outline(c, view, frame, L.W); return; }
   // the doors, and whether each lavatory is locked
   for (const d of L.doors) {
     const y = d.y ? W : -14;
-    if (S.door[d.id] && d.y && !lod) { const img = picture(`${d.id}|${px}`, () => (d.id == "1L" ? BRIDGE : STAIRS), DOORWAY, px); if (img) { c.save(); c.translate(d.x, W); put(c, img, DOORWAY); c.restore(); } }
+    if (S.door[d.id] && d.y && !lod) { const img = picture(`${d.id}|${px}`, () => (d.id == "1L" || big ? BRIDGE : STAIRS), DOORWAY, px); if (img) { c.save(); c.translate(d.x, W); put(c, img, DOORWAY); c.restore(); } }
     c.fillStyle = S.door[d.id] ? "#8c8f92" : "#8f97a5"; c.fillRect(d.x - d.w / 2, y + 1, d.w, 12);
     if (!S.door[d.id]) { c.fillStyle = "#0004"; c.fillRect(d.x - d.w / 2, y + 1, 2, 12); c.fillRect(d.x + d.w / 2 - 2, y + 1, 2, 12); }
   }
   for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }
   if (S.turn && !lod) truckAt(c, S, L, px, seen);
-  const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && seen(p.x));
+  const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && !p.deck && seen(p.x));
   if (lod) {
     for (const p of people) { c.fillStyle = p.call ? "#f0a65a" : p.k == "sleep" ? "#7f93b5" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, p.st == "seat" ? 14 : 18, 0, TAU); c.fill(); }
-    c.fillStyle = "#dfe5ea"; for (const k of S.carts) c.fillRect(k.x - 36, AISLE - 20, 72, 40);
+    c.fillStyle = "#dfe5ea"; for (const k of S.carts) c.fillRect(k.x - 36, L.ay(k.a, k.x) - 20, 72, 40);
     for (const p of S.turn?.staff || []) { c.fillStyle = "#f0a65a"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
-    for (const p of S.crew) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
-    if (frame) outline(c, view, frame);
+    for (const p of S.crew) if (!p.deck) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
+    if (frame) outline(c, view, frame, L.W);
     return;
   }
   const near = who(S, picked);
-  for (const [i, y] of [AISLE - 68, AISLE + 68].entries()) if (seen(-92)) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot: 180, x: -92, y, path: [], top: "#e9ecf2", hair: i ? "#4a3324" : "#3a2a20", skin: i ? "#c98f66" : "#e2b48f" }, t, px, close);
-  if (near && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
-  for (const k of S.carts) if (seen(k.x)) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, AISLE); if (img) put(c, img, CART); c.restore(); }
-  if (near && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
+  if (!big) for (const [i, y] of [117, 253].entries()) if (seen(-92)) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot: 180, x: -92, y, path: [], top: "#e9ecf2", hair: i ? "#4a3324" : "#3a2a20", skin: i ? "#c98f66" : "#e2b48f" }, t, px, close);
+  if (near && !near.deck && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
+  for (const k of S.carts) if (seen(k.x)) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, L.ay(k.a, k.x)); if (img) put(c, img, CART); c.restore(); }
+  if (near && !near.deck && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
   // (and whoever is just sitting down, until they are settled)
   for (const p of people) if (p.st == "seat" && t - facing(p, t).since <= SETTLE) person(c, p, t, px, close);
   for (const p of people) if (p.st != "seat") { luggage(c, p, px); person(c, p, t, px, close); }
-  for (const p of S.crew) if (seen(p.x)) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
+  for (const p of S.crew) if (seen(p.x) && !p.deck) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   if (S.turn) helpers(c, S, t, px, close, seen);
+  if (L.smoking) smoke(c, S, L, people, t, seen);
   // the dark, and the light of whoever is reading or looking at a screen
   const night = { Low: 0.52, Dimmed: 0.42, Soft: 0.2 }[S.lights] || 0;
   if (night) { c.fillStyle = `rgba(10,20,40,${night})`; c.fillRect(0, 0, LEN, W); }

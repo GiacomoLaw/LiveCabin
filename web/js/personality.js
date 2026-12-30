@@ -1,5 +1,6 @@
 // Who the people are, beyond a name and a seat: what they do, why they are on this flight, what they are like, what they say they are
 // doing, and the small things that happen between them. Meant to be what you would really see on an ordinary flight.
+import { L_ } from "./cabin.js";
 import { between, pick, rnd } from "./people.js";
 
 // ---------- who they are ----------
@@ -72,14 +73,14 @@ export const BRIEF = { shoes: [25, 60], cream: [30, 70], stretch: [20, 50], watc
 // what can be done with the belts on and the tables stowed
 export const QUIET = ["read", "phone", "music", "window", "sleep", "talk", "mag", "rest", "podcast", "pictures", "game", "watch", "ears", "wipe", "yawn", "readaloud", "giggle", "brushhair", "makeup"];
 // why somebody would leave their seat now, and where to: { going, there, secs, to, face }, or nothing
-export const binTrip = (S, s) => ({ going: "Getting up", there: `Getting ${pick(S, ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat", "a laptop", "a neck pillow"])} out of the overhead bin`, secs: between(S, 18, 50), face: s.y > 185 ? 90 : 270 });
+export const binTrip = (S, s) => ({ going: "Getting up", there: `Getting ${pick(S, S.cfg.smoking ? ["a cardigan", "a paperback", "a bag of sweets", "a coat", "a camera", "a hat"] : ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat", "a laptop", "a neck pillow"])} out of the overhead bin`, secs: between(S, 18, 50), face: s.side > 0 ? 90 : 270 });
 export function roams(S, p, s, x) {
   if (rnd(S) > ({ restless: 0.22, sleeper: 0.02, nervous: 0.03 }[p.trait] ?? 0.08)) return null;
   const friend = S.people.find((q) => q.group == p.group && q.st == "seat" && q.k != "sleep" && Math.abs(q.x - p.x) > 60), r = rnd(S);
-  if (friend && r < 0.4) return { going: `Going to see ${first(friend)} in ${friend.seat}`, there: `Leaning over to talk to ${first(friend)} in ${friend.seat}`, secs: between(S, 50, 160), to: [friend.x - 29, 185 + (friend.y > 185 ? 8 : -8)], face: friend.y > 185 ? 90 : 270 };
+  if (friend && r < 0.4) return { going: `Going to see ${first(friend)} in ${friend.seat}`, there: `Leaning over to talk to ${first(friend)} in ${friend.seat}`, secs: between(S, 50, 160), to: ((o) => [o.x - 29, L_(S).ay(o.a, o.x - 29) + o.side * 8])(L_(S).byId[friend.seat]), face: L_(S).byId[friend.seat].side > 0 ? 90 : 270 };
   if (r < 0.66) return binTrip(S, s);
-  const aft = p.x > 1000;
-  return { going: "Going for a stretch", there: pick(S, [`Stretching their legs by the ${aft ? "aft" : "forward"} door`, "Asking the crew for some water", "Doing calf raises, a little self-consciously"]), secs: between(S, 60, 190), to: aft ? [between(S, 2505, 2550), pick(S, [150, 222])] : [between(S, 132, 160), pick(S, [160, 215])], face: aft ? 180 : 0 };
+  const spot = L_(S).stretch(p.x, rnd(S), rnd(S));
+  return { going: "Going for a stretch", there: pick(S, [`Stretching their legs by the ${spot.door} door`, "Asking the crew for some water", "Doing calf raises, a little self-consciously"]), secs: between(S, 60, 190), to: spot.to, face: spot.face };
 }
 
 // ---------- what they are doing, in words ----------
@@ -143,6 +144,8 @@ export function mind(S, p) {
   if (p.st == "gone" || p.k == "sleep") return "";
   if (p.k == "yawn") return S.hour < 10 ? "That alarm was far too early." : "Could fall asleep right here.";
   if (p.crew) return "";
+  if (p.smoker && p.k != "smoke" && (p.crave || 0) > (p.every || 60)) return S.smokeSign ? "Waiting for the no smoking sign to go off." : "Could do with a cigarette.";
+  if (p.k == "smoke") return "Not thinking about giving up.";
   if (p.sick) return "Really hoping this settles down.";
   if (p.scared > 0) return p.trait == "nervous" ? "This is exactly what they were dreading." : "That was a bump.";
   if (p.call) return S.t - p.call > 300 ? "Wondering whether anyone saw the light." : "";
@@ -160,7 +163,7 @@ export function mind(S, p) {
 const up = ["climb", "cruise", "descent"];
 const sits = (p) => p.st == "seat" && !(p.scared > 0) && !(p.cry > 0), wakes = (p) => sits(p) && p.k != "sleep", first = (p) => p.name.split(" ")[0];
 const busy = (p, act, mins, k = "rest") => { p.k = k; p.act = act; p.left = mins * 60; };
-const beside = (S, p) => S.people.filter((q) => q != p && q.st == "seat" && q.seat.slice(0, -1) == p.seat.slice(0, -1) && q.y > 185 == p.y > 185);
+const beside = (S, p) => S.people.filter((q) => q != p && q.st == "seat" && q.seat.slice(0, -1) == p.seat.slice(0, -1) && L_(S).byId[q.seat].blk == L_(S).byId[p.seat].blk);
 const some = (S, f) => { const list = S.people.filter(f); return list.length ? pick(S, list) : null; };
 // each: the stages it can happen in, and what does; do gives what the log says, or nothing if there was nobody for it
 export const MOMENTS = {
@@ -168,7 +171,7 @@ export const MOMENTS = {
   lift: { in: ["boarding"], do(S) { const p = some(S, (p) => p.st == "stow" && p.bag && p.age > 58), q = p && some(S, (q) => wakes(q) && !q.child && q.age < 55 && Math.abs(q.x - p.x) < 170); if (!q) return; p.left = Math.min(p.left, 5); p.mood += 4; q.mood += 3; p.why = "Someone helped with a heavy bag"; busy(q, `Helping ${first(p)} with a heavy bag`, 0.4); return `${q.name} in ${q.seat} helps ${p.name} lift a heavy bag`; } },
   strangers: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && !p.child && ["alone", "work"].includes(p.kind) && beside(S, p).some((q) => wakes(q) && !q.child && q.group != p.group && ["alone", "work"].includes(q.kind))); if (!p) return; const q = beside(S, p).find((q) => wakes(q) && !q.child && q.group != p.group && ["alone", "work"].includes(q.kind)); p.friend = q.seat; q.friend = p.seat; for (const [a, b] of [[p, q], [q, p]]) { busy(a, `Swapping travel stories with ${b.seat}`, between(S, 8, 20), "talk"); a.mood += 5; a.why = `Got talking to ${first(b)}`; } return `${first(p)} in ${p.seat} and ${first(q)} in ${q.seat} have got talking`; } },
   peekaboo: { in: ["cruise"], do(S) { const p = some(S, (p) => p.child && p.age < 6 && wakes(p) && S.people.some((q) => wakes(q) && !q.child && q.group != p.group && q.x - p.x > 50 && q.x - p.x < 95 && Math.abs(q.y - p.y) < 30)); if (!p) return; const q = S.people.find((q) => wakes(q) && !q.child && q.group != p.group && q.x - p.x > 50 && q.x - p.x < 95 && Math.abs(q.y - p.y) < 30); busy(p, `Playing peekaboo with ${q.seat}`, 3, "talk"); busy(q, `Pulling faces at the child in ${p.seat}`, 3, "talk"); q.mood += 3; q.why = "Made a small friend in the row ahead"; return `The child in ${p.seat} is playing peekaboo with ${q.name} behind`; } },
-  phone: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && !p.child && !p.call); if (!p) return; busy(p, "Feeling down the side of the seat for a phone", 4); p.call = S.t; p.ask = "help with a phone that slid down the seat"; S.calls.push(p.id); return `${p.name} in ${p.seat} has lost a phone down the side of the seat`; } },
+  phone: { in: ["cruise"], do(S) { if (S.cfg.smoking) return; const p = some(S, (p) => wakes(p) && !p.child && !p.call); if (!p) return; busy(p, "Feeling down the side of the seat for a phone", 4); p.call = S.t; p.ask = "help with a phone that slid down the seat"; S.calls.push(p.id); return `${p.name} in ${p.seat} has lost a phone down the side of the seat`; } },
   birthday: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && ["family", "friends", "couple"].includes(p.kind)); if (!p || !S.free) return; p.mood += 12; p.why = "The crew remembered the birthday"; busy(p, "Blushing at a birthday card signed by the crew", 4, "talk"); for (const q of S.people) if (q.group == p.group && q != p && wakes(q)) { q.mood += 4; busy(q, `Singing quietly to ${first(p)}`, 1, "talk"); } return `It is ${first(p)}'s birthday in ${p.seat}: the crew have signed a card`; } },
   snore: { in: ["cruise"], do(S) { const p = some(S, (p) => sits(p) && p.k == "sleep" && !p.child && beside(S, p).some(wakes)); if (!p) return; const q = beside(S, p).find(wakes); p.act = "Asleep, and snoring"; busy(q, q.group == p.group ? `Nudging ${first(p)}, who is snoring` : `Turning the music up, ${p.seat} is snoring`, 5, q.group == p.group ? "rest" : "music"); if (q.group != p.group) { q.mood -= 3; q.why = "The person beside them snored"; } return `Somebody in ${p.seat} is snoring`; } },
   spill: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && p.have && !p.have.trash && !p.call); if (!p) return; busy(p, "Mopping up a spilt drink", 3); p.call = S.t; p.ask = "some napkins"; S.calls.push(p.id); p.mood -= 3; p.why = "Spilt a drink"; return `A drink has gone over in ${p.seat}`; } },
@@ -202,3 +205,11 @@ export function diaries(S) {
     if (p.diary.length > 10) p.diary.length = 10;
   }
 }
+
+// The same in the years when people smoked on board: anything of today's put as it would have been then
+const NOW = /phone|laptop|charger|tablet|podcast|\bapp\b|filming|headphone|e-?mail|online|download|photo|slides|spreadsheet|audiobook|neck pillow|hotel booking|the map on|screen/i;
+const THEN = {
+  music: ["Listening to channel five on the headset", "Listening to the jazz channel through the plastic headset", "Listening to the comedy channel, laughing a second late"], film: ["Watching the film on the big screen", "Watching the film without the headset", "Craning to see the film over a tall hairdo"],
+  talk: ["Talking across the row", "Telling a long story about a fishing trip"], window: ["Looking out at the engines", "Looking down at the clouds"], rest: ["Resting", "Thinking it over"], read: ["Reading a paperback", "Reading the evening paper"], journal: ["Writing a letter on the airline's paper", "Writing postcards"], rummage: ["Looking for a pen", "Looking for a boarding card"],
+};
+export const ofThen = (S, k, text) => (k == "music" || k == "film" || NOW.test(text) ? pick(S, THEN[k] || ["Resting", "People-watching"]) : text);

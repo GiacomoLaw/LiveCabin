@@ -1,11 +1,11 @@
 // The window: setting up a flight, reading X-Plane from the app every two seconds, and the cabin on the screen.
-import { AISLE, FIRST, layout, LAYOUTS } from "./layout.js";
+import { FIRST, layout, LAYOUTS } from "./layout.js";
 import { about, mind } from "./personality.js";
 import { AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts } from "./cabin.js";
 import { demoAt, distance, flightTime, fromSim } from "./feed.js";
 import { catered, trolleysOf, turnBusy } from "./turnaround.js";
-import { BOUNDS, draw, memory } from "./draw.js";
-import { COMPS, LOADS, weights, whereIs } from "./hold.js";
+import { draw, memory } from "./draw.js";
+import { compsOf, LOADS, weights, whereIs } from "./hold.js";
 
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -13,7 +13,9 @@ const KEPT = "livecabin", PREFS = "livecabin-prefs", prefs = { sound: false, ont
 const shell = window.chrome?.webview, tell = (m) => shell?.postMessage(m);
 
 let layer = "cabin", S = null, flight = null, sim = null, simAt = 0, link = "off", demo = null, env = null, last = performance.now(), picked = null, airports = [];
-const view = { x: 600, y: AISLE, k: 0.8, follow: true };
+const MOST = { a320: [280, 5000], b747: [500, 20000] };
+const bounds = () => L_(S).bounds, tall = () => L_(S).W + 60, middle = () => L_(S).W / 2;
+const view = { x: 600, y: 185, k: 0.8, follow: true };
 
 // ---------- X-Plane ----------
 async function pull() {
@@ -118,32 +120,33 @@ function speak(text) {
 // ---------- the drawing ----------
 function fit(c) { const d = Math.min(1.5, devicePixelRatio || 1), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width != w || c.height != h) { c.width = w; c.height = h; } }
 const who = (id) => id && (S.crew.find((c) => c.id == id) || S.turn?.staff.find((c) => c.id == id) || S.people.find((p) => p.id == id));
-const least = () => Math.max(0.12, Math.min($("view").clientWidth / (BOUNDS.x1 - BOUNDS.x0), $("view").clientHeight / 440));
+const least = () => Math.max(0.12, Math.min($("view").clientWidth / (bounds().x1 - bounds().x0), $("view").clientHeight / (tall() + 10)));
 function hold() {
   const c = $("view");
   view.k = Math.min(3.2, Math.max(least(), view.k));
   const hx = c.clientWidth / 2 / view.k, hy = c.clientHeight / 2 / view.k, mid = (a, b, h, v) => (b - a <= 2 * h ? (a + b) / 2 : Math.min(b - h, Math.max(a + h, v)));
-  view.x = mid(BOUNDS.x0, BOUNDS.x1, hx, view.x);
-  if (layer == "hold") return void (view.y = mid(Object.values(S.hold.doors).some(Boolean) ? -270 : BOUNDS.y0, BOUNDS.y1, hy, view.y));
-  view.y = mid(S.turn?.truck ? -330 : BOUNDS.y0, BOUNDS.y1 + (S.door["1L"] || S.door["4L"] ? 90 : 0), hy, view.y);
+  view.x = mid(bounds().x0, bounds().x1, hx, view.x);
+  if (layer == "hold") return void (view.y = mid(Object.values(S.hold.doors).some(Boolean) ? -270 : bounds().y0, bounds().y1, hy, view.y));
+  view.y = mid(S.turn?.truck ? -330 : bounds().y0, bounds().y1 + (L_(S).board.some((d) => S.door[d]) ? 90 : 0), hy, view.y);
 }
 // where the most is going on
 function interest() {
   if (layer == "hold") {
-    const x = S.hold.items.find((x) => x.id == picked), at = COMPS.find((c) => S.hold.doors[c.id] && S.hold.items.some((x) => x.comp == c.id && x.st == "go"));
+    const x = S.hold.items.find((x) => x.id == picked), at = compsOf(S).find((c) => S.hold.doors[c.id] && S.hold.items.some((x) => x.comp == c.id && x.st == "go"));
     return x && x.x != null ? [x.x, x.y] : at ? [at.door + 110, 60] : null;
   }
+  if (layer == "upper") return [picked && who(picked)?.deck ? who(picked).x : 930, middle()];
   const p = who(picked);
   if (p && p.st != "gone" && p.st != "out") return [p.x, p.y];
-  if (S.stage == "boarding" || S.stage == "leaving") { const list = S.people.filter((p) => ["stow", "stand", "shuffle"].includes(p.st)); return [list.length ? list.reduce((a, p) => a + p.x, 0) / list.length : 400, AISLE]; }
+  if (S.stage == "boarding" || S.stage == "leaving") { const list = S.people.filter((p) => ["stow", "stand", "shuffle"].includes(p.st)); return [list.length ? list.reduce((a, p) => a + p.x, 0) / list.length : 400, middle()]; }
   if (S.stage == "turn") {
     const k = S.turn.staff.find((x) => x.item == "clean") || S.crew.find((x) => x.item == "clean");
-    return S.turn.truck ? [L_(S).doors.find((d) => d.id == S.turn.truck.door).x, 30] : k ? [k.x, AISLE] : null;
+    return S.turn.truck ? [L_(S).doors.find((d) => d.id == S.turn.truck.door).x, 30] : k ? [k.x, middle()] : null;
   }
-  if (S.carts.length) return [S.carts[0].x, AISLE];
-  if (S.demo && !S.demo.over) return [500, AISLE];
+  if (S.carts.length) return [S.carts[0].x, middle()];
+  if (S.demo && !S.demo.over) return [500, middle()];
   const call = S.crew.find((c) => c.job == "call" || c.job == "secure") || S.crew.find((c) => c.path.length);
-  return call ? [call.x, AISLE] : null;
+  return call ? [call.x, middle()] : null;
 }
 function paint(t) {
   // (the same pace of following however often it is drawn)
@@ -151,12 +154,12 @@ function paint(t) {
   shown = t;
   const c = $("view"), s = $("strip");
   // wide enough for the loaders beside the aircraft while they are at work
-  if (view.follow && !view.own && layer == "hold") view.k += (c.clientHeight / (Object.values(S.hold.doors).some(Boolean) ? 660 : 430) - view.k) * Math.min(1, ease * 1.7);
-  if (view.follow && !view.own && layer == "cabin" && (S.turn || view.wide)) { const to = c.clientHeight / (S.turn?.truck ? 760 : 430); view.k += (to - view.k) * ease; view.wide = Boolean(S.turn) || Math.abs(to - view.k) > 0.01; }
+  if (view.follow && !view.own && layer == "hold") view.k += (c.clientHeight / (Object.values(S.hold.doors).some(Boolean) ? tall() + 230 : tall()) - view.k) * Math.min(1, ease * 1.7);
+  if (view.follow && !view.own && layer == "cabin" && (S.turn || view.wide)) { const to = c.clientHeight / (S.turn?.truck ? tall() + 330 : tall()); view.k += (to - view.k) * ease; view.wide = Boolean(S.turn) || Math.abs(to - view.k) > 0.01; }
   if (view.follow) { const to = interest(); if (to) { view.x += (to[0] - view.x) * ease; view.y += (to[1] - view.y) * ease; } }
   if (c.clientWidth) { fit(c); hold(); draw(c, S, view, { t, picked, layer }); }
   view.settling = Math.abs(view.x - was[0]) + Math.abs(view.y - was[1]) + Math.abs(view.k - was[2]) * 100 > 0.6;
-  if (s.clientWidth && t - stripAt > (t - touched < 1500 ? 90 : 300)) { stripAt = t; fit(s); const k = Math.min(s.clientWidth / (BOUNDS.x1 - BOUNDS.x0 + 40), s.clientHeight / 430), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (BOUNDS.x0 + BOUNDS.x1) / 2, y: AISLE, k }, { lod: true, layer, t, frame: { x0: Math.max(BOUNDS.x0, view.x - h), x1: Math.min(BOUNDS.x1, view.x + h) } }); }
+  if (s.clientWidth && t - stripAt > (t - touched < 1500 ? 90 : 300)) { stripAt = t; fit(s); const k = Math.min(s.clientWidth / (bounds().x1 - bounds().x0 + 40), s.clientHeight / tall()), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (bounds().x0 + bounds().x1) / 2, y: middle(), k }, { lod: true, layer, t, frame: { x0: Math.max(bounds().x0, view.x - h), x1: Math.min(bounds().x1, view.x + h) } }); }
 }
 const setFollow = (on) => { view.follow = on; if (on) view.own = false; $("follow").setAttribute("aria-pressed", on); };
 function pointers() {
@@ -183,7 +186,7 @@ function pointers() {
       picked = !hit || hit.id == picked ? null : hit.id;
       return panel();
     }
-    for (const p of [...(S.turn?.staff || []), ...S.crew, ...S.people]) if (!p.hidden && !["out", "gone"].includes(p.st)) { const q = Math.hypot(p.x - x, p.y - y); if (q < d) { d = q; best = p.id; } }
+    for (const p of [...(S.turn?.staff || []), ...S.crew, ...S.people]) if (!p.hidden && Boolean(p.deck) == (layer == "upper") && !["out", "gone"].includes(p.st)) { const q = Math.hypot(p.x - x, p.y - y); if (q < d) { d = q; best = p.id; } }
     picked = best == picked ? null : best;
     if (picked) { const own = view.own; setFollow(true); view.own = own; }
     panel();
@@ -192,7 +195,7 @@ function pointers() {
   c.onkeydown = (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { view.x += (m[0] * 90) / view.k; view.y += (m[1] * 60) / view.k; setFollow(false); e.preventDefault(); } else if (e.key == "+" || e.key == "=") zoom(1.25); else if (e.key == "-") zoom(0.8); };
   $("in").onclick = () => zoom(1.3); $("out").onclick = () => zoom(1 / 1.3);
   $("follow").onclick = () => setFollow(!view.follow);
-  const s = $("strip"), to = (e) => { const b = s.getBoundingClientRect(), k = Math.min(s.clientWidth / (BOUNDS.x1 - BOUNDS.x0 + 40), s.clientHeight / 430); view.x = (BOUNDS.x0 + BOUNDS.x1) / 2 + (e.clientX - b.left - s.clientWidth / 2) / k; picked = null; setFollow(false); };
+  const s = $("strip"), to = (e) => { const b = s.getBoundingClientRect(), k = Math.min(s.clientWidth / (bounds().x1 - bounds().x0 + 40), s.clientHeight / tall()); view.x = (bounds().x0 + bounds().x1) / 2 + (e.clientX - b.left - s.clientWidth / 2) / k; picked = null; setFollow(false); };
   s.onpointerdown = (e) => { s.setPointerCapture(e.pointerId); to(e); }; s.onpointermove = (e) => e.buttons && to(e);
 }
 
@@ -205,7 +208,7 @@ function linkWords() {
   return `<span class="mute"><i class="dot${link == "app" ? "" : " wait"}"></i>${{ app: "App not answering", loading: "X-Plane: load a flight", off: "Waiting for X-Plane" }[link] || "Waiting for X-Plane"}</span>`;
 }
 function header() {
-  const f = flight, name = S ? esc([f.number, [f.dep?.icao, f.arr?.icao].filter(Boolean).join(" to ")].filter(Boolean).join(", ")) || "A320" : "Live Cabin";
+  const f = flight, name = S ? esc([f.number, [f.dep?.icao, f.arr?.icao].filter(Boolean).join(" to ")].filter(Boolean).join(", ")) || L_(S).name : "Live Cabin";
   put("top", `<h1>${name}</h1>${S ? `<span class="st">${STAGES[S.stage]}</span>` : ""}${linkWords()}<span class="r">${demo ? [1, 10, 30].map((r) => `<button type="button" data-do="rate${r}" aria-pressed="${demo.rate == r}">${r}×</button>`).join("") : ""}<button type="button" data-do="sound" aria-pressed="${prefs.sound}" title="Read the crew's announcements aloud">Sound</button>${shell ? `<button type="button" data-do="ontop" aria-pressed="${prefs.ontop}" title="Keep this window above X-Plane">On top</button>` : ""}${shell && S ? '<button type="button" data-do="updates" title="Look for a new version. Your flight carries on through it">Updates</button>' : ""}${S ? '<button type="button" data-do="new">New flight</button>' : ""}</span>`);
 }
 // what to say on the way in: the one that is due stands out, and those said are ticked
@@ -219,16 +222,18 @@ function panel() {
   const note = waits ? "No reading from X-Plane, so the cabin is waiting" : S.stage == "empty" ? report(q) : a ? (/^m\d/.test(a[0]) ? `${a[0].slice(1)} minutes: ${a[2].toLowerCase()}` : a[2]) : S.stage == "turn" ? (S.turn.ready ? (S.turn.next ? "Ready once the bags are on" : "The cabin is ready. Add the next flight to go on") : S.turn.staff.find((c) => c.id == "c0")?.act || S.turn.staff[0]?.act || S.crew[0].act) : S.rough ? "Rough air: the crew are belted in" : S.svc ? S.crew[0].act : S.secured && !S.sat ? "Cabin secure" : S.sat && flying ? "The crew are belted in" : S.stage == "boarding" ? `${q.on} of ${q.all} on board` : S.stage == "leaving" ? `${q.on} still on board` : "";
   const bags = S.stage == "waiting" && S.hold.st == "wait" && S.hold.items.length ? '<button type="button" data-do="load">Load the bags</button>' : "", g = weights(S), busy = ["loading", "unloading"].includes(S.hold.st) ? ` Bags ${S.hold.st == "loading" ? `loaded: ${g.n} of ${g.of}` : `off: ${g.of - g.n} of ${g.of}`}.` : "";
   put("act", `<button type="button" class="belt${S.belts ? " on" : ""}" data-do="belt" aria-pressed="${S.belts}" title="Follows X-Plane until you switch it here">Seatbelts ${S.belts ? "on" : "off"}</button>${S.hand != null ? '<button type="button" data-do="auto" title="Follow X-Plane again">Automatic</button>' : ""}<span class="grow">${esc(note + (busy && note ? "." : "") + busy)}</span>${bags}${hurry()}${landing(a)}${a?.[0] && !/^m\d/.test(a[0]) ? `<button type="button" class="pri" data-do="${a[0]}">${a[1]}</button>` : ""}`);
-  put("facts", [["On board", q.on], ["Asleep", q.asleep], ["Eating or drinking", q.eating], ["Up", q.up], ["Lavatory queue", q.queue], ["Call bells", q.calls], ["Mood", q.mood + "%"], ["Lights", S.lights || "Bright"], ...(flying && env ? [["Lands in", mins(env.toGo)]] : [])].map(([k, v]) => `<span><span class="mute">${k}</span> <b>${v}</b></span>`).join(""));
+  put("facts", [["On board", q.on], ["Asleep", q.asleep], ["Eating or drinking", q.eating], ["Up", q.up], ...(S.cfg.smoking ? [["Smoking", q.smoking]] : []), ...(L_(S).upper ? [["Upstairs", q.lounge]] : []), ["Lavatory queue", q.queue], ["Call bells", q.calls], ["Mood", q.mood + "%"], ["Lights", S.lights || "Bright"], ...(flying && env ? [["Lands in", mins(env.toGo)]] : [])].map(([k, v]) => `<span><span class="mute">${k}</span> <b>${v}</b></span>`).join(""));
   if (layer == "hold") {
     const g = weights(S), kg = (n) => `${Math.round(n).toLocaleString("en-GB")} kg`;
-    put("facts", [[S.hold.st == "unloading" ? "Still in the hold" : "Loaded", `${g.n} of ${g.of}`], ["Weight", kg(g.kg)], ...COMPS.map((c) => [c.name, kg(g.by[c.id])])].map(([k, v]) => `<span><span class="mute">${k}</span> <b>${v}</b></span>`).join(""));
+    put("facts", [[S.hold.st == "unloading" ? "Still in the hold" : "Loaded", `${g.n} of ${g.of}`], ["Weight", kg(g.kg)], ...compsOf(S).map((c) => [c.name, kg(g.by[c.id])])].map(([k, v]) => `<span><span class="mute">${k}</span> <b>${v}</b></span>`).join(""));
   }
   if (S.stage == "turn") {
     const T = S.turn, g = weights(S), fresh = T.next && !T.hold, bags = fresh ? (S.hold.st == "stowed" ? "Loaded ✓" : `${g.n} of ${g.of} on`) : S.hold.st == "off" ? "Off ✓" : S.hold.st == "stowed" ? "Waiting" : `${g.of - g.n} of ${g.of} off`;
     put("facts", [["Cleaning", T.cleaned >= T.rows ? "Done ✓" : `${T.cleaned} of ${T.rows} rows`], ["Catering", catered(T) ? "Done ✓" : `${T.trolleys} of ${trolleysOf(T)} trolleys`], ["Water and toilets", T.water >= 360 ? "Done ✓" : `${Math.floor(T.water / 3.6)}%`], ["Bags", bags], ["Crew check", T.ready ? "Done ✓" : T.checking ? "Under way" : "Waiting"]].map(([k, v]) => `<span><span class="mute">${k}</span> <b>${v}</b></span>`).join(""));
   }
   next();
+  document.querySelector("#layers [data-do=upper]").hidden = !L_(S).upper;
+  if (layer == "upper" && !L_(S).upper) layer = "cabin";
   document.querySelectorAll("#layers button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.do == layer));
   put("log", S.log.slice(0, 120).map((x) => `<p class="${x.k}"><time>${new Date(x.t).toISOString().slice(11, 16)}</time><span>${esc(x.text)}</span></p>`).join(""));
   const p = who(picked), x = layer == "hold" && S.hold.items.find((x) => x.id == picked);
@@ -253,7 +258,7 @@ document.addEventListener("click", (e) => {
   else if (["check", "install"].includes(k)) { if (k == "install") keep(true); return tell(k); }
   else if (k == "updates") { asked = true; updates(); if (!["found", "installing", "checking"].includes(update?.state)) tell("check"); return; }
   else if (k == "later") { asked = false; update = { ...update, state: "idle" }; return updates(); }
-  else if (k == "cabin" || k == "hold") { if (layer != k) { layer = k; picked = null; view.y = AISLE; view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true); } }
+  else if (["cabin", "hold", "upper"].includes(k)) { if (layer != k) { layer = k; picked = null; view.y = middle(); view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, $("view").clientHeight / tall()); setFollow(true); } }
   else if (k == "belt") switchBelts(S, !S.belts);
   else if (k == "auto") switchBelts(S, null);
   else if (k == "unpick") picked = null;
@@ -275,15 +280,15 @@ document.addEventListener("click", (e) => {
 function start(f, asDemo = false, kept = null) {
   flight = f;
   demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null;
-  S = kept || create({ layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
+  S = kept || create({ layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && layout(f.layout).aircraft == "b747", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
   env = null; picked = null; last = performance.now();
   view.x = 520; view.k = 0;
   airports = [];
   $("setup").hidden = true; $("setup").innerHTML = ""; $("next").dataset.was = ""; editing = false; $("flight").hidden = false;
-  view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true);
+  view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, $("view").clientHeight / tall()); setFollow(true);
   panel(); updates();
 }
-let form = { layout: FIRST, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, service: "full", sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
+let form = { layout: FIRST, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, service: "full", smoking: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
 // what the place is called in a sentence: "Nice", not "Nice Cote D'Azur Airport"
 const city = (a) => (a ? (a.city || a.name).split(",")[0].replace(/\s*\b(International|Intl|Regional|Municipal|Airport|Airfield)\b.*/i, "").trim() : "");
 const place = (a) => a && { icao: a[1], name: a[2], city: a[3], lat: a[5], lon: a[6] };
@@ -301,14 +306,15 @@ function hints(note) {
   const el = $("len");
   if (el) { const nm = form.dep && form.arr ? distance(form.dep, form.arr) : 0; el.className = "all hint" + (note?.bad ? " err" : ""); el.textContent = note?.text || (nm ? `${Math.round(nm)} nm, about ${mins(form.mins || flightTime(nm))} in the air` : ""); }
 }
+const craft = () => LAYOUTS[$("layout")?.value || form.layout]?.aircraft || "a320", CRAFT = { a320: "Airbus A320", b747: "Boeing 747-200" };
 const seatsOf = () => layout($("layout")?.value || form.layout).seats.length;
 // what has been filled in, in whichever of the two forms is open
 function read() {
   const of = (id, f) => { const e = $(id); if (e) f(e); }, whole = (e, most) => Math.max(0, Math.min(most, Math.round(+e.value) || 0));
   of("number", (e) => (form.number = e.value.trim().toUpperCase())); of("pax", (e) => (form.pax = Math.max(1, Math.min(seatsOf(), Math.round(+e.value) || 1))));
-  of("layout", (e) => (form.layout = e.value)); of("service", (e) => (form.service = e.value)); of("both", (e) => (form.both = e.checked)); of("quick", (e) => (form.quick = e.checked));
-  of("sb", (e) => (form.sb = e.value.trim())); of("load", (e) => (form.load = e.value)); of("bags", (e) => (form.bags = e.value === "" ? null : whole(e, 280))); of("cargo", (e) => (form.cargo = whole(e, 5000)));
-  keepPrefs({ form: { load: form.load, cargo: form.cargo, layout: form.layout, service: form.service, pax: form.pax, both: form.both, quick: form.quick, sb: form.sb } });
+  of("layout", (e) => (form.layout = e.value)); of("service", (e) => (form.service = e.value)); of("both", (e) => (form.both = e.checked)); of("smoking", (e) => (form.smoking = e.checked)); of("quick", (e) => (form.quick = e.checked));
+  of("sb", (e) => (form.sb = e.value.trim())); of("load", (e) => (form.load = e.value)); of("bags", (e) => (form.bags = e.value === "" ? null : whole(e, MOST[craft()][0]))); of("cargo", (e) => (form.cargo = whole(e, MOST[craft()][1])));
+  keepPrefs({ form: { load: form.load, cargo: form.cargo, layout: form.layout, service: form.service, smoking: form.smoking, pax: form.pax, both: form.both, quick: form.quick, sb: form.sb } });
 }
 // airports to pick from while one is typed
 function suggest() {
@@ -345,9 +351,9 @@ async function simbrief(at = null) {
     const pax = +(j.weights.pax_count_actual || j.weights.pax_count), type = String(j.aircraft?.icaocode || "");
     if (pax > 0) form.pax = Math.min(pax, layout(form.layout).seats.length);
     const bags = +j.weights.bag_count_actual || +j.weights.bag_count, cargo = +j.weights.freight_added, lb = /lb/i.test(String(j.params?.units)) ? 0.4536 : 1;
-    if (bags > 0) form.bags = Math.min(280, bags);
-    if (cargo >= 0) form.cargo = Math.min(5000, Math.round(cargo * lb));
-    return { done: true, text: `${dep.icao} to ${arr.icao}, ${form.pax} passengers.${pax > form.pax ? ` The plan has ${pax}, more than this cabin's seats.` : ""}${type && !/^A20N$|^A320$/.test(type) ? ` The plan is for a ${type}, shown here as an A320.` : ""}` };
+    if (bags > 0) form.bags = Math.min(MOST[craft()][0], bags);
+    if (cargo >= 0) form.cargo = Math.min(MOST[craft()][1], Math.round(cargo * lb));
+    return { done: true, text: `${dep.icao} to ${arr.icao}, ${form.pax} passengers.${pax > form.pax ? ` The plan has ${pax}, more than this cabin's seats.` : ""}${type && !(craft() == "b747" ? /^B74/ : /^A20N$|^A320$/).test(type) ? ` The plan is for a ${type}, shown here as ${craft() == "b747" ? "a 747-200" : "an A320"}.` : ""}` };
   } catch { return { text: "No plan could be fetched. Check the name, and that you have made a plan", bad: true }; }
 }
 const airTime = () => form.mins || (form.dep && form.arr ? flightTime(distance(form.dep, form.arr)) : null);
@@ -386,7 +392,7 @@ function next() {
     return;
   }
   el.innerHTML = `<form autocomplete="off"><div class="row"><b>Next flight${form.dep ? ` from ${esc(form.dep.icao)}` : ""}</b><input id="sb" aria-label="SimBrief username or Pilot ID" placeholder="SimBrief username or Pilot ID" value="${esc(form.sb)}" /><button type="button" id="sbgo" class="pri">Import from SimBrief</button></div>
-    <div class="row"><label>To<input id="arr" value="${esc(form.arr?.icao || "")}" placeholder="ICAO code or city" /></label><label>Flight number<input id="number" value="${esc(form.number)}" maxlength="10" placeholder="Optional" /></label><label>Passengers<input id="pax" type="number" min="1" max="${seatsOf()}" value="${form.pax}" required /></label><label>Checked bags<input id="bags" type="number" min="0" max="280" value="${form.bags ?? ""}" placeholder="Worked out" /></label><label>Cargo, kg<input id="cargo" type="number" min="0" max="5000" value="${form.cargo}" /></label><button>Confirm</button></div><p id="len" class="hint"></p></form>`;
+    <div class="row"><label>To<input id="arr" value="${esc(form.arr?.icao || "")}" placeholder="ICAO code or city" /></label><label>Flight number<input id="number" value="${esc(form.number)}" maxlength="10" placeholder="Optional" /></label><label>Passengers<input id="pax" type="number" min="1" max="${seatsOf()}" value="${form.pax}" required /></label><label>Checked bags<input id="bags" type="number" min="0" max="${MOST[craft()][0]}" value="${form.bags ?? ""}" placeholder="Worked out" /></label><label>Cargo, kg<input id="cargo" type="number" min="0" max="${MOST[craft()][1]}" value="${form.cargo}" /></label><button>Confirm</button></div><p id="len" class="hint"></p></form>`;
   suggest();
   el.querySelector("form").onsubmit = (e) => { e.preventDefault(); sbNote = null; confirmNext(); };
   $("sbgo").onclick = async () => {
@@ -406,24 +412,32 @@ function setup() {
   $("flight").hidden = true;
   const el = $("setup"), seats = layout(form.layout).seats.length;
   el.hidden = false;
-  el.innerHTML = `<form autocomplete="off"><h2>Airbus A320</h2>
+  el.innerHTML = "";
+  el.innerHTML = `<form autocomplete="off"><h2>Live Cabin</h2>
     <div class="all row"><input id="sb" aria-label="SimBrief username or Pilot ID" placeholder="SimBrief username or Pilot ID" value="${esc(form.sb)}" /><button type="button" id="sbgo">Fill in from SimBrief</button></div>
     <label>From<input id="dep" value="${esc(form.dep?.icao || "")}" placeholder="ICAO code or city" /><span class="hint" id="deph"></span></label>
     <label>To<input id="arr" value="${esc(form.arr?.icao || "")}" placeholder="ICAO code or city" /><span class="hint" id="arrh"></span></label>
     <label>Flight number<input id="number" value="${esc(form.number)}" maxlength="10" placeholder="Optional" /></label>
     <label>Passengers<input id="pax" type="number" min="1" max="${seats}" value="${Math.min(form.pax, seats)}" required /></label>
-    <label class="all">Layout<select id="layout">${Object.entries(LAYOUTS).map(([k, l]) => `<option value="${k}"${k == form.layout ? " selected" : ""}>${l.name}: ${layout(k).seats.length} seats${l.front ? `, ${l.front} in rows 1 to ${layout(k).ahead}` : ""}</option>`).join("")}</select></label>
+    <label>Aircraft<select id="craft">${Object.entries(CRAFT).map(([k, w]) => `<option value="${k}"${k == craft() ? " selected" : ""}>${w}</option>`).join("")}</select></label>
+    <label>Layout<select id="layout">${Object.entries(LAYOUTS).filter(([, l]) => (l.aircraft || "a320") == (LAYOUTS[form.layout]?.aircraft || "a320")).map(([k, l]) => `<option value="${k}"${k == form.layout ? " selected" : ""}>${l.name}: ${layout(k).seats.length} seats${l.front ? `, ${l.front} to row ${layout(k).ahead}` : ""}</option>`).join("")}</select></label>
     <label class="all">Type of airline<select id="service">${Object.entries(AIRLINES).map(([k, w]) => `<option value="${k}"${k == form.service ? " selected" : ""}>${w}</option>`).join("")}</select></label>
-    <label>Checked bags<input id="bags" type="number" min="0" max="280" value="${form.bags ?? ""}" placeholder="Worked out for you" /></label>
-    <label>Cargo, kg<input id="cargo" type="number" min="0" max="5000" value="${form.cargo}" /></label>
-    <label class="all">Hold<select id="load">${Object.entries(LOADS).map(([k, w]) => `<option value="${k}"${k == form.load ? " selected" : ""}>${w}</option>`).join("")}</select></label>
-    <label class="tick"><input type="checkbox" id="both"${form.both ? " checked" : ""} /> Use the aft door too</label>
+    <label>Checked bags<input id="bags" type="number" min="0" max="${MOST[craft()][0]}" value="${form.bags ?? ""}" placeholder="Worked out for you" /></label>
+    <label>Cargo, kg<input id="cargo" type="number" min="0" max="${MOST[craft()][1]}" value="${form.cargo}" /></label>
+    <label class="all"${LAYOUTS[form.layout]?.aircraft == "b747" ? " hidden" : ""}>Hold<select id="load">${Object.entries(LOADS).map(([k, w]) => `<option value="${k}"${k == form.load ? " selected" : ""}>${w}</option>`).join("")}</select></label>
+    <label class="tick"><input type="checkbox" id="both"${form.both ? " checked" : ""} /> ${LAYOUTS[form.layout]?.aircraft == "b747" ? "Board by doors 1 and 2" : "Use the aft door too"}</label>${LAYOUTS[form.layout]?.aircraft == "b747" ? `
+    <label class="tick"><input type="checkbox" id="smoking"${form.smoking ? " checked" : ""} /> Smoking permitted, as it was then</label>` : ""}
     <label class="tick"><input type="checkbox" id="quick"${form.quick ? " checked" : ""} /> Quick boarding and loading</label>
     <p id="len" class="all hint"></p>
     <div class="all row"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button></div>
     <details class="all mute" id="about"><summary>Licences and credits</summary><pre></pre></details></form>`;
   $("about").ontoggle = async () => { const p = $("about").querySelector("pre"); if (!p.textContent) p.textContent = await fetch("third-party.txt").then((r) => r.text()).catch(() => ""); };
   suggest();
+  $("craft").onchange = () => {
+    const to = $("craft").value; read();
+    form.layout = Object.keys(LAYOUTS).find((k) => (LAYOUTS[k].aircraft || "a320") == to); form.pax = to == "b747" ? 280 : 142; form.both = to == "b747"; form.cargo = to == "b747" ? 6000 : 900;
+    setup(); $("craft").focus();
+  };
   $("layout").onchange = () => { const n = layout($("layout").value).seats.length; $("pax").max = n; if (+$("pax").value > n) $("pax").value = n; };
   $("sbgo").onclick = () => simbrief().then((note) => { if (note.done) setup(); hints(note); });
   el.querySelector("form").onsubmit = (e) => { e.preventDefault(); read(); start({ ...form, mins: airTime() }); };

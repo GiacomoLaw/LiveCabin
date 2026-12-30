@@ -20,10 +20,11 @@ const size = (S) => { const r = rnd(S); return r < 0.4 ? 1 : r < 0.74 ? 2 : r < 
 export function passengers(S, L, count) {
   const blocks = new Map();
   for (const s of L.seats) {
-    const k = s.row + (s.y > 185 ? "L" : "R");
+    const k = s.row + s.blk;
     blocks.set(k, [...(blocks.get(k) || []), s]);
   }
-  const free = [...blocks.values()].map((list) => list.sort((a, b) => Math.abs(b.y - 185) - Math.abs(a.y - 185)));
+  const free = [...blocks.values()].map((list) => list.sort((a, b) => Math.abs(b.y - L.ay(b.a, b.x)) - Math.abs(a.y - L.ay(a.a, a.x))));
+  const smoky = S.cfg?.smoking && L.seats.some((s) => s.smoke);
   const people = [];
   let left = Math.min(count, L.seats.length), group = 0;
   while (left > 0) {
@@ -32,12 +33,14 @@ export function passengers(S, L, count) {
     const surname = pick(S, LAST),
       family = g >= 3 && rnd(S) < 0.75,
       kind = g == 1 ? (rnd(S) < 0.4 ? "work" : "alone") : family ? "family" : g == 2 ? "couple" : "friends",
+      smokes = smoky && kind != "family" && rnd(S) < 0.46,
       seats = [];
     while (seats.length < g) {
       const want = g - seats.length,
         near = seats[0],
-        fits = free.filter((b) => b.length && (!near || Math.abs(b[0].row - near.row) <= 1)),
-        pool = fits.length ? fits : free.filter((b) => b.length),
+        right = smoky ? free.filter((b) => b.length && Boolean(b[0].smoke) == smokes) : free, rows = right.some((b) => b.length) ? right : free,
+        fits = rows.filter((b) => b.length && (!near || Math.abs(b[0].row - near.row) <= 1)),
+        pool = fits.length ? fits : rows.filter((b) => b.length),
         best = pool.filter((b) => b.length >= want);
       const block = pick(S, best.length ? best : pool);
       seats.push(...block.splice(0, want));
@@ -48,7 +51,7 @@ export function passengers(S, L, count) {
         nervous = !child && rnd(S) < 0.09;
       people.push({
         id: "p" + people.length, seat: seat.id, name: `${pick(S, FIRST)} ${family || (kind == "couple" && rnd(S) < 0.6) ? surname : pick(S, LAST)}`,
-        age, child, group, kind, nervous, bag: child ? false : rnd(S) < 0.72, sleepy: rnd(S), need: between(S, 0, 60), mood: Math.round(between(S, 62, 84)), why: "",
+        age, child, group, kind, nervous, ...(smoky ? { smoker: !child && (smokes ? rnd(S) < 0.84 : kind == "family" && rnd(S) < 0.06) } : {}), bag: child ? false : rnd(S) < 0.72, sleepy: rnd(S), need: between(S, 0, 60), mood: Math.round(between(S, 62, 84)), why: "",
         top: pick(S, TOPS), hair: age > 62 ? pick(S, ["#8b8782", "#d8d2c6"]) : pick(S, HAIR), skin: pick(S, SKIN), long: rnd(S) < 0.45,
         st: "out", x: 0, y: 0, rot: 180, path: [], act: "", k: "", left: 0, had: [], asleep: 0,
       });
@@ -58,10 +61,9 @@ export function passengers(S, L, count) {
   return people;
 }
 
-export function crewOf(S) {
-  const role = ["Purser", "Cabin crew", "Cabin crew", "Cabin crew"], zone = ["front door", "front", "middle", "aft galley"];
-  return ["cc1", "cc2", "cc3", "cc4"].map((id, i) => ({
-    id, crew: true, name: `${pick(S, FIRST)} ${pick(S, LAST)}`, role: role[i], zone: zone[i], top: i ? "#26365a" : "#6b2436", hair: pick(S, HAIR.slice(0, 5)), skin: pick(S, SKIN), long: rnd(S) < 0.6,
+export function crewOf(S, L) {
+  return L.team.map((T, i) => ({
+    id: T.id, crew: true, name: `${pick(S, FIRST)} ${pick(S, LAST)}`, role: T.role, zone: T.zone, top: i ? "#26365a" : "#6b2436", hair: pick(S, HAIR.slice(0, 5)), skin: pick(S, SKIN), long: rnd(S) < 0.6,
     x: 0, y: 0, rot: 180, path: [], ops: [], job: "", act: "Getting the cabin ready", st: "seated",
   }));
 }

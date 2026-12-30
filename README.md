@@ -1,6 +1,9 @@
 # Live Cabin
 
-A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. The airline can be full service, with food and drinks included, or budget, where they are for sale and most people go without or bring their own. What is served depends on the airport it leaves from and the time of day. Each meal has three to choose from, one of them without meat, and the favourite can run out.
+A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. There is also the **Boeing 747-200**, laid out from United's seat map of its Royal Pacific Service: 35 seats in First, 80 in Business, 212 in Economy and eleven toilets. The map has 20 more of Business upstairs; here that is a lounge and bar for First Class only. **Upper deck** shows it, with the flight deck.
+
+On the 747 **smoking permitted** can be ticked. About three in ten of the grown-ups smoke, and nearly all sit in the rows the map gives them: 6 and 7 in First, 23 to 25 in Business, 47 to 53 in Economy. They smoke in their seats or in the lounge only, never with the no smoking sign on, and nobody on board has a phone or a laptop.
+ The airline can be full service, with food and drinks included, or budget, where they are for sale and most people go without or bring their own. What is served depends on the airport it leaves from and the time of day. Each meal has three to choose from, one of them without meat, and the favourite can run out.
 
 **Speed** makes boarding, disembarking and the bags go 5 or 20 times faster, and **Finish boarding** does it all at once. The rest of the flight keeps to X-Plane's time.
 

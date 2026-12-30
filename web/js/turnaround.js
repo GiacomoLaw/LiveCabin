@@ -1,7 +1,6 @@
 // Between two flights: the cabin is cleaned, both galleys are catered from a truck, the water and toilets are seen to, the old bags come
 // off and the new ones go on, and the crew check it all. Then the same aircraft and crew board the next flight. As with the rest it is
 // plain data in S.turn, moved on by turnStep.
-import { AISLE } from "./layout.js";
 import { free, go, L_, say, settle, sweepOps, task, wait } from "./cabin.js";
 import { startLoading } from "./hold.js";
 import { rnd } from "./people.js";
@@ -14,27 +13,30 @@ const helper = (id, name, top, x, y) => ({ id, crew: true, staff: true, vest: tr
 export function beginTurn(S) {
   const L = L_(S), few = budget(S);
   S.stage = "turn";
-  S.door["1L"] = true;
+  S.door[L.board[0]] = true;
   S.turn = {
     at: S.t, litter: S.people.filter(() => rnd(S) < 0.45).map((p) => p.seat), cleaned: 0, rows: L.rows.length, staff: [], stop: 0, truck: null, trolleys: 0,
     // the trolleys to change at each galley: fewer where only a bar is carried
-    stops: [["1R", few ? 1 : 4], ["4R", few ? 4 : 7]], water: 0, next: false, hold: null, checked: 0, checking: false, ready: false,
+    stops: L.cater.map((c) => [c.door, few ? c.few : c.n]), water: 0, next: false, hold: null, checked: 0, checking: false, ready: false,
   };
-  const n = Math.ceil(L.rows.length / 4), zone = (i) => L.rows.slice(i * n, (i + 1) * n);
-  const rowsOf = (i, secs) => zone(i).flatMap((r) => [{ ...go(r.x - 28), act: `Cleaning row ${r.n}` }, wait(secs, `Cleaning row ${r.n}`, "clean", 90), wait(secs, `Cleaning row ${r.n}`, "clean", 270), { done: "row", id: r.n }]);
+  const door = doorX(S, L.board[0]), hands = few ? S.crew.length : 4 * L.aisles,
+    // each has a stretch of one aisle, and the seats that are reached from it
+    share = (i) => { const a = i % L.aisles, z = Math.floor(i / L.aisles), of = Math.ceil(hands / L.aisles), rows = L.rows.filter((r) => L.seats.some((s) => s.row == r.n && s.a == a)), n = Math.ceil(rows.length / of); return [a, rows.slice(z * n, (z + 1) * n)]; };
+  const rowsOf = (i, secs) => { const [a, rows] = share(i); return rows.flatMap((r) => [{ ...go(r.x - 28, L.ay(a, r.x - 28)), act: `Cleaning row ${r.n}` }, wait(secs, `Cleaning row ${r.n}`, "clean", 90), wait(secs, `Cleaning row ${r.n}`, "clean", 270), { done: "row", id: r.n, a }]); };
+  S.turn.jobs = Array.from({ length: hands }, (_, i) => share(i)[1].length).reduce((a, b) => a + b, 0); S.turn.did = 0;
   if (few) {
     // the crew of a budget airline do it themselves
     say(S, "Turnaround started: the crew tidy the cabin themselves", "mark");
     S.crew.forEach((c, i) => task(c, "clean", rowsOf(i, 11)));
   } else {
     say(S, "Turnaround started: the cleaners are on their way", "mark");
-    const lav = (i, id) => { const l = L.lavs.find((l) => l.id == id); return [go(...l.way[0]), wait(i ? 80 : 100, `Cleaning the ${l.name} toilet`, "clean", l.y > AISLE || l.w > 100 ? 90 : 270)]; };
-    [3, 2, 1, 0].forEach((i, k) => {
-      const c = helper("k" + i, "Cleaner", "#2f6f78", 142, 420 + k * 42), z = zone(i);
-      task(c, "work", [wait(20 + k * 5, "Coming on board"), ...rowsOf(i, 15), ...(i == 0 ? lav(0, "fwd") : i == 3 ? lav(1, "aftL") : i == 2 ? lav(1, "aftR") : []),
-        go(z[z.length - 1].x - 28), { ...go(z[0].x - 28, AISLE, 15), act: "Vacuuming the aisle", item: "vacuum" }, go(142, AISLE), go(142, 450), { done: "off" }]);
+    const lav = (id) => { const l = L.lavs.find((l) => l.id == id); return [go(...l.way[0]), wait(L.lavs.length > 3 ? 55 : 90, `Cleaning the ${l.name} toilet`, "clean", l.way[1][1] == l.way[0][1] ? 0 : l.way[1][1] > l.way[0][1] ? 90 : 270)]; };
+    for (let i = hands - 1, k = 0; i >= 0; i--, k++) {
+      const c = helper("k" + i, "Cleaner", "#2f6f78", door, L.W + 50 + k * 42), [a, rows] = share(i), x0 = rows[0].x - 28, x1 = rows[rows.length - 1].x - 28;
+      task(c, "work", [wait(20 + k * 5, "Coming on board"), ...rowsOf(i, 15), ...(L.toClean[i] || []).flatMap(lav),
+        go(x1, L.ay(a, x1)), { ...go(x0, L.ay(a, x0), 15), act: "Vacuuming the aisle", item: "vacuum" }, go(door, L.ay(0, door)), go(door, L.W + 80), { done: "off" }]);
       S.turn.staff.push(c);
-    });
+    }
   }
   if (S.hold.st == "stowed" && !S.hold.items.length) S.hold.st = "off";
 }
@@ -43,7 +45,7 @@ export function beginTurn(S) {
 function catering(S, dt) {
   const T = S.turn, stop = T.stops[T.stop];
   if (!stop) return;
-  const [door, n] = stop, x = doorX(S, door), fwd = door == "1R", name = fwd ? "forward" : "aft";
+  const [door, n] = stop, x = doorX(S, door), C = L_(S).cater[T.stop], name = C.name;
   T.truck ||= { door, y: FAR, st: "come", wait: 30 };
   const t = T.truck;
   if (t.st == "come") {
@@ -51,8 +53,8 @@ function catering(S, dt) {
     if (t.y == 0 && (t.wait -= dt) <= 0) {
       t.st = "in"; S.door[door] = true;
       say(S, `The catering truck is at the ${name} galley`);
-      const at = fwd ? [118, 104] : L_(S).back == "classic" ? [2606, 110] : [2586, 78], c = helper("c0", "Caterer", "#8a4f4f", x, -150), out = [[x, 40], [x, -120]], into = [[x, 40], at], ops = [];
-      for (let i = 0; i < n; i++) ops.push({ walk: into, act: "Going in for a used trolley" }, wait(16, "Taking out a used trolley", "", fwd ? 180 : 0), { walk: out, act: "Taking out a used trolley", item: "trolley" }, wait(12, "Changing it for a full one", "", 270), { walk: into, act: "Bringing in a full trolley", item: "trolley" }, wait(16, "Stowing a full trolley", "galley", fwd ? 180 : 0), { done: "trolley" });
+      const at = C.at, c = helper("c0", "Caterer", "#8a4f4f", x, -150), out = [[x, 40], [x, -120]], into = [[x, 40], at], ops = [];
+      for (let i = 0; i < n; i++) ops.push({ walk: into, act: "Going in for a used trolley" }, wait(16, "Taking out a used trolley", "", C.rot), { walk: out, act: "Taking out a used trolley", item: "trolley" }, wait(12, "Changing it for a full one", "", 270), { walk: into, act: "Bringing in a full trolley", item: "trolley" }, wait(16, "Stowing a full trolley", "galley", C.rot), { done: "trolley" });
       ops.push({ walk: out, act: "Finished here" }, { done: "off" });
       task(c, "work", ops); T.staff.push(c);
     }
@@ -64,7 +66,12 @@ function catering(S, dt) {
 export function turnDone(S, c, o) {
   const T = S.turn;
   if (!T) return;
-  if (o.done == "row") { T.cleaned++; T.litter = T.litter.filter((id) => id.slice(0, -1) != o.id); if (T.cleaned == T.rows) say(S, "The cabin is clean"); }
+  if (o.done == "row") {
+    const L = L_(S);
+    T.did++; T.cleaned = T.did >= T.jobs ? T.rows : Math.floor((T.did / T.jobs) * T.rows);
+    T.litter = T.litter.filter((id) => !(L.byId[id].row == o.id && L.byId[id].a == o.a));
+    if (T.did == T.jobs) say(S, "The cabin is clean");
+  }
   if (o.done == "trolley") T.trolleys++;
   if (o.done == "checked") T.checked++;
   if (o.done == "off") T.staff = T.staff.filter((x) => x != c);

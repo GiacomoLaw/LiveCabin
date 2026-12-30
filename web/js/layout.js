@@ -15,6 +15,9 @@ export const LAYOUTS = {
   // from South African Airways' seat map: 24 in business at 39 inches and 114 in economy at 31, with no rows 7 to 10 or 13
   saa: { name: "South African Airways", front: "business", back: "classic", exits: [12, 14], extra: 0, parts: [{ cls: "biz", rows: from(1, 6), pitch: 99 }, { cls: "eco", rows: from(11, 30, [13]), pitch: 78.7, gap: 46 }] },
   eco: { name: "Full economy", back: "flex", exits: [11, 12], extra: 11, parts: [{ cls: "eco", rows: from(1, 30), pitch: 72.6 }] },
+  // from United's seat map of its Royal Pacific Service, with the rows for smoking that it prints. It has 20 of the Business seats upstairs, in
+  // rows 10 to 14; here that is the lounge and bar of First instead
+  rp747: { aircraft: "b747", name: "United Royal Pacific", front: "First" },
 };
 export const FIRST = "ba";
 
@@ -39,8 +42,7 @@ const BACK = {
   },
 };
 
-export function layout(id = FIRST) {
-  if (!LAYOUTS[id]) id = FIRST;
+function a320(id) {
   const plan = LAYOUTS[id], back = BACK[plan.back], rows = [], seats = [], blocked = [];
   let x = 292 - plan.parts[0].pitch;
   for (const part of plan.parts)
@@ -57,7 +59,9 @@ export function layout(id = FIRST) {
   rows.forEach((r, i) => { r.fixed = i == rows.length - 1 || rows[i + 1].exit; });
   for (const s of seats) s.fixed = rows.find((r) => r.n == s.row).fixed;
   const ahead = rows.filter((r) => r.cls != "eco"), last = ahead[ahead.length - 1];
-  return {
+  const AY = 185, classic = plan.back == "classic", mid = rows[15].x, half = Math.ceil(rows.length / 2), at = (k) => rows[Math.floor(k * (rows.length - 1))].x - 28, middle = rows[Math.floor(rows.length / 2)].x, by4 = classic ? 2574 : 2478;
+  for (const s of seats) Object.assign(s, { a: 0, side: s.y > AY ? 1 : -1, blk: s.y > AY ? "L" : "R", bank: [] });
+  const L = {
     id, name: "Airbus A320", back: plan.back, end: back.end, queue: back.queue, rows, seats, blocked, byId: Object.fromEntries(seats.map((s) => [s.id, s])),
     // who uses the toilet at the front, and where the curtain hangs
     ahead: last ? last.n : 0, front: Math.max(ahead.length, plan.back == "flex" ? 9 : 6), curtain: last ? last.x + (last.cls == "biz" ? 52 : 38) : null,
@@ -73,4 +77,122 @@ export function layout(id = FIRST) {
     jumps: { cc1: { x: 110, y: 330, rot: 0 }, cc2: { x: 110, y: 288, rot: 0 }, ...back.jumps },
     firstX: rows[0].x, lastX: rows[rows.length - 1].x,
   };
+  const post = (id) => [L.posts[id].x, L.posts[id].y];
+  Object.assign(L, {
+    aircraft: "a320", W, LEN, view: [-336, -40, 3370, 450], wing: [905, 1000, 1140, 1500, 1520, 330], finest: 2.6, lane: 34, aisles: 1, ay: () => AY, cross: [], bounds: { x0: -334, x1: LEN + 270, y0: -30, y1: W + 30 },
+    // the doors people use, and who goes to the second when that is open too
+    board: ["1L", "4L"], second: (x) => x > mid,
+    banks: { fwd: { x: 60, spot: (i) => [104 + i * 46, AY], rot: 180 }, aft: { x: 2560, spot: (i) => [L.queue - i * 46, AY], rot: 0 } },
+    bankOf: (s) => [rows.findIndex((r) => r.n == s.row) < L.front ? "fwd" : "aft"],
+    // the crew: what they are, where they begin, the part of the cabin they walk, whose calls they answer, and where they are for each thing
+    team: [
+      { id: "cc1", role: "Purser", zone: "front door", start: [100, 215], area: [at(0), at(0.24)], calls: [-1e9, middle], lav: "fwd", lavRot: 90, demo: [200, null], board: () => [[100, 218], "Welcoming everyone at the door", 90], bye: () => [[96, 225], "Saying goodbye at the door", "", 90] },
+      { id: "cc2", role: "Cabin crew", zone: "front", start: [rows[4].x, AY], area: [at(0.25), at(0.49)], calls: [-1e9, middle], lav: "fwd", lavRot: 90, demo: [rows[Math.floor(rows.length * 0.36)].x - 30, null], board: () => [post("cc2"), "Getting the galley ready", 270], bye: () => [[52, 140], "Tidying the front galley", "galley", 270] },
+      { id: "cc3", role: "Cabin crew", zone: "middle", start: [rows[17].x, AY], area: [at(0.5), at(0.74)], calls: [middle, 1e9], lav: "aftL", lavRot: classic ? 90 : 0, demo: [rows[Math.floor(rows.length * 0.68)].x - 30, null], board: () => [[rows[11].x - 30, 165], "Helping people find their seats", 180], bye: () => [[2572, 185], "Waiting for the cabin to empty", "", 180] },
+      { id: "cc4", role: "Cabin crew", zone: "aft galley", start: post("cc4"), area: [at(0.75), at(1)], calls: [middle, 1e9], lav: "aftL", lavRot: classic ? 90 : 0, demo: null, announce: [2556, 200], board: (both) => (both ? [[by4, 225], "Welcoming everyone at the aft door", 90] : [post("cc4"), "Getting the aft galley ready", 0]), bye: (both) => (both ? [[by4, 228], "Saying goodbye at the aft door", "", 90] : [post("cc4"), "Tidying the aft galley", "", 0]) },
+    ],
+    cockpit: [0, AY], toClean: { 0: ["fwd"], 2: ["aftR"], 3: ["aftL"] },
+    // the trolleys of a service: whose they are, where they are kept, and the rows each goes along
+    runs: [{ id: "front", a: 0, home: 176, rows: rows.slice(0, half).map((r) => r.n), crew: ["cc1", "cc2"] }, { id: "aft", a: 0, home: 2500, rows: rows.slice(half).map((r) => r.n).reverse(), crew: ["cc4", "cc3"] }],
+    // where to stretch the legs, given a number from 0 to 1 twice
+    stretch: (x, r, q) => (x > 1000 ? { to: [2505 + r * 45, q < 0.5 ? 150 : 222], face: 180, door: "aft" } : { to: [132 + r * 28, q < 0.5 ? 160 : 215], face: 0, door: "forward" }),
+    cater: [{ door: "1R", name: "forward", n: 4, few: 1, at: [118, 104], rot: 180 }, { door: "4R", name: "aft", n: 7, few: 4, at: classic ? [2606, 110] : [2586, 78], rot: 0 }],
+  });
+  return ways(L);
+}
+// The main deck of a 747-200 in the same way, 610 cm wide with two aisles; x from the front of the cabin in the nose. Rows are set 36 inches
+// apart throughout, though in the middle they were 38. The numbers have gaps, as United's had
+const J747 = { FW: 40, FE: 98, FD: 254, FC: 316, FB: 459, FA: 521, J: 46, H: 97, G: 202, F: 253, E: 304, D: 355, C: 459, B: 510, A: 561 };
+// The Royal Pacific 747-200: 35 in First, 80 in Business on this deck and 212 in Economy
+function b747(id, smoking) {
+  const W = 610, LEN = 5760, rows = [], seats = [], nose = (x) => (x < 800 ? 62 * ((800 - x) / 470) ** 2 : 0),
+    // the aisles, which are not in the same place in each cabin: they shift by the doors between them
+    AT = [[1700, 445, 165], [1820, 447, 163], [3030, 447, 163], [3135, 424, 185]], ay = (a, x) => {
+      const k = a ? 2 : 1; if (x <= 1700) return AT[0][k] + (a ? nose(x) : -nose(x)); if (x >= 3135) return AT[3][k];
+      const i = AT.findIndex((q) => x < q[0]), p = AT[i - 1], q = AT[i]; return p[k] + ((q[k] - p[k]) * (x - p[0])) / (q[0] - p[0]);
+    }, fixed = [4, 7, 25, 36, 40, 51, 53];
+  const smokes = { first: [6, 7], biz: [23, 25], eco: [47, 53] }, add = (n, x, cls, list) => {
+    const [s0, s1] = smokes[cls]; rows.push({ n, x, cls, exit: false, fixed: fixed.includes(n) });
+    for (const [l, y0, a, blk] of list) { const y = y0 + (blk == "L" ? -nose(x) : blk == "R" ? nose(x) : 0) * (cls == "first" ? 1 : 0); seats.push({ id: n + l, row: n, l, x, y, cls, exit: false, fixed: fixed.includes(n), a, side: y > ay(a, x) ? 1 : -1, blk, smoke: Boolean(smoking) && n >= s0 && n <= s1, window: l == "A" || l == (cls == "first" ? "F" : cls == "biz" ? "H" : "K"), aisle: false, middle: false, bank: [] }); }
+  };
+  const F = (mid) => [["A", 566, 0, "L"], ["B", 504, 0, "L"], ...(mid == 1 ? [["C", 305, 0, "M0"]] : mid ? [["C", 340, 0, "M0"], ["D", 270, 1, "M1"]] : []), ["E", 106, 1, "R"], ["F", 44, 1, "R"]],
+    B = (mid) => [["A", 562, 0, "L"], ["B", 505, 0, "L"], ...(mid ? [["C", 389, 0, "M0"], ["D", 333, 0, "M0"], ["E", 277, 1, "M1"], ["F", 221, 1, "M1"]] : []), ["G", 105, 1, "R"], ["H", 48, 1, "R"]],
+    E = (left, mid, right) => [...[["A", 568, 0, "L"], ["B", 520, 0, "L"], ["C", 472, 0, "L"]].filter((s) => left.includes(s[0])), ...(mid ? [["D", 376, 0, "M0"], ["E", 328, 0, "M0"], ["F", 280, 1, "M1"], ["G", 232, 1, "M1"]] : []), ...[["H", 138, 1, "R"], ["J", 90, 1, "R"], ["K", 42, 1, "R"]].filter((s) => right.includes(s[0]))];
+  for (let n = 1; n <= 4; n++) add(n, 330 + (n - 1) * 140, "first", F(n == 4 ? 1 : 0));
+  for (let n = 5; n <= 7; n++) add(n, 1290 + (n - 5) * 140, "first", F(2));
+  for (let n = 15; n <= 25; n++) add(n, 1870 + (n - 15) * 101.6, "biz", B(n > 16));
+  for (let n = 27; n <= 36; n++) add(n, 3185 + (n - 27) * 84, "eco", E("ABC", n > 28 && n < 36, "HJK"));
+  for (let n = 37; n <= 40; n++) add(n, 4130 + (n - 37) * 84, "eco", E("ABC", false, ""));
+  for (let n = 41; n <= 48; n++) add(n, 4466 + (n - 41) * 84, "eco", E("ABC", true, "HJK"));
+  for (let n = 49; n <= 51; n++) add(n, 5138 + (n - 49) * 84, "eco", E("BC", true, "HJ"));
+  for (let n = 52; n <= 53; n++) add(n, 5390 + (n - 52) * 84, "eco", E("", true, ""));
+  for (const s of seats) s.aisle = !seats.some((o) => o.row == s.row && o.blk == s.blk && Math.abs(o.y - ay(o.a, o.x)) < Math.abs(s.y - ay(s.a, s.x)));
+  const D = [925, 1760, 3082, 4035, 5400], sideLav = (id, bank, name, x, y, up) => ({ id, bank, name, x, y, w: 84, h: 104, up, way: [[x + 42, up ? ay(1, x + 42) : ay(0, x + 42)], [x + 42, y + 52]], gap: [x + 18, up ? y + 101.5 : y - 2.5, 48, 5], mark: [x + 74, up ? y + 104 : y] }),
+    mid = (id, bank, name, x, left) => ({ id, bank, name, x, y: left ? 306 : 212, w: 92, h: 92, up: left, way: [[x + 46, ay(left ? 0 : 1, x + 46)], [x + 46, left ? 352 : 258]], gap: [x + 22, left ? 395.5 : 209.5, 48, 5], mark: [x + 82, left ? 398 : 212] });
+  const lavs = [sideLav("fwdL", "fwd", "forward left", 982, 490, false), sideLav("fwdM", "fwd", "forward left", 1070, 490, false), sideLav("fwdR", "fwd", "forward right", 1070, 16, true), mid("midA", "mid", "centre left", 2936, true), mid("midB", "mid", "centre right", 2936, false), mid("midC", "mid", "centre left", 3136, true), mid("midD", "mid", "centre right", 3136, false),
+    mid("aftA", "aft", "aft left", 5520, true), mid("aftB", "aft", "aft right", 5520, false), mid("aftC", "aft", "aft left", 5616, true), mid("aftD", "aft", "aft right", 5616, false)];
+  const posts = {}, jumps = {}, put = (o, k, x, y, rot) => (o[k] = { x, y, rot });
+  [[948, 340, 0], [948, 270, 0], [1752, 330, 180], [1752, 280, 180], [1790, 305, 0], [3060, 305, 180], [4058, 330, 0], [4058, 280, 0], [4030, 360, 0], [4030, 250, 0], [1752, 230, 180], [948, 305, 0]].forEach((p, i) => put(posts, "cc" + (i + 1), ...p));
+  [[868, 556, 0], [868, 54, 0], [1688, 568, 0], [1688, 42, 0], [2952, 568, 0], [2952, 42, 0], [3995, 570, 0], [3995, 40, 0], [5352, 520, 0], [5352, 90, 0], [1816, 568, 180], [1816, 42, 180]].forEach((p, i) => put(jumps, "cc" + (i + 1), ...p));
+  const rowsAt = (a, from, to) => rows.filter((r) => r.n >= from && r.n <= to && seats.some((s) => s.row == r.n && s.a == a)).map((r) => r.n), X = (n) => rows.find((r) => r.n == n).x - 29;
+  const who = [["Purser", "First", 0, 1, 7, 1], ["Cabin crew", "First", 1, 1, 7, 5], ["Cabin crew", "Business", 0, 15, 25, 15], ["Cabin crew", "Business", 1, 15, 25, 15], ["Cabin crew", "forward Economy", 0, 27, 36, 27], ["Cabin crew", "forward Economy", 1, 27, 36, 27], ["Cabin crew", "aft Economy", 0, 37, 44, 38], ["Cabin crew", "aft Economy", 1, 41, 46, 41], ["Cabin crew", "aft Economy", 0, 45, 53, 47], ["Cabin crew", "aft Economy", 1, 47, 53, 47], ["Cabin crew", "Business", 0, 18, 25, 20], ["Cabin crew", "lounge and bar", 1, 1, 7, 20]];
+  const L = {
+    id, aircraft: "b747", name: "Boeing 747-200", W, LEN, lane: 22, aisles: 2, ay, bend: 800, turns: [1700, 1820, 3030, 3135], nose, cross: D.slice(0, 4), bounds: { x0: 60, x1: LEN + 570, y0: -34, y1: W + 34 }, smoking, view: [50, -34, 6270, 678], wing: [1900, 2080, 2680, 3240, 3420, 640], finest: 1.8,
+    end: 5500, rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: 7, front: 7, lavs,
+    doors: D.flatMap((x, i) => [{ id: i + 1 + "L", x, y: W, w: 107 }, { id: i + 1 + "R", x, y: 0, w: 107 }]), posts, jumps, firstX: rows[0].x, lastX: rows[rows.length - 1].x,
+    board: ["1L", "2L"], second: (x) => x > 1720,
+    banks: { fwd: { x: 1024, spot: (i) => [1190 + i * 46, 445], rot: 180 }, mid: { x: 2982, spot: (i) => [2900 - i * 46, 447], rot: 0 }, aft: { x: 5566, spot: (i) => [5484 - i * 46, 185], rot: 0 } },
+    bankOf: (s) => (s.cls == "first" ? ["fwd"] : s.cls == "biz" || s.x < 4000 ? ["mid"] : ["aft", "mid"]),
+    team: who.map(([role, zone, a, r0, r1, rd], i) => {
+      const c = "cc" + (i + 1), at = [posts[c].x, posts[c].y], door = [[925, W - 76], [925, 90], [1760, W - 70], [1760, 90]][i];
+      return { id: c, role, zone, a, start: [X(r0), ay(a, X(r0))], area: [X(r0), X(r1)], calls: r1 <= 7 ? [-1e9, 1720] : r1 <= 25 ? [1720, 3082] : [3082, 1e9], lav: { 0: "fwdL", 4: "midA", 8: "aftA" }[i], lavRot: i ? 270 : 90, demo: [X(rd), null], announce: null,
+        board: (both) => (i == 0 || (i == 2 && both) ? [door, i ? "Welcoming everyone at door two" : "Welcoming everyone at the door", 90] : i < 11 ? [[X(rd), ay(a, X(rd)) + (a ? -7 : 7)], "Helping people find their seats", 180] : [at, "Getting the galley ready", 0]),
+        bye: (both) => (i == 0 || (i == 2 && both) ? [door, "Saying goodbye at the door", "", 90] : [at, i > 9 ? "Tidying the galley" : "Waiting for the cabin to empty", i > 9 ? "galley" : "", posts[c].rot]) };
+    }),
+    cockpit: [846, 368], toClean: { 0: ["fwdL", "fwdM"], 1: ["fwdR"], 2: ["midA"], 3: ["midB"], 4: ["midC"], 5: ["midD"], 6: ["aftA", "aftC"], 7: ["aftB", "aftD"] },
+    runs: [{ id: "f0", a: 0, home: 925, rows: rowsAt(0, 1, 7), crew: ["cc1"] }, { id: "f1", a: 1, home: 925, rows: rowsAt(1, 1, 7), crew: ["cc2"] }, { id: "b0", a: 0, home: 1760, rows: rowsAt(0, 15, 25), crew: ["cc3", "cc11"] }, { id: "b1", a: 1, home: 1760, rows: rowsAt(1, 15, 25), crew: ["cc4", "cc12"] },
+      { id: "m0", a: 0, home: 4035, rows: rowsAt(0, 27, 36).reverse(), crew: ["cc5"] }, { id: "m1", a: 1, home: 4035, rows: rowsAt(1, 27, 36).reverse(), crew: ["cc6"] }, { id: "a0", a: 0, home: 4035, rows: rowsAt(0, 37, 53), crew: ["cc7", "cc9"] }, { id: "a1", a: 1, home: 4035, rows: rowsAt(1, 37, 53), crew: ["cc8", "cc10"] }],
+    stretch: (x, r, q) => { const d = D.reduce((b, v) => (Math.abs(v - x) < Math.abs(b - x) ? v : b)); return { to: [d - 18 + r * 36, q < 0.5 ? 70 + r * 40 : W - 110 + r * 40], face: q < 0.5 ? 270 : 90, door: "nearest" }; },
+    cater: [{ door: "2R", name: "forward", n: 9, few: 4, at: [1752, 250], rot: 180 }, { door: "4R", name: "aft", n: 14, few: 6, at: [4050, 260], rot: 0 }],
+    upper: { ...UPPER, stairs: [846, 305], foot: [846, 368] },
+  };
+  return ways(L);
+}
+// Upstairs, over the same x: the flight deck, the spiral stairs, and the lounge and bar with its eight swivel chairs, for First
+const UPPER = { y0: 140, y1: 470, x0: 250, x1: 1420, stairs: [850, 305], foot: [850, 372], head: [905, 305], cockpit: [600, 305],
+  seats: [[985, 420, 235], [1105, 432, 270], [1225, 420, 300], [1335, 395, 200], [985, 190, 125], [1105, 178, 90], [1225, 190, 60], [1335, 215, 160]].map(([x, y, rot]) => ({ x, y, rot })), bar: [1150, 305] };
+
+// Ways through the cabin, by its aisles and the places where one can cross between them
+function ways(L) {
+  const { ay, aisles, cross } = L;
+  // the aisle nearest to a place
+  L.near = (x, y) => (aisles == 1 || Math.abs(y - ay(0, x)) <= Math.abs(y - ay(1, x)) ? 0 : 1);
+  L.inAisle = (p) => Math.abs(p.y - ay(L.near(p.x, p.y), p.x)) < L.lane;
+  // along one aisle, which bends where the aircraft narrows
+  const along = (a, x0, x1) => {
+    const out = [], bend = L.bend || -1e9, dir = Math.sign(x1 - x0);
+    if (L.turns) for (const x of dir > 0 ? L.turns : [...L.turns].reverse()) if ((x - x0) * dir > 4 && (x1 - x) * dir > 4) out.push([x, ay(a, x)]);
+    if (Math.min(x0, x1) < bend) for (let x = x0 + dir * 70; (x1 - x) * dir > 20; x += dir * 70) if (x < bend + 70) out.push([x, ay(a, x)]);
+    return [...out, [x1, ay(a, x1)]];
+  };
+  // from one place in an aisle to another, crossing over if it is the other aisle
+  L.go = (a0, x0, a1, x1) => {
+    if (a0 == a1) return along(a1, x0, x1);
+    const c = cross.reduce((b, x) => (Math.abs(x0 - x) + Math.abs(x1 - x) < Math.abs(x0 - b) + Math.abs(x1 - b) ? x : b), cross[0]);
+    return [...along(a0, x0, c), [c, ay(a1, c)], ...along(a1, c, x1)];
+  };
+  // from anywhere to anywhere; a is the aisle to come by
+  L.to = (p, x, y, a = L.near(x, y)) => {
+    const a0 = L.near(p.x, p.y), off = Math.abs(p.y - ay(a0, p.x)) > 2, there = Math.abs(y - ay(a, x)) <= 2;
+    if (aisles == 1) return [...(off && Math.abs(p.x - x) > 30 ? [[p.x, ay(0, p.x)]] : []), ...(!there && Math.abs(p.x - x) > 2 ? [[x, ay(0, x)]] : []), [x, y]];
+    if (Math.abs(p.x - x) < 30 && a0 == a && !there) return [[x, y]];
+    return [...(off ? [[p.x, ay(a0, p.x)]] : []), ...L.go(a0, p.x, a, x), ...(there ? [] : [[x, y]])];
+  };
+  // to a seat, from the aisle beside it
+  L.home = (p, s) => { const a0 = L.near(p.x, p.y); return [...(L.inAisle(p) ? [] : [[p.x, ay(a0, p.x)]]), ...L.go(a0, p.x, s.a, s.x - 29), [s.x - 29, s.y], [s.x, s.y]]; };
+  return L;
+}
+export function layout(id = FIRST, smoking = false) {
+  if (!LAYOUTS[id]) id = FIRST;
+  return LAYOUTS[id].aircraft == "b747" ? b747(id, smoking) : a320(id);
 }

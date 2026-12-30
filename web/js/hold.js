@@ -1,5 +1,6 @@
 // The hold under the cabin: bags and cargo brought out on dollies, up the loaders at the doors on the right-hand side,
 // stowed from the far end of each compartment towards its door, and taken off again at the other end.
+import { LAYOUTS } from "./layout.js";
 import { between, pick, rnd } from "./people.js";
 
 export const TOP = 58, BOTTOM = 312; // the sides of the hold, in the cabin's own centimetres
@@ -9,13 +10,22 @@ export const COMPS = [
   { id: "aft", name: "Aft hold", no: "3 and 4", x0: 1436, x1: 2180, door: 1760, w: 182 },
   { id: "bulk", name: "Bulk hold", no: "5", x0: 2200, x1: 2476, door: 2392, w: 95 },
 ];
-const comp = (id) => COMPS.find((c) => c.id == id);
+// the 747's: containers two abreast in the lower holds, which is all they took, and the loose things in the bulk hold behind
+export const COMPS747 = [
+  { id: "fwd", name: "Forward hold", no: "1 and 2", x0: 1080, x1: 2370, door: 1240, w: 264 },
+  { id: "aft", name: "Aft hold", no: "3 and 4", x0: 3180, x1: 4310, door: 4170, w: 264 },
+  { id: "bulk", name: "Bulk hold", no: "5", x0: 4350, x1: 4810, door: 4640, w: 112 },
+];
+// which there are, and the sides of the hold
+const jumbo = (S) => LAYOUTS[S.cfg.layout]?.aircraft == "b747";
+export const compsOf = (S) => (jumbo(S) ? COMPS747 : COMPS);
+export const sides = (S) => (jumbo(S) ? [58, 552] : [TOP, BOTTOM]);
 const COLOURS = ["#28313f", "#28313f", "#3b4a66", "#7b2f39", "#56606e", "#2f6f78", "#a0523d", "#6d5a8c", "#b58a4a", "#d0c5ae", "#4f7a5e", "#c46f4a"];
 const FREIGHT = ["Mail", "Machine parts", "Fresh flowers", "Medical supplies", "Seafood on ice", "Newspapers", "Electronics", "Clothing"];
 export const DOLLY = -205; // where the dollies stand, out from the door
 
 // the places in a compartment, the ones furthest from its door first, three high for loose bags
-function slots(c, wide, deep, high) {
+function slots(c, wide, deep, high, [TOP, BOTTOM]) {
   const out = [], n = Math.floor((c.x1 - c.x0) / wide), m = Math.floor((BOTTOM - TOP) / deep);
   for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) for (let k = 0; k < high; k++) out.push({ x: c.x0 + (i + 0.5) * ((c.x1 - c.x0) / n), y: TOP + (j + 0.5) * ((BOTTOM - TOP) / m), k });
   // (stacked column by column, with the lower ones in first)
@@ -23,7 +33,7 @@ function slots(c, wide, deep, high) {
 }
 
 export function load(S) {
-  const cfg = S.cfg, items = [], uld = cfg.load == "uld", add = (x) => items.push({ id: "h" + items.length, st: "wait", path: [], ...x });
+  const cfg = S.cfg, big = jumbo(S), at = sides(S), comp = (id) => compsOf(S).find((c) => c.id == id), items = [], uld = big || cfg.load == "uld", add = (x) => items.push({ id: "h" + items.length, st: "wait", path: [], ...x });
   // most grown-ups check a bag in, and some of them something odder
   const adults = S.people.filter((p) => !p.child), want = cfg.bags ?? Math.round(adults.length * 0.72), order = adults.map((p) => [rnd(S), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), bags = [];
   for (let i = 0; i < want && adults.length; i++) {
@@ -36,19 +46,21 @@ export function load(S) {
   for (let kg = Math.max(0, cfg.cargo ?? 900); kg > 0; ) { const n = Math.min(kg, Math.round(between(S, 45, 120))); cargo.push({ what: pick(S, FREIGHT), cargo: true, kg: Math.max(1, n), colour: pick(S, ["#b98d57", "#c9a26d", "#a57b48"]), w: 58, h: 44 }); kg -= n; }
   if (uld) {
     // the containers are packed in the terminal, cargo in the forward ones
-    const place = [...slots(comp("aft"), 160, 254, 1).map((s) => ["aft", s]), ...slots(comp("fwd"), 160, 254, 1).map((s) => ["fwd", s])], cans = [];
+    const place = [...slots(comp("aft"), 160, big ? 246 : 254, 1, at).map((s) => ["aft", s]), ...slots(comp("fwd"), 160, big ? 246 : 254, 1, at).map((s) => ["fwd", s])], cans = [];
     const fill = (list, what, most) => { for (let i = 0; i < list.length; ) { const inside = []; let kg = 0; while (i < list.length && inside.length < most && kg + list[i].kg < 1500) { kg += list[i].kg; inside.push(list[i++]); } if (!inside.length) inside.push(list[i++]); cans.push({ what, n: inside.length, kg: 80 + inside.reduce((a, x) => a + x.kg, 0), cargo: what != "Bags" }); } };
     fill(bags.filter((b) => !b.odd), "Bags", 38);
     fill(cargo, "Cargo", 24);
-    cans.slice(0, place.length).forEach((c, i) => add({ ...c, uld: true, colour: "#aeb7c2", w: 146, h: 236, comp: place[i][0], to: place[i][1], code: `AKH ${10000 + Math.floor(rnd(S) * 89999)}` }));
+    // (in the 747 the cargo goes forward and the bags aft, to balance)
+    if (big) { const fwd = place.filter((x) => x[0] == "fwd"), aft = place.filter((x) => x[0] == "aft"), ordered = cans.map((c) => (c.cargo ? fwd.shift() || aft.shift() : aft.shift() || fwd.shift())); place.splice(0, place.length, ...ordered.filter(Boolean)); }
+    cans.slice(0, place.length).forEach((c, i) => add({ ...c, uld: true, colour: "#aeb7c2", w: 146, h: 236, comp: place[i][0], to: place[i][1], code: `${big ? "AVE" : "AKH"} ${10000 + Math.floor(rnd(S) * 89999)}` }));
     last.unshift(...bags.filter((b) => b.odd));
   } else {
     // two thirds of the bags go aft, the cargo and the rest forward
-    const fwd = slots(comp("fwd"), 61, 50, 3), aft = slots(comp("aft"), 61, 50, 3), put = (x, first, other) => { const at = first.shift(), to = at || other.shift(); if (to) add({ ...x, comp: at ? (first == fwd ? "fwd" : "aft") : first == fwd ? "aft" : "fwd", to }); };
+    const fwd = slots(comp("fwd"), 61, 50, 3, at), aft = slots(comp("aft"), 61, 50, 3, at), put = (x, first, other) => { const at = first.shift(), to = at || other.shift(); if (to) add({ ...x, comp: at ? (first == fwd ? "fwd" : "aft") : first == fwd ? "aft" : "fwd", to }); };
     for (const x of cargo) put(x, fwd, aft);
     bags.forEach((b, i) => put(b, i % 3 ? aft : fwd, i % 3 ? fwd : aft));
   }
-  const bulk = slots(comp("bulk"), 64, 50, 2);
+  const bulk = slots(comp("bulk"), 64, 50, 2, at);
   for (const x of last) if (bulk.length) add({ ...x, comp: "bulk", to: bulk.shift() });
   return { st: "wait", items, next: {}, doors: {}, uld };
 }
@@ -56,7 +68,7 @@ export function load(S) {
 export function startLoading(S) {
   if (S.hold.st != "wait") return false;
   S.hold.st = "loading";
-  for (const c of COMPS) S.hold.doors[c.id] = S.hold.items.some((x) => x.comp == c.id);
+  for (const c of compsOf(S)) S.hold.doors[c.id] = S.hold.items.some((x) => x.comp == c.id);
   return true;
 }
 function carry(x, dt, speed) {
@@ -82,18 +94,18 @@ export function stepHold(S, dt, say, { moving, parked }) {
   if (H.st == "stowed" && parked) {
     if ((H.wait = (H.wait || 0) + dt) < 45) return;
     H.st = "unloading"; H.next = {};
-    for (const c of COMPS) H.doors[c.id] = H.items.some((x) => x.comp == c.id);
+    for (const c of compsOf(S)) H.doors[c.id] = H.items.some((x) => x.comp == c.id);
     if (H.items.length) say("The hold doors are open and the bags are coming off", "mark");
   }
   if (H.st != "loading" && H.st != "unloading") return;
   dt *= S.cfg.quick ? 2.5 : 1;
   const on = H.st == "loading";
-  for (const c of COMPS) {
+  for (const c of compsOf(S)) {
     if (!H.doors[c.id]) continue;
     H.next[c.id] = (H.next[c.id] ?? (on ? 12 : 4)) - dt;
     const mine = H.items.filter((x) => x.comp == c.id), waiting = mine.filter((x) => x.st == (on ? "wait" : "in"));
     if (H.next[c.id] <= 0 && waiting.length && !(waiting[0].uld && mine.some((x) => x.st == "go"))) {
-      const x = on ? waiting[0] : waiting[waiting.length - 1], a = [c.door, DOLLY], b = [c.door, (TOP + BOTTOM) / 2 - (x.uld ? 0 : 70)], to = [x.to.x, x.to.y];
+      const x = on ? waiting[0] : waiting[waiting.length - 1], a = [c.door, DOLLY], b = [c.door, (sides(S)[0] + sides(S)[1]) / 2 - (x.uld ? 0 : 70)], to = [x.to.x, x.to.y];
       if (on) Object.assign(x, { x: a[0], y: a[1] });
       x.st = "go";
       x.path = on ? [b, [to[0], b[1]], to] : [[to[0], b[1]], b, a];
@@ -103,12 +115,12 @@ export function stepHold(S, dt, say, { moving, parked }) {
     for (const x of mine) if (x.st == "go") { busy = true; if (carry(x, dt, x.uld ? 10 : 78)) x.st = on ? "in" : "out"; }
     if (!busy && !waiting.length) { H.doors[c.id] = false; say(`${c.name} ${on ? "loaded" : "empty"}, door closed`); }
   }
-  if (COMPS.every((c) => !H.doors[c.id])) { H.st = on ? "stowed" : "off"; H.wait = 0; if (H.items.length) say(on ? `Loading complete, ${Math.round(weights(S).kg).toLocaleString("en-GB")} kg in the hold` : "Everything is off, on its way to the belt", "mark"); }
+  if (compsOf(S).every((c) => !H.doors[c.id])) { H.st = on ? "stowed" : "off"; H.wait = 0; if (H.items.length) say(on ? `Loading complete, ${Math.round(weights(S).kg).toLocaleString("en-GB")} kg in the hold` : "Everything is off, on its way to the belt", "mark"); }
 }
 export function weights(S) {
   const H = S.hold, r = { kg: 0, all: 0, n: 0, of: H.items.length, by: {} };
-  for (const c of COMPS) r.by[c.id] = 0;
+  for (const c of compsOf(S)) r.by[c.id] = 0;
   for (const x of H.items) { r.all += x.kg; if (x.st == "in") { r.kg += x.kg; r.n++; r.by[x.comp] += x.kg; } }
   return r;
 }
-export const whereIs = (x) => ({ wait: "On the dolly, waiting to go in", go: "On the loader", in: `Stowed in the ${comp(x.comp).name.toLowerCase()}`, out: "Off the aircraft" })[x.st];
+export const whereIs = (x) => ({ wait: "On the dolly, waiting to go in", go: "On the loader", in: `Stowed in the ${COMPS.find((c) => c.id == x.comp).name.toLowerCase()}`, out: "Off the aircraft" })[x.st];
