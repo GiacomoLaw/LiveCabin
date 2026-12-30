@@ -30,6 +30,41 @@ const ANY = {
   breakfast: ["an omelette with tomatoes", "a cooked breakfast", "pancakes with fruit"], meal: ["chicken and rice", "pasta with tomato", "a vegetable curry", "beef stew with mash"],
   early: ["a bacon roll", "a croissant", "yoghurt and fruit", "a blueberry muffin", "porridge"], snack: ["a cheese toastie", "a sandwich", "crisps and a drink", "a chicken wrap", "nuts and a drink"], drink: ["sparkling water"],
 };
+// What First and Club have instead, by the same kitchens: three starters, three main courses and three desserts, and the last main course and
+// the first starter are without meat or fish
+const FINE = {
+  british: [["heritage tomatoes with goat's curd", "smoked salmon with horseradish", "potted shrimps on toast"], ["fillet of beef with a red wine sauce", "roast cod with samphire", "wild mushroom and truffle pithivier"], ["apple and blackberry crumble", "sticky toffee pudding", "Stilton with quince"]],
+  french: [["a warm goat's cheese salad", "duck terrine with cornichons", "scallops in brown butter"], ["duck breast with cherries", "sea bass with fennel", "a gratin of leeks and Comté"], ["tarte Tatin", "crème brûlée", "Brie and Roquefort"]],
+  iberian: [["chilled almond soup", "cured ham with melon", "grilled octopus with paprika"], ["slow-cooked pork cheeks", "monkfish with saffron", "roasted peppers filled with rice"], ["crema catalana", "almond cake with orange", "Manchego with quince"]],
+  italian: [["burrata with basil", "vitello tonnato", "bresaola with rocket"], ["veal with sage and lemon", "sea bream with olives", "pumpkin ravioli in butter"], ["tiramisu", "panna cotta with berries", "Pecorino with honey"]],
+  greek: [["grilled halloumi with figs", "taramasalata with warm bread", "prawns with ouzo and tomato"], ["slow-roast lamb with oregano", "sea bass with lemon potatoes", "baked aubergine with feta"], ["orange filo cake", "baklava", "yoghurt with thyme honey"]],
+  german: [["white asparagus with herbs", "smoked trout with horseradish", "venison ham with cranberries"], ["veal in a morel sauce", "pike-perch with riesling", "chanterelles with bread dumplings"], ["Black Forest gateau", "apple strudel", "mountain cheese with grapes"]],
+  dutch: [["beetroot with aged Gouda", "smoked eel on toast", "North Sea shrimp cocktail"], ["beef tenderloin with mustard", "sole in butter", "a tart of chicory and blue cheese"], ["warm apple tart", "stroopwafel ice cream", "aged Gouda with fig bread"]],
+  nordic: [["pickled beetroot with goat's cheese", "gravlax with dill", "toast with prawns and roe"], ["reindeer with lingonberries", "Arctic char with new potatoes", "barley with wild mushrooms"], ["cloudberries with cream", "cardamom cake", "brown cheese with crispbread"]],
+  central: [["chilled beetroot soup", "smoked duck with plum", "herring with apple"], ["duck with red cabbage", "carp with paprika", "potato dumplings with mushrooms"], ["poppy seed cake", "plum dumplings", "a cheese plate with walnuts"]],
+  turkish: [["smoked aubergine with yoghurt", "stuffed vine leaves with lamb", "sea bass carpaccio"], ["lamb shank with aubergine purée", "grilled sea bream", "artichokes in olive oil"], ["pistachio baklava", "rice pudding", "apricots with clotted cream"]],
+  arab: [["hummus, moutabal and tabbouleh", "spiced prawns", "lamb kibbeh"], ["slow-cooked lamb with saffron rice", "hammour with lime", "stuffed courgettes in tomato"], ["dates with mascarpone", "umm ali", "rosewater panna cotta"]],
+  maghreb: [["a salad of roasted peppers", "a chicken pastilla", "grilled sardines"], ["lamb with prunes and almonds", "sea bass with chermoula", "couscous with seven vegetables"], ["orange with cinnamon", "almond pastries", "mint and honey parfait"]],
+  southAfrican: [["butternut soup with coconut", "ostrich carpaccio", "smoked snoek pâté"], ["springbok loin with a berry sauce", "kingklip with lemon butter", "pumpkin and feta tart"], ["malva pudding with custard", "milk tart", "Cape cheeses with fig preserve"]],
+  african: [["avocado with mango", "spiced prawns with lime", "grilled chicken skewers"], ["beef fillet with a pepper sauce", "tilapia with ginger", "groundnut stew with greens"], ["pineapple with vanilla", "coconut cake", "a mango sorbet"]],
+  indian: [["paneer tikka", "tandoori prawns", "lamb seekh kebab"], ["lamb rogan josh with saffron rice", "Kerala fish curry", "dal makhani with stuffed breads"], ["rasmalai", "mango kulfi", "carrot halwa"]],
+  southeast: [["green papaya salad", "crab spring rolls", "chicken satay"], ["massaman beef curry", "black cod with tamarind", "tofu in red curry"], ["mango with sticky rice", "coconut ice cream", "pandan cake"]],
+  chinese: [["marinated lotus root and mushrooms", "drunken chicken", "chilled abalone"], ["braised short rib with star anise", "steamed cod with ginger", "braised tofu with pak choi"], ["mango pudding", "red bean pancakes", "sesame dumplings"]],
+  japanese: [["chilled tofu with ginger", "sashimi of sea bream", "seared wagyu with ponzu"], ["wagyu sukiyaki with rice", "miso black cod", "vegetable tempura with soba"], ["matcha ice cream", "yuzu cheesecake", "strawberries with mochi"]],
+  oceanian: [["pumpkin and macadamia salad", "Sydney rock oysters", "kingfish with finger lime"], ["lamb rack with rosemary", "barramundi with lemon myrtle", "a tart of goat's cheese and beetroot"], ["pavlova with passion fruit", "lamington with raspberries", "Tasmanian cheeses"]],
+  american: [["a wedge salad with blue cheese", "a crab cake", "shrimp cocktail"], ["filet mignon with a peppercorn sauce", "halibut with sweetcorn", "wild mushroom risotto"], ["New York cheesecake", "an ice cream sundae", "key lime pie"]],
+  caribbean: [["a salad of mango and avocado", "conch fritters", "ceviche with lime"], ["beef fillet with a rum glaze", "red snapper with coconut", "plantain and black bean cakes"], ["rum and raisin cake", "coconut flan", "grilled pineapple"]],
+  latin: [["hearts of palm salad", "ceviche with sweet potato", "an empanada of slow-cooked beef"], ["rib-eye with chimichurri", "sea bass with a corn purée", "quinoa with roasted squash"], ["dulce de leche flan", "alfajores with coffee ice cream", "a guava and cheese plate"]],
+};
+const PLAIN = [["a salad of roasted beetroot", "smoked salmon with lemon", "a chicken terrine with chutney"], ["beef fillet with a red wine sauce", "sea bass with fennel", "wild mushroom risotto"], ["a chocolate tart", "berries with cream", "a plate of cheese"]];
+const MORNING = [["a fruit plate with yoghurt", "fresh pastries", "bircher muesli"], ["eggs Benedict", "smoked salmon with scrambled eggs", "French toast with berries"]];
+// a lighter one before landing, when it is not the morning
+const LIGHTER = ["a warm chicken salad", "a plate of smoked fish", "a tomato and mozzarella tart"];
+// the menu at the front: { starter, main, pudding }, or for the last meal just main
+export function fineMenu(icao, early, light) {
+  const [starter, main, pudding] = FINE[kitchen(icao)] || PLAIN;
+  return early ? { starter: MORNING[0], main: MORNING[1], pudding: MORNING[0] } : { starter, main: light ? LIGHTER : main, pudding };
+}
 // (the longest start of the code that is listed is the one that counts: LT is Turkey, FA South Africa, and any other F the rest of Africa)
 const BY = Object.fromEntries(Object.entries(MENUS).flatMap(([k, m]) => m.in.split(" ").map((c) => [c, k])));
 export const kitchen = (icao = "") => { const c = String(icao || "").toUpperCase(); return BY[c.slice(0, 2)] || BY[c.slice(0, 1)] || ""; };

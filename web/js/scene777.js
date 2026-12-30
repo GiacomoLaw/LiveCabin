@@ -36,6 +36,7 @@ function flightDeck() {
     ${box(228, m - 17, 96, 34, 4, "cv-console")}${[242, 254, 266, 278].map((x) => fill(x, m - 10, 5, 20, 1, "#aab2bd")).join("")}${seat(291, m - 57)}${seat(291, m + 57)}${seat(388, m - 80)}${wall(434, m - 150, m - 6)}${wall(434, m + 44, m + 150)}`;
 }
 
+export const inside777 = (L) => outlines(halfOf(L.LEN), MID, -18, TAIL).body(14, L.LEN - 6, 13);
 export const windows777 = (L) => windowsAt(L, halfOf(L.LEN), MID, 760, L.LEN - 220, 53);
 export function deck777(L) {
   const { LEN, fit: P } = L, half = halfOf(LEN), { body, hull } = outlines(half, MID, -18, TAIL), inside = body(14, LEN - 6, 13), windows = [];

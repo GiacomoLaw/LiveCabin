@@ -468,3 +468,17 @@ test("a long flight has its night: served by hand at the front, lights and blind
   const B = create({ seed: 5, pax: 150, layout: "ba772", service: "budget", both: true, to: "Rome" }, 0); press(B, "board"); while (B.stage != "ready" && B.t < 7200) step(B, 1, demoAt(0, 150)); for (let m = 0; m < 140; m += 1 / 60) step(B, 1, demoAt(m, 150));
   assert.ok(!B.fine && !B.hush && !B.people.some((p) => p.welcomed));
 });
+
+test("the front has a menu of its own, neighbours in the centre talk, and crying is told of only now and then", async () => {
+  const { fineMenu, menuFrom } = await import("../../web/js/menus.js");
+  for (const icao of ["EGLL", "LFPG", "OMDB", "VIDP", "RJTT", "KJFK", "FAOR", "SBGR", ""]) {
+    const m = fineMenu(icao, false); for (const k of ["starter", "main", "pudding"]) assert.equal(new Set(m[k]).size, 3); assert.ok(!m.main.some((x) => menuFrom(icao).meal.includes(x)), icao);
+  }
+  assert.notDeepEqual(fineMenu("EGLL").main, fineMenu("RJTT").main);
+  const L = layout("ba77w"), total = 480, S = create({ seed: 9, pax: 250, layout: "ba77w", both: true, dep: "RJTT", from: "Tokyo", to: "London", cargo: 0 }, 0), pairs = new Set();
+  press(S, "board"); while (S.stage != "ready" && S.t < 7200) step(S, 1, demoAt(0, total));
+  for (let m = 0; m < total; m += 1 / 60) { step(S, 1, demoAt(m, total)); const a = action(S); if (a?.[0]) press(S, a[0]); if (Math.round(m * 60) % 60 == 0) for (const p of S.people) if (p.k == "talk" && L.byId[p.seat].suite && /[EF]$/.test(p.seat)) { const o = S.people.find((q) => q.seat == p.seat.replace(/[EF]$/, (x) => (x == "E" ? "F" : "E"))); if (o?.k == "talk") pairs.add(L.byId[p.seat].row); } }
+  assert.ok(pairs.size >= 3, `rows talking ${[...pairs]}`);
+  assert.ok(S.people.filter((p) => L.byId[p.seat].suite).some((p) => p.had.some((x) => fineMenu("RJTT").main.includes(x))));
+  const cries = S.log.filter((x) => /is crying/.test(x.text)).length; console.log("rows talking across the centre", pairs.size, "crying told of", cries); assert.ok(cries <= 8);
+});

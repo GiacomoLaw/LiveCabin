@@ -1,7 +1,7 @@
 // What makes a long flight long: First and Club served by hand from the galley, course by course, and beds made up for them; the lights and the
 // blinds down once everyone has eaten, half of the crew at a time off to rest, and the lights slowly up again before the last meal.
-import { cheer, free, go, L_, menuOf, nextService, pa, say, sober, task, wait } from "./cabin.js";
-import { meatless, three } from "./menus.js";
+import { cheer, free, go, L_, menuOf, nextService, partOf, pa, say, sober, task, wait } from "./cabin.js";
+import { fineMenu } from "./menus.js";
 import { between, pick, rnd } from "./people.js";
 
 const MIN = 60, seatOf = (S, p) => L_(S).byId[p.seat], legs = (s) => s.x - 29, face = (s) => (s.side > 0 ? 90 : 270), name = (p) => p.name.split(" ")[0];
@@ -10,8 +10,7 @@ export const handed = (S) => (S.cfg.service != "budget" && L_(S).hand) || null;
 export const byHand = (S) => { const L = L_(S), ids = handed(S); return ids ? (L.byHand ||= L.runs.filter((r) => ids.includes(r.id))) : []; };
 export const handCrew = (S) => byHand(S).flatMap((r) => r.crew);
 
-const STARTERS = ["smoked salmon with lemon", "a beetroot and goat's cheese salad", "leek and potato soup", "a chicken terrine with chutney", "burrata with tomatoes"], PUDDINGS = ["apple crumble with custard", "a chocolate tart", "a plate of cheese", "fresh berries with cream", "a lemon posset"],
-  WELCOME = ["a glass of champagne", "a glass of champagne", "orange juice", "sparkling water"], AFTER = ["coffee", "tea", "a mint tea", "a glass of port", "coffee and a chocolate"];
+const WELCOME = ["a glass of champagne", "a glass of champagne", "orange juice", "sparkling water"], AFTER = ["coffee", "tea", "a mint tea", "a glass of port", "coffee and a chocolate"];
 // each round: what it is called, its courses, and how long each takes to eat, in minutes
 const COURSES = { drinks: ["drinks and canapés", [10, 20]], starter: ["the starters", [7, 11]], main: ["the main courses", [13, 21]], pudding: ["the desserts and cheese", [6, 11]], tray: ["the trays", [16, 26]], after: ["coffee", [7, 14]], brunch: ["the last meal", [14, 22]], welcome: ["welcome drinks", [5, 9]], clear: ["a tray", [1, 1]] };
 const ROUNDS = { drinks: ["Drinks and canapés in", ["drinks"]], dinner: ["Dinner by courses in", ["starter", "main", "pudding"]], tray: ["A meal on one tray in", ["tray", "clear"]], after: ["Coffee and liqueurs in", ["after", "clear"]], brunch: ["The meal before landing in", ["brunch", "clear"]] };
@@ -40,7 +39,9 @@ export function fineStep(S, env) {
     Object.assign(F, { k, at: S.t, had: {}, coming: {} });
     if (["dinner", "tray", "brunch"].includes(k)) {
       const n = S.people.filter((p) => byHand(S).some((r) => r.a == seatOf(S, p).a && r.rows.includes(seatOf(S, p).row))).length;
-      F.menu = three(menuOf(S, "meal"), () => rnd(S)).map((what, i) => ({ what, left: Math.ceil(n * [0.45, 0.36, 0.34][i]) + 1 }));
+      // (their own menu: the last main course is the one without meat or fish)
+      const card = fineMenu(S.cfg.dep, partOf(S.hour) == "morning", k == "brunch");
+      F.card = card; F.menu = card.main.map((what, i) => ({ what, green: i == 2, left: Math.ceil(n * [0.46, 0.38, 0.32][i]) + 1 }));
       say(S, `On the menu in ${where(S)}: ${F.menu.map((x) => x.what).join(", ").replace(/, ([^,]*)$/, " or $1")}`);
     }
     say(S, `${ROUNDS[k][0]} ${where(S)}`);
@@ -82,6 +83,7 @@ export function fineStep(S, env) {
     for (const id of handCrew(S)) { const c = S.crew.find((c) => c.id == id); if (c.job == "hand") task(c, "", []); }
   }
 }
+const course3 = (S, F, k, green) => { const list = (F.card || fineMenu(S.cfg.dep))[k]; return k == "starter" && green ? list[0] : pick(S, list); };
 // one of them put down in front of somebody
 export function dish(S, id, course) {
   const F = S.fine, p = S.people[+id.slice(1)], k = course || (F?.k && ROUNDS[F.k][1][F.had[id] || 0]);
@@ -92,11 +94,12 @@ export function dish(S, id, course) {
   // (not everybody has everything)
   if ((k == "after" && rnd(S) < 0.4) || (k == "pudding" && rnd(S) < 0.15)) { p.have = null; if (k == "after" || k == "pudding") p.tray = false; return; }
   let what, poor = "";
+  const green = (+id.slice(1) * 37 + 5) % 100 < 8;
   if (["main", "tray", "brunch"].includes(k)) {
-    const list = F.menu || [], green = (+id.slice(1) * 37 + 5) % 100 < 8, mine = list.filter((x) => !green || meatless(x.what)), want = pick(S, mine.length ? mine : list), got = want?.left > 0 ? want : list.find((x) => x.left > 0);
+    const list = F.menu || [], mine = green ? list.filter((x) => x.green) : list, r = rnd(S), want = green ? mine[0] || list[0] : list[r < 0.44 ? 0 : r < 0.8 ? 1 : 2] || list[0], got = want?.left > 0 ? want : list.find((x) => x.left > 0);
     if (!got) return;
     got.left--; what = got.what; if (got != want) poor = want.what;
-  } else what = k == "starter" ? pick(S, STARTERS) : k == "pudding" ? pick(S, PUDDINGS) : k == "after" ? pick(S, p.child ? ["hot chocolate"] : sober(S, AFTER)) : k == "welcome" ? (p.child ? "orange juice" : pick(S, sober(S, WELCOME))) : p.child ? "apple juice" : pick(S, menuOf(S, "drinks"));
+  } else what = k == "starter" || k == "pudding" ? course3(S, F, k, green) : k == "after" ? pick(S, p.child ? ["hot chocolate"] : sober(S, AFTER)) : k == "welcome" ? (p.child ? "orange juice" : pick(S, sober(S, WELCOME))) : p.child ? "apple juice" : pick(S, menuOf(S, "drinks"));
   const drink = ["drinks", "after", "welcome"].includes(k), left = between(S, ...COURSES[k][1]) * MIN;
   p.have = { k: k == "after" ? "tea" : drink ? "drinks" : "meal", what, left, trash: false };
   p.had.push(what); p.k = drink ? "drink" : "eat"; p.act = drink ? `Drinking ${what}${k == "drinks" ? ", with canapés" : ""}` : `Having ${what}`;

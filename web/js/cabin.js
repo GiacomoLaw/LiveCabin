@@ -32,8 +32,8 @@ const face = (s) => (s.side > 0 ? 90 : 270);
 const blocks = new WeakMap();
 const beside = (S, p, s = seatOf(S, p)) => {
   let m = blocks.get(S.people);
-  if (!m) { blocks.set(S.people, (m = new Map())); for (const q of S.people) { const o = seatOf(S, q), k = o.row + o.blk; m.set(k, [...(m.get(k) || []), q]); } }
-  return m.get(s.row + s.blk).filter((q) => q != p && seated(q));
+  if (!m) { blocks.set(S.people, (m = new Map())); for (const q of S.people) { const o = seatOf(S, q), k = o.row + o.blk[0]; m.set(k, [...(m.get(k) || []), q]); } }
+  return m.get(s.row + s.blk[0]).filter((q) => q != p && seated(q));
 };
 const past = (S, p, s = seatOf(S, p)) => { const m = L_(S).ay(s.a, s.x); return beside(S, p, s).filter((q) => Math.abs(q.y - m) < Math.abs(s.y - m)); };
 const queues = (S) => Object.fromEntries(Object.keys(L_(S).banks).map((k) => [k, []])), empty = (S) => Object.fromEntries(L_(S).lavs.map((l) => [l.id, null]));
@@ -329,8 +329,8 @@ function chat(S, p, s, secs) {
   return true;
 }
 // how readily somebody gets up: easily from the aisle, and least from the window, with others to climb over
-const holds = (s) => (s.aisle ? -8 : s.window ? 16 : 4);
-const ease = (s) => (s.aisle ? 1.5 : s.window ? 0.35 : 0.85);
+const holds = (s) => (s.aisle ? -8 : s.window ? 16 : 11);
+const ease = (s) => (s.aisle ? 1.5 : s.window ? 0.35 : 0.6);
 // Seats go back only once the crew are up and the cabin is not being made ready, and not at the exits or in the last row; a budget
 // airline's do not at all. Most do it to sleep, some for a film, fewer on a short flight, and nobody with a laptop or a tray in use.
 const MODERN = ["phone", "podcast", "pictures", "game", "laptop", "plan"];
@@ -393,7 +393,7 @@ function sitting(S, p, dt, env) {
   else if (p.smoker && catchUp(S, p, dt)) return;
   if ((p.left -= dt) <= 0) relax(S, p);
   // (most go before they board, and few more than once in four hours; those by the window hold on for longer)
-  p.need += (dt / MIN) * (p.drip ??= 0.14 + 0.85 * rnd(S) ** 3.4 * (0.05 + ease(seatOf(S, p)))) * (p.k == "sleep" ? 0.85 : 1);
+  p.need += (dt / MIN) * (p.drip ??= 0.13 + (rnd(S) < 0.09 ? between(S, 0.45, 1) : 0.75 * rnd(S) ** 3.4) * (0.05 + ease(seatOf(S, p)))) * (p.k == "sleep" ? 0.85 : 1);
   if (p.k == "sleep" && p.need < 130) return;
   // (those by the window hold on for longer)
   if ((p.need > 100 + holds(seatOf(S, p)) || (p.rush && S.t > p.rush)) && canGoUp(S) && !(p.have && !p.have.trash) && S.t > (p.wait || 0)) {
@@ -935,10 +935,11 @@ function weather(S, dt, env) {
 }
 function babies(S, dt) {
   if (!["climb", "descent", "approach", "cruise"].includes(S.stage)) return;
-  const k = S.stage == "cruise" ? 0.25 : 2.2;
+  const k = S.stage == "cruise" ? 0.13 : 1.6;
   for (const p of S.people) if (p.child && p.age < 4 && seated(p) && !(p.cry > 0) && rnd(S) < (dt / 3600) * k) {
     p.cry = between(S, 2, 8) * MIN; p.k = "cry"; p.act = S.stage == "cruise" ? "Crying" : "Crying, with sore ears";
-    say(S, `A little one in ${p.seat} is crying`);
+    // (told of only when it goes on for a while, and not again soon)
+    if (p.cry > 5 * MIN && S.t > (S.cried || 0)) { S.cried = S.t + 40 * MIN; say(S, `A little one in ${p.seat} is crying, and will not settle`); }
     const s = seatOf(S, p);
     for (const q of S.people) if (q != p && seated(q) && Math.abs(q.x - s.x) < 190 && q.group != p.group) { cheer(q, -1.5, "A child was crying close by"); q.noise = S.t + p.cry; if (q.k == "sleep") { q.on = null; relax(S, q); } }
   }

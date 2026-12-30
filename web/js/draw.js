@@ -3,11 +3,11 @@
 import { FIGURES } from "./art.js";
 import { L_ } from "./cabin.js";
 import { compsOf, DOLLY, sides } from "./hold.js";
-import { clothOf, deck747, hold747, seatBack747, upper747, windows747 } from "./scene747.js";
-import { BED, bed, cloth777, deck777, duvet, hold777, seatBack777, windows777 } from "./scene777.js";
+import { clothOf, deck747, hold747, inside747, seatBack747, upper747, windows747 } from "./scene747.js";
+import { BED, bed, cloth777, deck777, duvet, hold777, inside777, seatBack777, windows777 } from "./scene777.js";
 import { blinds } from "./longhaul.js";
 import { Still } from "./still.js";
-import { cabinScene, holdScene, wrap, seatBack } from "./scene.js";
+import { cabinScene, holdScene, windows320, wrap, seatBack } from "./scene.js";
 
 const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
@@ -22,24 +22,26 @@ function tidy() {
   if (now - tidied < 400) return;
   tidied = now;
   // (what is left over from making them is a great deal, which the browser does not see as such: the app lets the page clear it away)
-  if (globalThis.gc && !making && !queue.length && made && now - swept > (made > 60 ? 5000 : 30000)) { made = 0; swept = now; globalThis.gc({ type: "major", execution: "async" }); }
+  if (globalThis.gc && !making && !queue.length && made && now - swept > (made > 25 ? 3500 : now - lately > 2500 ? 8000 : 30000)) { made = 0; swept = now; globalThis.gc({ type: "major", execution: "async" }); }
   for (const [k, x] of kept) if (x.big && x.img && now - x.at > 2500) { x.img.close?.(); kept.delete(k); }
-  if (held < MOST) return;
   // (never one that is part of what is on the screen)
-  const used = new Set(); for (const s of shown) for (const m of s.men?.values() || []) used.add(m.f.img);
+  const used = new Set(), sizes = new Set(); for (const s of shown) { sizes.add(s.now); for (const m of s.men?.values() || []) used.add(m.f.img); }
+  // those of a size nothing is shown at any more
+  for (const [k, x] of kept) if (x.img && !x.big && !sizes.has(x.px) && !used.has(x.img) && now - x.at > 4000) { held -= x.size; x.img.close?.(); kept.delete(k); }
+  if (held < MOST) return;
   for (const [k, x] of [...kept].filter(([, x]) => x.img && !x.big && !used.has(x.img)).sort((a, b) => a[1].used - b[1].used)) {
     if (held < MOST * 0.75) break;
     held -= x.size; x.img.close?.(); kept.delete(k);
   }
 }
-let made = 0, swept = 0, making = 0, clock = 0;
+let made = 0, lately = 0, swept = 0, making = 0, clock = 0;
 const queue = [];
 // a picture by its name; null until it is ready. svg() gives it, box is [x, y, wide, high] and px how fine it is
 function picture(key, svg, box, px, first = false) {
   const had = kept.get(key);
   if (had) { had.used = ++clock; had.at = performance.now(); return had.img; }
   tidy();
-  const slot = { img: null, at: performance.now(), size: 0, used: ++clock, box, big: first };
+  const slot = { px, img: null, at: performance.now(), size: 0, used: ++clock, box, big: first };
   kept.set(key, slot);
   const job = { key, slot, svg, box, px, first };
   first ? queue.unshift(job) : queue.push(job);
@@ -74,7 +76,7 @@ async function make(jobs) {
     i.src = "";
   } catch { for (const { key, slot } of jobs) if (!slot.img) kept.delete(key); }
   making--;
-  made += first ? 61 : 1;
+  made += first ? 26 : 1; lately = performance.now();
   next();
 }
 // (one that was let go of is made again as soon as it is asked for)
@@ -386,6 +388,14 @@ function upstairs(c, S, L, { t, px, close, picked, lod }) {
   if (L.smoking) { for (const p of up) if (p.k == "smoke") cigarette(c, p, t); if (S.haze) haze(c, "up", 900, 1450, 150, 460, S.haze.up, t); }
 }
 const stills = new WeakMap(), AROUND = [64, 44, 66, 44], WIDE = [122, 84, 66, 84];
+// the dark in the cabin, which stops at its walls; warmer as it comes up in the morning. Gives how dark it is
+function dark(c, S, L) {
+  const night = S.dim > 0.015 ? S.dim : 0;
+  if (!night) return 0;
+  c.fillStyle = `rgba(${S.wake && S.lights == "Coming up" ? "58,28,34" : "10,20,40"},${night})`;
+  if (L.aircraft == "a320") c.fillRect(0, 0, L.LEN, L.W); else c.fill((L.inside ||= new Path2D(L.suites ? inside777(L) : inside747(L))));
+  return night;
+}
 export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin" } = {}) {
   const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), px = fine(view.k, dpr), s = view.k * dpr;
   tidy();
@@ -394,24 +404,29 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   // the finest there is of the aircraft while a finer one is made
   const big = L.aircraft != "a320", { W, LEN, view: VIEW } = L, name = layer == "hold" ? `hold ${big ? L.id : L.aircraft}` : `${layer} ${L.id}${L.smoking ? " smoking" : ""}`, level = Math.min(L.finest, px),
     draws = () => (layer == "hold" ? (L.suites ? hold777(L) : big ? hold747(L) : holdScene()) : layer == "upper" ? upper747(L) : L.suites ? deck777(L) : big ? deck747(L) : cabinScene(L));
+  // Close up only the part of the aircraft around the view is made, as the still picture has no more than that either
+  const hw = wide / 2 / s, tight = level >= 1.4 && LEN > 3 * hw, cut = tight ? [Math.max(VIEW[0], Math.floor((view.x - hw * 2.1) / 400) * 400), Math.min(VIEW[0] + VIEW[2], Math.ceil((view.x + hw * 2.1) / 400) * 400)] : null, BOX = cut ? [cut[0], VIEW[1], cut[1] - cut[0], VIEW[3]] : VIEW, sceneOf = (x) => `scene ${name} ${x}${cut && x == level ? ` ${cut}` : ""}`;
+  still.now = px;
   const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (making || queue.length ? Math.floor(t / 400) : "") : "", keyOf = (at) => [name, at, S.turn && !lod ? S.turn.litter.length + (making ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
   // The aircraft itself is only wanted while the still picture is made: once that has all of it, it is let go of
-  const done = still.all && !still.stale(keyOf(level), s, view, wide, tall, ...ends, t);
-  let at = level, back = done ? null : picture(`scene ${name} ${level}`, draws, VIEW, level, true);
-  if (!back && !done) for (const x of [2.6, 1.8, 1.4, 1.1, 0.8, 0.55]) if ((back ||= kept.get(`scene ${name} ${x}`)?.img)) { at = x; break; }
-  const made = still.fit(keyOf(back || done ? at : 0), s, view, wide, tall, ...ends, t, (c) => {
+  const key = keyOf(level), done = still.key == key && !still.stale(key, s, view, wide, tall, ...ends, t), edge = !still.all && (view.x - hw * 1.5 < still.x0 && still.x0 > ends[0] || view.x + hw * 1.5 > still.x1 && still.x1 < ends[1]);
+  let at = level, back = done && !edge ? null : picture(sceneOf(level), draws, BOX, level, true), from = BOX;
+  // (another one of it until that is there; and close up what there is already stays, rather than nothing)
+  if (!back && !done) for (const x of [2.6, 1.8, 1.4, 1.1, 0.8, 0.55]) { const k = kept.get(`scene ${name} ${x}`); if (k?.img) { back = k.img; from = k.box; at = x; break; } }
+  if (!back && !done && still.of == name) at = null;
+  const made = at == null ? false : still.fit(keyOf(back || done ? at : 0), s, view, wide, tall, ...ends, t, (c) => {
       // the wings, fading away from the aircraft
       const [w0, w1, w2, w3, w4, far] = L.wing;
       if (layer != "upper") for (const up of [-1, 1]) {
         const y = up < 0 ? -14 : W + 14, g = c.createLinearGradient(0, y, 0, y + up * far); g.addColorStop(0, "#8b95a5"); g.addColorStop(1, "#8b95a500");
         c.fillStyle = g; c.beginPath(); c.moveTo(w0, y); c.quadraticCurveTo(w0 + (w1 - w0) * 0.74, y + up * 14, w1, y + up * 60); c.lineTo(w2, y + up * far); c.lineTo(w3, y + up * far); c.lineTo(w4, y); c.closePath(); c.fill();
       }
-      if (back) put(c, back, VIEW); else { c.fillStyle = "#eceef1"; rr(c, -60, -14, LEN + 100, W + 28, 60); c.fill(); }
+      if (back) put(c, back, from); else { c.fillStyle = "#eceef1"; rr(c, -60, -14, LEN + 100, W + 28, 60); c.fill(); }
       if (layer == "hold") stowed(c, S, px, lod);
       else if (S.turn && !lod && layer == "cabin") litter(c, S, L, px);
     });
   const close = view.k > 0.62;
-  if (made) { still.men = new Map(); still.px = px; still.close = close; }
+  if (made) { still.of = name; still.men = new Map(); still.px = px; still.close = close; }
   if (!lod && layer == "cabin") seats(still, S, L, t, seen);
 
   const shake = !lod && S.shake > 0.09 ? S.shake * 10 * s : 0, ox = Math.round(wide / 2 - view.x * s + Math.sin(t / 47) * shake), oy = Math.round(tall / 2 - view.y * s + Math.sin(t / 61) * shake);
@@ -432,14 +447,15 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
     if (!S.door[d.id]) { c.fillStyle = "#0004"; c.fillRect(d.x - d.w / 2, y + 1, 2, 12); c.fillRect(d.x + d.w / 2 - 2, y + 1, 2, 12); }
   }
   // the windows: dark outside, or with the blind down
-  if (big && (S.dark || S.hush)) {
-    const down = blinds(S), list = (L.windows ||= (L.suites ? windows777 : windows747)(L));
-    for (let i = 0; i < list.length; i++) { const w = list[i], shut = ((i * 61) % 97) / 97 < down * 0.94; if ((!shut && !S.dark) || !seen(w.x)) continue; c.save(); c.translate(w.x, w.y); c.rotate((w.tilt * Math.PI) / 180); c.fillStyle = shut ? "#e6e3dc" : "#141d2e"; rr(c, -12, -3.5, 24, 7, 3); c.fill(); if (shut) { c.strokeStyle = "#0005"; c.lineWidth = 1; c.stroke(); } c.restore(); }
+  if (!lod && (S.dark || S.hush)) {
+    const down = blinds(S), list = (L.windows ||= (L.suites ? windows777 : big ? windows747 : windows320)(L)), w2 = big ? 12 : 13.5;
+    for (let i = 0; i < list.length; i++) { const w = list[i], shut = ((i * 61) % 97) / 97 < down * 0.94; if ((!shut && !S.dark) || !seen(w.x)) continue; c.save(); c.translate(w.x, w.y); c.rotate((w.tilt * Math.PI) / 180); c.fillStyle = shut ? "#e6e3dc" : "#141d2e"; rr(c, -w2, -3.7, 2 * w2, 7.4, 3); c.fill(); if (shut) { c.strokeStyle = "#0005"; c.lineWidth = 1; c.stroke(); } c.restore(); }
   }
   for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }
   if (S.turn && !lod) truckAt(c, S, L, px, seen);
   const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && !p.deck && seen(p.x));
   if (lod) {
+    dark(c, S, L);
     for (const p of people) { c.fillStyle = p.call ? "#f0a65a" : p.k == "sleep" ? "#7f93b5" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, p.st == "seat" ? 14 : 18, 0, TAU); c.fill(); }
     c.fillStyle = "#dfe5ea"; for (const k of S.carts) c.fillRect(k.x - 36, L.ay(k.a, k.x) - 20, 72, 40);
     for (const p of S.turn?.staff || []) { c.fillStyle = "#f0a65a"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
@@ -459,9 +475,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   if (S.turn) helpers(c, S, t, px, close, seen);
   if (L.smoking) smoke(c, S, L, people, t, seen);
   // the dark, and the light of whoever is reading or looking at a screen
-  const night = S.dim > 0.015 ? S.dim : 0, dawn = S.wake && S.lights == "Coming up" ? 1 : 0;
-  // (warmer as it comes up in the morning)
-  if (night) { c.fillStyle = dawn ? `rgba(58,28,34,${night})` : `rgba(10,20,40,${night})`; c.fillRect(0, 0, LEN, W); }
+  const night = dark(c, S, L);
   for (const p of people) {
     if (night && p.st == "seat" && GLOWS[p.k]) put(c, glow(GLOWS[p.k]), [p.x - 66, p.y - 44, 88, 88]);
     if (p.call) { const g = c.createRadialGradient(p.x + 26, p.y, 1, p.x + 26, p.y, 17); g.addColorStop(0, "rgba(255,190,90,.9)"); g.addColorStop(1, "rgba(255,190,90,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x + 26, p.y, 17, 0, TAU); c.fill(); c.fillStyle = "#ffd48a"; c.beginPath(); c.arc(p.x + 26, p.y, 4.5 + Math.sin(t / 250), 0, TAU); c.fill(); }

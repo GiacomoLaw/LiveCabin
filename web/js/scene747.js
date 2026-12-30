@@ -52,6 +52,8 @@ export function windowsAt(L, half, MID, x0, x1, gap) {
   for (let x = x0; x < x1; x += gap) for (const side of [-1, 1]) if (!L.doors.some((d) => Math.abs(d.x - x - 12) < 71)) out.push({ x: x + 12, y: MID + side * (half(x + 12) - 6), tilt: (Math.atan2(half(x + 24) - half(x), 24) * 180 * side) / Math.PI });
   return out;
 }
+// what is inside, for the dark to fall on
+export const inside747 = (L) => body(150, L.LEN - 10, 12);
 export const windows747 = (L) => windowsAt(L, half, MID, 330, 5560, 51);
 export function deck747(L) {
   const { LEN } = L, vinyl = 5520, kinds = {}, id = (s) => { const c = clothOf(s), k = s.cls + c; kinds[k] ||= [s.cls != "eco", CLOTH[c]]; return k; };

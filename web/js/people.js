@@ -20,10 +20,11 @@ const size = (S) => { const r = rnd(S); return r < 0.4 ? 1 : r < 0.74 ? 2 : r < 
 export function passengers(S, L, count) {
   const blocks = new Map();
   for (const s of L.seats) {
-    const k = s.row + s.blk;
+    // (the seats between two aisles are all together)
+    const k = s.row + s.blk[0];
     blocks.set(k, [...(blocks.get(k) || []), s]);
   }
-  const free = [...blocks.values()].map((list) => list.sort((a, b) => Math.abs(b.y - L.ay(b.a, b.x)) - Math.abs(a.y - L.ay(a.a, a.x))));
+  const free = [...blocks.values()].map((list) => list.sort((a, b) => list[0].blk[0] == "M" ? b.y - a.y : Math.abs(b.y - L.ay(b.a, b.x)) - Math.abs(a.y - L.ay(a.a, a.x))));
   const smoky = S.cfg?.smoking && L.seats.some((s) => s.smoke);
   const people = [];
   let left = Math.min(count, L.seats.length), group = 0;
@@ -33,7 +34,8 @@ export function passengers(S, L, count) {
     const surname = pick(S, LAST),
       family = g >= 3 && rnd(S) < 0.75,
       kind = g == 1 ? (rnd(S) < 0.4 ? "work" : "alone") : family ? "family" : g == 2 ? "couple" : "friends",
-      smokes = smoky && kind != "family" && rnd(S) < 0.46,
+      // (those who asked for a smoking seat mostly booked while there were any)
+      smokes = smoky && kind != "family" && rnd(S) < 0.46 && (free.reduce((n, b) => n + (b[0]?.smoke ? b.length : 0), 0) >= g || rnd(S) < 0.25),
       seats = [];
     while (seats.length < g) {
       const want = g - seats.length,

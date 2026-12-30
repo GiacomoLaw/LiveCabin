@@ -56,6 +56,8 @@ function flightDeck() {
 const hull = `<path class="cv-hull" d="M${LEN + 18} -14H-66C-170 -14 -322 84 -322 ${AISLE}C-322 ${W - 84} -170 ${W + 14} -66 ${W + 14}H${LEN + 18}C${LEN + 118} ${W + 10} ${LEN + 205} ${W - 40} ${LEN + 262} ${AISLE + 74}V${AISLE - 74}C${LEN + 205} 40 ${LEN + 118} -10 ${LEN + 18} -14Z"/>
   <path class="cv-joint" d="M${LEN + 28} -10V${W + 10}M${LEN + 128} 14V${W - 14}M${LEN + 214} 58V${W - 58}"/><path d="M${LEN + 40} ${AISLE}H${LEN + 256}" stroke="#0002" stroke-width="3"/>`;
 
+// where the windows are along both sides, by their middles
+export function windows320(L) { const out = []; for (let x = 252; x < L.end - 30; x += 53.3) out.push({ x: x + 13.5, y: -7.75, tilt: 0 }, { x: x + 13.5, y: W + 7.75, tilt: 0 }); return out; }
 export function cabinScene(L) {
   const start = 238, { end } = L, wall = (x, a, b) => box(x - 7, a, 14, b - a, 1, "cv-under") + box(x - 4.5, a, 9, b - a, 1.5, "cv-cut"), vinyl = "#8c8f92";
   const windows = []; for (let x = start + 14; x < end - 30; x += 53.3) windows.push(box(x, -11.5, 27, 7.5, 3.4, "cv-win"), box(x, W + 4, 27, 7.5, 3.4, "cv-win"));
