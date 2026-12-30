@@ -50,6 +50,8 @@ function pose(p) {
   if (p.crew) {
     if (p.pilot) return ["seat", "controls"];
     if (p.item == "sit") return ["seat", p.act.includes("tea") ? "sip" : "belted"];
+    if (p.item == "clean") return ["stand", "wipedown"];
+    if (p.item == "vacuum") return ["stand", "hoover"];
     if (p.path.length) return ["stand", /Checking belts|Walking|Collecting the last/.test(p.act) ? "check" : /water/.test(p.act) ? "offer" : "walk"];
     if (p.cart) return ["stand", p.act.startsWith("Collecting") ? "gather" : p.act.startsWith("Taking") ? "walk" : p.act.startsWith("Tea") ? "coffee" : "offer"];
     if (/Welcom|goodbye/.test(p.act)) return ["stand", "greet"];
@@ -100,6 +102,24 @@ function person(c, p, t, px, close) {
 const CASE = [-20, -15, 40, 30], cabinBag = (f) => `<rect x="-15.500" y="-9" width="34" height="22" rx="4" fill="#0005"/><rect x="-17" y="-11" width="34" height="22" rx="4" fill="${f}" stroke="#12161d" stroke-width="1.2"/><path d="M-9 -10V10M9 -10V10" stroke="#fff" stroke-opacity=".25" stroke-width="1.5"/><rect x="-5" y="-2.500" width="10" height="5" rx="2.500" fill="#12161d"/>`,
   BINS = ["#3b4a63", "#23262d", "#6b3f46", "#4d5b4a", "#7a6a52"], BIN = [-46, -4, 92, 62],
   openBin = '<rect x="-42" y="2" width="84" height="52" rx="5" fill="#0006"/><rect x="-42" y="0" width="84" height="50" rx="5" fill="#dfe3e8" fill-opacity=".9" stroke="#12161d" stroke-width="1.2"/><rect x="-37" y="4" width="74" height="42" rx="3" fill="#59616d"/><path d="M-42 1H42" stroke="#fff" stroke-width="3" stroke-linecap="round"/>';
+// the catering truck, raised to the door it is at, with its platform against the aircraft; y is up from there
+const TRUCK = [-130, -640, 260, 640], truck = `<rect x="-112" y="-618" width="236" height="610" rx="14" fill="#0005"/><rect x="-84" y="-632" width="168" height="112" rx="20" fill="#dfe3e8" stroke="#12161d" stroke-width="2"/><rect x="-70" y="-618" width="140" height="34" rx="9" fill="#26303f"/>
+    <rect x="-118" y="-512" width="236" height="386" rx="7" fill="#eef0f3" stroke="#12161d" stroke-width="2.400"/>${[0, 1, 2, 3, 4, 5].map((i) => `<path d="M-116 ${-456 + i * 58}H116" stroke="#0002" stroke-width="3"/>`).join("")}<rect x="-118" y="-346" width="236" height="60" fill="#3f6fa8"/><text x="0" y="-305" style="font:700 34px Archivo,sans-serif;fill:#fff;text-anchor:middle">CATERING</text>
+    <rect x="-92" y="-128" width="184" height="122" rx="4" fill="#8b949e" stroke="#12161d" stroke-width="2"/>${[0, 1, 2, 3, 4].map((i) => `<path d="M-90 ${-108 + i * 22}H90" stroke="#0003" stroke-width="2"/>`).join("")}<path d="M-88 -126V-8M88 -126V-8" stroke="#e3b53c" stroke-width="7"/>`;
+// what the last flight left on the seats
+const LITTER = ['<circle cx="-4" cy="2" r="5" fill="#fff" stroke="#9a958a"/><circle cx="-4" cy="2" r="3" fill="#cdbb9a"/>', '<rect x="-9" y="-7" width="17" height="13" rx="1" fill="#f5f1e6" stroke="#8d959e" transform="rotate(18)"/><path d="M-5 -2H4M-5 1H2" stroke="#8d959e" transform="rotate(18)"/>', '<path d="M-7 -5L6 -7L8 4L-4 6Z" fill="#d8574a" stroke="#0004"/><path d="M-3 -2L4 -3" stroke="#fff" stroke-opacity=".6"/>', '<path d="M-14 -13Q0 -18 13 -11Q17 2 12 13Q-2 17 -14 11Q-10 0 -14 -13Z" fill="#3a5a94" stroke="#0004"/><path d="M-8 -8Q2 -2 8 8" stroke="#fff" stroke-opacity=".2" fill="none"/>'];
+function turnaround(c, S, L, px, seen) {
+  for (const id of S.turn.litter) { const s = L.byId[id]; if (!s || !seen(s.x)) continue; const i = (s.row * 7 + s.y) % 4, img = picture(`litter ${i}|${px}`, () => LITTER[i], [-20, -20, 40, 40], px); if (img) { c.save(); c.translate(s.x - 2, s.y); c.rotate(s.row); put(c, img, [-20, -20, 40, 40]); c.restore(); } }
+  const t = S.turn.truck;
+  if (t) { const x = L.doors.find((d) => d.id == t.door).x; if (seen(x) || seen(x - 130) || seen(x + 130)) { const img = picture(`truck|${px}`, () => truck, TRUCK, px); if (img) { c.save(); c.translate(x, -12 - t.y); put(c, img, TRUCK); c.restore(); } } }
+}
+function helpers(c, S, t, px, close, seen) {
+  for (const p of S.turn.staff) {
+    if (!seen(p.x)) continue;
+    if (p.item == "trolley") { const img = picture(`cart full|${px}`, () => trolley("meal"), CART, px); if (img) { c.save(); c.translate(p.x, p.y); c.rotate((p.rot * Math.PI) / 180); c.translate(48, 0); put(c, img, CART); c.restore(); } }
+    person(c, p, t, px, close);
+  }
+}
 function luggage(c, p, px) {
   if (!p.bag || p.bin === null && p.st == "stow") return;
   const at = atBin(p), carried = p.st == "in" || (p.st == "stow" && p.path.length) || p.st == "off" || (p.st == "stand" && !p.path.length && p.left <= 0);
@@ -231,15 +251,17 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   // the doors, and whether each lavatory is locked
   for (const d of L.doors) {
     const y = d.y ? W : -14;
-    if (S.door[d.id] && !lod) { const img = picture(`${d.id}|${px}`, () => (d.id == "1L" ? BRIDGE : STAIRS), DOORWAY, px); if (img) { c.save(); c.translate(d.x, W); put(c, img, DOORWAY); c.restore(); } }
+    if (S.door[d.id] && d.y && !lod) { const img = picture(`${d.id}|${px}`, () => (d.id == "1L" ? BRIDGE : STAIRS), DOORWAY, px); if (img) { c.save(); c.translate(d.x, W); put(c, img, DOORWAY); c.restore(); } }
     c.fillStyle = S.door[d.id] ? "#8c8f92" : "#8f97a5"; c.fillRect(d.x - d.w / 2, y + 1, d.w, 12);
     if (!S.door[d.id]) { c.fillStyle = "#0004"; c.fillRect(d.x - d.w / 2, y + 1, 2, 12); c.fillRect(d.x + d.w / 2 - 2, y + 1, 2, 12); }
   }
 for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }
+  if (S.turn && !lod) turnaround(c, S, L, px, seen);
   const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && seen(p.x));
   if (lod) {
     for (const p of people) { c.fillStyle = p.call ? "#f0a65a" : p.k == "sleep" ? "#7f93b5" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, p.st == "seat" ? 14 : 18, 0, TAU); c.fill(); }
     c.fillStyle = "#dfe5ea"; for (const k of S.carts) c.fillRect(k.x - 36, AISLE - 20, 72, 40);
+    for (const p of S.turn?.staff || []) { c.fillStyle = "#f0a65a"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
     for (const p of S.crew) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
     if (frame) outline(c, view, frame);
     return;
@@ -254,6 +276,7 @@ for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.
   if (near && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
   for (const p of people) if (p.st != "seat") { luggage(c, p, px); person(c, p, t, px, close); }
   for (const p of S.crew) if (seen(p.x)) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
+  if (S.turn) helpers(c, S, t, px, close, seen);
   // the dark, and the light of whoever is reading or looking at a screen
   const night = { Low: 0.52, Dimmed: 0.42, Soft: 0.2 }[S.lights] || 0;
   if (night) { c.fillStyle = `rgba(10,20,40,${night})`; c.fillRect(0, 0, LEN, W); }

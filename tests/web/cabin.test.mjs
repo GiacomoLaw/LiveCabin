@@ -1,7 +1,7 @@
 // Whole flights, a second at a time, with every kind of cabin.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { action, create, menuOf, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
+import { action, create, menuOf, nextFlight, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { ALCOHOL, dry, kitchen, menuFrom } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
 import { layout } from "../../web/js/layout.js";
@@ -28,7 +28,7 @@ export function fly(cfg, total, look = () => {}, calls = true) {
     note(env);
     const a = action(S);
     if (S.stage == "leaving") seen.off += 1 / 60;
-    if (a?.[0] && (calls || a[0] == "clear")) press(S, a[0]);
+    if (a?.[0] && a[0] != "turn" && (calls || a[0] == "clear")) press(S, a[0]);
   }
   return { S, seen };
 }
@@ -179,7 +179,7 @@ test("the state can be kept and carried on, and a sim reading is understood", ()
   const e = fromSim({ phase: "cruise", alt: 36000, agl: 35000, gs: 450, vs: 0, ground: false, lat: 48, lon: 3, belts: false }, { dep, arr }, Date.UTC(2026, 5, 1, 12));
   assert.ok(e.toGo > 30 && e.toGo < 70 && !e.dark);
   assert.ok(sunHeight(Date.UTC(2026, 5, 1, 0), 51, 0) < -10);
-  assert.ok(Object.keys(STAGES).length == 13);
+  assert.ok(Object.keys(STAGES).length == 14);
 });
 
 test("a budget airline sells its food and drinks, and nothing is given away", () => {
@@ -270,4 +270,43 @@ test("a flight kept by an older version carries on in this one, with the same pe
     for (const p of R.people) assert.ok(!/undefined/.test(about(R, p) + mind(R, p)));
   }
   assert.equal(resume({ v: 1, people: 3 }), null);
+});
+
+test("a turnaround cleans, caters and loads, then the same crew fly the next flight, more than once", () => {
+  for (const [layout, service, given] of [["ba", "full", 60], ["eco", "budget", 60], ["saa", "full", 2400]]) {
+    let { S } = fly({ seed: 12, pax: 120, layout, service, dep: "EGKK", to: "Nice" }, 95);
+    const crew = S.crew.map((c) => c.name).join();
+    for (let leg = 1; leg <= 2; leg++) {
+      const gate = { ...demoAt(1e6), engines: false }, from = S.t;
+      assert.equal(action(S)[0], "turn"); press(S, "turn");
+      assert.equal(S.stage, "turn");
+      const litter = S.turn.litter.length; let most = 0, full = 0;
+      assert.ok(litter > 20);
+      while (S.stage == "turn" && S.t - from < 7200) {
+        if (S.t - from >= given && !S.turn.next) nextFlight(S, { pax: 90 + leg, dep: "LFMN", from: "Nice", to: "London", number: `BA${leg}`, cargo: 500 });
+        step(S, 1, gate);
+        if (S.turn) { most = Math.max(most, S.turn.staff.length); full = Math.max(full, S.turn.trolleys); }
+        for (const p of [...S.crew, ...(S.turn?.staff || [])]) assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
+      }
+      console.log(layout, service, "leg", leg, "turnaround", ((S.t - from) / 60).toFixed(1), "min, trolleys", full, "helpers", most);
+      assert.equal(S.stage, "waiting"); assert.equal(S.turn, null);
+      assert.ok(S.t - from > 6 * 60 && S.t - from < 55 * 60);
+      assert.equal(S.people.length, 90 + leg); assert.ok(S.people.every((p) => p.st == "out")); assert.equal(S.crew.map((c) => c.name).join(), crew);
+      assert.equal(full, service == "budget" ? 5 : 11);
+      assert.ok(!S.door["1R"] && !S.door["4R"] && !S.flown && !S.done.length);
+      // and off again
+      press(S, "board");
+      for (let i = 0; S.stage != "ready" && i < 7200; i++) step(S, 1, demoAt(0));
+      assert.equal(summary(S).on, 90 + leg);
+      const seen = new Set();
+      for (let m = 0; S.stage != "empty" && m < 200; m += 1 / 60) { step(S, 1, demoAt(m, 95)); seen.add(S.stage); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); }
+      assert.ok(["taxi", "climb", "cruise", "descent", "leaving", "empty"].every((x) => seen.has(x)), [...seen].join());
+      assert.ok(S.done.length && S.log.every((x) => !/undefined|NaN/.test(x.text)));
+    }
+  }
+  // moved off in the middle of it
+  const { S } = fly({ seed: 3, pax: 80 }, 95); press(S, "turn"); for (let i = 0; i < 100; i++) step(S, 1, demoAt(1e6));
+  step(S, 1, demoAt(5)); assert.equal(S.stage, "turn", "not without a flight");
+  nextFlight(S, { pax: 70, to: "Rome" }); step(S, 1, demoAt(5));
+  assert.equal(S.stage, "taxi"); assert.equal(summary(S).on, 70); assert.equal(S.hold.st, "stowed");
 });

@@ -5,24 +5,25 @@ import { AISLE, layout } from "./layout.js";
 import { load, startLoading, stepHold } from "./hold.js";
 import { BRIEF, diaries, likes, moments, PASTIMES, personality, QUIET, roams, words } from "./personality.js";
 import { ALCOHOL, dry, menuFrom } from "./menus.js";
+import { beginTurn, endTurn, turnDone, turnStep } from "./turnaround.js";
 import { between, crewOf, passengers, pick, rnd } from "./people.js";
 
-export const VERSION = 8;
+export const VERSION = 9;
 export const STAGES = {
   waiting: "Before boarding", boarding: "Boarding", ready: "Boarding complete", taxi: "Taxiing out", takeoff: "Taking off", climb: "Climbing",
-  cruise: "Cruising", descent: "Descending", approach: "On approach", taxiin: "Taxiing in", parked: "Parked", leaving: "Disembarking", empty: "Everyone is off",
+  cruise: "Cruising", descent: "Descending", approach: "On approach", taxiin: "Taxiing in", parked: "Parked", leaving: "Disembarking", empty: "Everyone is off", turn: "Turnaround",
 };
 const UP = ["climb", "cruise", "descent", "approach"], MIN = 60;
 const layouts = {};
 export const L_ = (S) => (layouts[S.cfg.layout] ||= layout(S.cfg.layout));
 const seatOf = (S, p) => L_(S).byId[p.seat];
 const legs = (s) => s.x - 29;
-const say = (S, text, k = "") => { S.log.unshift({ t: S.now, text, k }); if (S.log.length > 400) S.log.length = 400; };
+export const say = (S, text, k = "") => { S.log.unshift({ t: S.now, text, k }); if (S.log.length > 400) S.log.length = 400; };
 const pa = (S, title, text) => { S.said = { title, text, at: S.t }; S.events.push({ title, text }); say(S, title, "pa"); };
 const cheer = (p, by, why) => { p.mood = Math.max(0, Math.min(100, p.mood + by)); if (why && Math.abs(by) >= 1) p.why = why; };
 export const aboard = (S) => S.people.filter((p) => !["out", "gone"].includes(p.st));
 const seated = (p) => p.st == "seat";
-const free = (c) => !c.cart && !c.ops.length && !c.path.length;
+export const free = (c) => !c.cart && !c.ops.length && !c.path.length;
 
 export function create(cfg, now = Date.now()) {
   const S = { v: VERSION, seed: cfg.seed ?? (Math.random() * 2 ** 31) | 0, t: 0, now, cfg: { layout: "ba", pax: 150, quick: false, both: false, service: "full", ...cfg }, stage: "waiting", log: [], events: [], calls: [],
@@ -75,6 +76,7 @@ export function press(S, what) {
     if (startLoading(S)) say(S, "The bags are being loaded");
   } else if (what == "load") { if (startLoading(S)) say(S, "Loading of the hold has started", "you"); }
   else if (what == "seats" && !S.called) { S.called = S.t; pa(S, "Cabin crew, seats for takeoff", "Cabin crew, seats for takeoff."); }
+  else if (what == "turn" && S.stage == "empty") beginTurn(S);
   else if (what == "release") release(S);
   else if (/^m\d+$/.test(what)) landingCall(S, +what.slice(1));
   else if (what == "clear" && S.stage == "parked" && !S.belts) {
@@ -83,6 +85,18 @@ export function press(S, what) {
     if (S.cfg.both) S.door["4L"] = true;
     say(S, "Cleared to disembark", "you");
   }
+}
+// The next flight of the same aircraft and crew, during a turnaround: its passengers and bags take the place of the last ones
+export function nextFlight(S, cfg) {
+  if (S.stage != "turn") return;
+  const { crew, log, now, t, turn, door, belts, events } = S, N = create({ ...S.cfg, ...cfg, layout: S.cfg.layout, seed: (S.seed ^ 0x5bd1e995) >>> 1 }, now);
+  // (the hold may still have the last flight's bags in it, whose owners have gone)
+  const old = turn.next && !turn.hold ? { st: "off", items: [], doors: {} } : S.hold;
+  if (!turn.next) for (const x of old.items) delete x.who;
+  for (const k in S) delete S[k];
+  Object.assign(S, N, { crew, log, now, t, turn, door, belts, events, stage: "turn", hold: old });
+  Object.assign(turn, { next: true, hold: N.hold });
+  say(S, `Next flight${S.cfg.number ? ` ${S.cfg.number}` : ""}${S.cfg.to ? ` to ${S.cfg.to}` : ""}: ${S.people.length} passengers`, "you");
 }
 export const switchBelts = (S, on) => { S.hand = on; S.byCall = false; };
 
@@ -349,9 +363,9 @@ function goBack(S, p) {
 
 // ---------- the crew ----------
 const crew = (S, id) => S.crew.find((c) => c.id == id);
-function task(c, job, ops) { c.job = job; c.ops = ops; c.path = []; }
-const go = (x, y = AISLE, speed = 80) => ({ go: [x, y], speed });
-const wait = (s, act, item = "", rot = null) => ({ wait: s, act, item, rot });
+export function task(c, job, ops) { c.job = job; c.ops = ops; c.path = []; }
+export const go = (x, y = AISLE, speed = 80) => ({ go: [x, y], speed });
+export const wait = (s, act, item = "", rot = null) => ({ wait: s, act, item, rot });
 function ops(S, c, dt) {
   if (c.cart) return;
   if (c.path.length) { walk(c, dt, c.speed || 80); return; }
@@ -364,18 +378,23 @@ function ops(S, c, dt) {
     c.speed = o.speed;
     c.path = [...(Math.abs(c.y - AISLE) > 2 && Math.abs(c.x - x) > 30 ? [[c.x, AISLE]] : []), ...(Math.abs(y - AISLE) > 2 && Math.abs(c.x - x) > 2 ? [[x, AISLE]] : []), [x, y]];
     c.ops.shift();
+  } else if (o.walk) {
+    c.act = o.act; c.item = o.item || ""; c.speed = 65;
+    c.path = o.walk.map((x) => [...x]);
+    c.ops.shift();
   } else if (o.wait != null) {
     c.act = o.act; c.item = o.item;
     if (o.rot != null) c.rot = o.rot;
     if ((o.wait -= dt) <= 0) c.ops.shift();
   } else if (o.done) {
     c.ops.shift();
+    if (["row", "trolley", "checked", "off"].includes(o.done)) turnDone(S, c, o);
     if (o.done == "call") answer(S, c, o.id);
     if (o.done == "calm") cheer(S.people[+o.id.slice(1)], 9, `${c.name.split(" ")[0]} from the crew was reassuring`);
   }
 }
 const zones = (S) => { const R = L_(S).rows, at = (k) => R[Math.floor(k * (R.length - 1))].x - 28; return { cc1: [at(0), at(0.24)], cc2: [at(0.25), at(0.49)], cc3: [at(0.5), at(0.74)], cc4: [at(0.75), at(1)] }; };
-function sweepOps(S, c, act, speed = 38) {
+export function sweepOps(S, c, act, speed = 38) {
   const [a, b] = zones(S)[c.id], near = Math.abs(c.x - a) < Math.abs(c.x - b);
   return [go(near ? a : b), { ...go(near ? b : a, AISLE, speed), act }];
 }
@@ -660,14 +679,15 @@ function stageFrom(S, env) {
   let to = was;
   if (["climb", "cruise", "descent", "approach"].includes(p)) to = p;
   else if (p == "takeoff" && !S.flown) to = "takeoff";
-  else if (p == "taxi" && !S.flown && ["waiting", "boarding", "ready", "takeoff"].includes(was)) to = "taxi";
+  else if (p == "taxi" && !S.flown && (["waiting", "boarding", "ready", "takeoff"].includes(was) || (was == "turn" && S.turn.next))) to = "taxi";
   else if (p == "landed" && S.flown && UP.includes(was)) to = "taxiin";
   else if ((p == "parked" || p == "gate") && S.flown && [...UP, "taxiin"].includes(was)) to = "parked";
   // (once down it stays down, and an empty cabin stays empty)
-  if (["parked", "leaving", "empty"].includes(was)) to = was;
+  if (["parked", "leaving", "empty"].includes(was) || (was == "turn" && !S.turn.next)) to = was;
   if (to == "approach" && S.stage == "climb") to = "climb";
   if (to == was) return;
-  if (["waiting", "boarding"].includes(was)) {
+  if (was == "turn") endTurn(S);
+  if (["waiting", "boarding", "turn"].includes(was)) {
     if (was == "boarding" && S.t > 0) say(S, "The aircraft is moving, so everyone is hurried into their seats");
     settle(S);
   }
@@ -744,7 +764,7 @@ function tick(S, dt, env) {
   S.dark = Boolean(env.dark);
   S.hour = env.hour ?? 12;
   S.low = UP.includes(S.stage) && env.agl < 10000;
-  const auto = env.belts ?? !(S.stage == "cruise" || (["climb", "descent"].includes(S.stage) && env.agl > 10000) || (["parked", "leaving", "empty"].includes(S.stage) && S.stage != "parked"));
+  const auto = env.belts ?? !(S.stage == "cruise" || (["climb", "descent"].includes(S.stage) && env.agl > 10000) || (["leaving", "empty", "turn"].includes(S.stage)));
   S.toGo = env.toGo;
   S.total = env.total;
   // (the sign put on by the 20 minute call follows X-Plane again once that has it on too)
@@ -755,7 +775,7 @@ function tick(S, dt, env) {
   weather(S, dt, env);
 
   if (S.stage == "boarding") boarding(S, dt);
-  stepHold(S, dt, (text, k) => say(S, text, k), { moving: !["waiting", "boarding", "ready", "parked", "leaving", "empty"].includes(S.stage), parked: ["parked", "leaving", "empty"].includes(S.stage) && !env.engines });
+  stepHold(S, dt, (text, k) => say(S, text, k), { moving: !["waiting", "boarding", "ready", "parked", "leaving", "empty", "turn"].includes(S.stage), parked: (["parked", "leaving", "empty"].includes(S.stage) || (S.stage == "turn" && !(S.turn.next && !S.turn.hold))) && !env.engines });
   if (S.stage == "ready" && S.shut && S.t > S.shut && S.door["1L"]) { S.door = {}; say(S, "Doors closed"); }
   // the safety demonstration, then the check, once they are on their way
   if (S.stage == "taxi" || (S.stage == "ready" && env.engines && !S.door["1L"])) {
@@ -794,8 +814,9 @@ function tick(S, dt, env) {
       leaving(S, dt);
     }
   }
+  if (S.stage == "turn") { turnStep(S, dt); for (const c of [...(S.turn?.staff || [])]) ops(S, c, dt); }
   if (S.stage == "empty") for (const c of S.crew) if (free(c) && c.job == "tidy") task(c, "rest", [go(L_(S).jumps[c.id].x, L_(S).jumps[c.id].y), wait(1e9, "Finished, and having a sit down", "sit", 0)]);
-  if (!["parked", "leaving", "empty"].includes(S.stage)) for (const p of S.people) if (seated(p)) sitting(S, p, dt, env);
+  if (!["parked", "leaving", "empty", "turn"].includes(S.stage)) for (const p of S.people) if (seated(p)) sitting(S, p, dt, env);
   walkers(S, dt);
   for (const c of S.crew) ops(S, c, dt);
   diaries(S);
@@ -819,5 +840,6 @@ export function action(S) {
   if (["climb", "cruise"].includes(S.stage) && !S.free) return ["release", "Release the cabin crew", "The crew are belted in"];
   if (due(S) && !(due(S) == 10 && S.sat)) return ["m" + due(S), CALL[due(S)][0], CALL[due(S)][1]];
   if (S.stage == "parked") return S.belts ? [null, "", "Parked. Switch the seatbelt sign off, then clear everyone to disembark"] : ["clear", "Clear to disembark", "Seatbelt sign off"];
+  if (S.stage == "empty") return ["turn", "Start a turnaround", ""];
   return null;
 }

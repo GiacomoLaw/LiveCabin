@@ -10,6 +10,8 @@ On the way in, the buttons beside **Minutes to landing** make the pilot's calls:
 
 It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
 
+When everyone is off, **Start a turnaround** carries on with the same aircraft and crew: the cabin is cleaned (by the crew themselves on a budget airline), a catering truck changes the trolleys at both galleys, the water and toilets are seen to, the old bags come off and the new ones go on, and the crew check it all. **Import from SimBrief** fills in the next flight in one press, once its plan leaves from where the aircraft is. It is optional: **New flight** starts afresh.
+
 ## Using it
 
 1. Download `LiveCabin.exe` from the [latest release](../../releases/latest), put it in a folder of your own such as Documents, and run it. It is not signed, so Windows SmartScreen may warn the first time: More info, then Run anyway.

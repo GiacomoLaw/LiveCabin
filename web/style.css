@@ -55,3 +55,7 @@ body::before { content: ""; flex: none; height: 5px; background: linear-gradient
 @media (max-height: 430px) { #log { display: none; } } @media (max-height: 340px) { #strip { display: none; } #facts { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
 #act .calls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } #act .calls button:disabled { opacity: .55; cursor: default; }
+/* the next flight, above the cabin during a turnaround */
+#next { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; padding: 7px 12px; background: var(--card); border-bottom: 1px solid var(--line); } #next .grow { flex: 1; min-width: 160px; } #next form { flex: 1; display: grid; gap: 7px; }
+#next .row { display: flex; gap: 7px 9px; flex-wrap: wrap; align-items: end; } #next .row > b { align-self: center; } #next label { position: relative; display: grid; gap: 2px; color: var(--mute); font-size: 12px; flex: 1 1 96px; }
+#next input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; color: var(--fg); font-size: 14px; } #next .row > input { flex: 1; min-width: 150px; width: auto; } #next .hint { margin: 0; font-size: 13px; } #next .hint:empty { display: none; } #next .found { top: 50px; min-width: 260px; }
