@@ -2,6 +2,8 @@
 
 A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. The airline can be full service, with food and drinks included, or budget, where they are for sale and most people go without or bring their own. What is served depends on the airport it leaves from and the time of day.
 
+**Speed** makes boarding, disembarking and the bags go 5 or 20 times faster, and **Finish boarding** does it all at once. The rest of the flight keeps to X-Plane's time.
+
 While boarding, whoever has a cabin bag stops in the aisle to put it in the overhead bin, or walks on to one with room when theirs is full.
 
 On the way in, the buttons beside **Minutes to landing** make the pilot's calls: **40**, the crew finish the service, and passengers hear that the seatbelt sign will be on in 20 minutes, so those who need the toilet go before then; **20**, the sign is on, everyone sits down, seats go up and tables away, and the crew check the cabin; **10**, the crew sit down. Without them the crew do it themselves, a little later.

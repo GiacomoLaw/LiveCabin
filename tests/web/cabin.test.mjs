@@ -1,7 +1,7 @@
 // Whole flights, a second at a time, with every kind of cabin.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { action, create, menuOf, press, settle, STAGES, step, summary } from "../../web/js/cabin.js";
+import { action, create, menuOf, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { ALCOHOL, dry, kitchen, menuFrom } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
 import { layout } from "../../web/js/layout.js";
@@ -253,4 +253,21 @@ test("whoever has a cabin bag stops to put it in a bin with room, and nobody wai
   let long = 0, n = 0, gone = new Set();
   fly({ seed: 6, pax: 170, layout: "eco" }, 95, (S) => { if (["climb", "cruise", "descent"].includes(S.stage)) { n++; if (summary(S).queue > 3) long++; for (const p of S.people) if (p.st == "lav") gone.add(p.id); } });
   assert.ok(long < n * 0.15 && gone.size > 8 && gone.size < 60, `${long} of ${n} s, ${gone.size} went`);
+});
+
+test("a flight kept by an older version carries on in this one, with the same people doing the same things", () => {
+  const S = create({ seed: 8, pax: 140, to: "Nice" }, 0);
+  for (const [min, secured] of [[30, false], [60, false], [89, true]]) {
+    for (let m = min - 3; m < min; m += 1 / 60) { step(S, 1, demoAt(m)); const a = action(S); if (secured && a?.[0]) press(S, a[0]); }
+    // (as it was in 1.0.0, before anybody had a personality)
+    const old = JSON.parse(JSON.stringify(S)); old.v = 4;
+    for (const k of ["told", "bins", "toGo", "total", "byCall", "lastBag"]) delete old[k];
+    delete old.cfg.service;
+    for (const p of old.people) for (const k of ["trait", "job", "trip", "diary", "times", "tray", "rec", "tilt", "bin", "stow", "rush", "brief"]) delete p[k];
+    const R = resume(old), seen = (X) => X.people.map((p) => [p.name, p.seat, p.st, p.act, p.mood, p.x, p.y]);
+    assert.ok(R); assert.deepEqual(seen(R), seen(S)); assert.deepEqual(R.log, S.log); assert.equal(R.stage, S.stage);
+    for (let m = min; m < min + 5; m += 1 / 60) step(R, 1, demoAt(m));
+    for (const p of R.people) assert.ok(!/undefined/.test(about(R, p) + mind(R, p)));
+  }
+  assert.equal(resume({ v: 1, people: 3 }), null);
 });

@@ -1,7 +1,7 @@
 // The window: setting up a flight, reading X-Plane from the app every two seconds, and the cabin on the screen.
 import { AISLE, FIRST, layout, LAYOUTS } from "./layout.js";
 import { about, mind } from "./personality.js";
-import { AIRLINES, action, calls, callText, create, L_, press, STAGES, step, summary, switchBelts, VERSION } from "./cabin.js";
+import { AIRLINES, action, calls, callText, create, L_, press, resume, STAGES, step, summary, switchBelts } from "./cabin.js";
 import { demoAt, distance, flightTime, fromSim } from "./feed.js";
 import { BOUNDS, draw } from "./draw.js";
 import { COMPS, LOADS, weights, whereIs } from "./hold.js";
@@ -37,6 +37,16 @@ function current(dt) {
 }
 
 // ---------- the clock ----------
+// At the gate, boarding, getting off and the bags can go by faster, or be done at once. It is back to normal once they are finished or
+// the aircraft moves
+let fast = 1;
+const atGate = () => S && !demo && ["waiting", "boarding", "ready", "parked", "leaving", "empty"].includes(S.stage) && (["boarding", "leaving"].includes(S.stage) || ["loading", "unloading"].includes(S.hold.st));
+function finish() {
+  const c = current(1);
+  for (let i = 0; c && i < 9000 && atGate(); i++) step(S, 1, (env = c[0]));
+  fast = 1;
+}
+const hurry = () => (!atGate() ? "" : `<span class="calls"><span class="mute">Speed</span>${[1, 5, 20].map((r) => `<button type="button" data-do="fast${r}" aria-pressed="${fast == r}">${r}×</button>`).join("")}<button type="button" data-do="finish">${{ boarding: "Finish boarding", leaving: "Everyone off now" }[S.stage] || (S.hold.st == "loading" ? "Finish loading" : "Finish unloading")}</button></span>`);
 function advance() {
   const now = performance.now(), dt = Math.min(120, (now - last) / 1000);
   last = now;
@@ -44,10 +54,17 @@ function advance() {
   const c = current(dt);
   if (!c) return;
   env = c[0];
-  step(S, dt * c[1], env);
+  if (!atGate()) fast = 1;
+  step(S, dt * c[1] * fast, env);
   for (const e of S.events.splice(0)) speak(e.text);
 }
-let shown = 0, keptAt = 0;
+let shown = 0, keptAt = 0, renewing = false;
+// the flight as it is now, for when the app is opened again. A demo is only kept through an update
+function keep(update = false) {
+  renewing ||= update; keptAt = Date.now();
+  if (S && (!demo || renewing)) store.set(KEPT, { S, flight, demo, at: keptAt });
+}
+addEventListener("pagehide", () => keep());
 // Drawn only as often as there is something to see: smoothly while it is dragged or zoomed, less so while people walk about, and a few
 // times a second otherwise. Not at all while the window is minimised or hidden.
 let touched = 0, away = false, stripAt = 0;
@@ -73,9 +90,8 @@ function pause() {
 setInterval(() => {
   if (!S) return;
   if (document.hidden || away) advance();
-  if (away) return;
-  panel();
-  if (Date.now() - keptAt > 10e3 && !demo) { keptAt = Date.now(); store.set(KEPT, { S, flight, at: keptAt }); }
+  if (Date.now() - keptAt > 10e3) keep();
+  if (!away) panel();
 }, 500);
 
 // ---------- sound ----------
@@ -188,7 +204,7 @@ function panel() {
   const a = action(S), q = summary(S), flying = ["climb", "cruise", "descent", "approach"].includes(S.stage), waits = !demo && !fresh() && !["waiting", "boarding", "ready", "leaving", "empty"].includes(S.stage);
   const note = waits ? "No reading from X-Plane, so the cabin is waiting" : a ? (/^m\d/.test(a[0]) ? `${a[0].slice(1)} minutes: ${a[2].toLowerCase()}` : a[2]) : S.stage == "empty" ? report(q) : S.rough ? "Rough air: the crew are belted in" : S.svc ? S.crew[0].act : S.secured && !S.sat ? "Cabin secure" : S.sat && flying ? "The crew are belted in" : S.stage == "boarding" ? `${q.on} of ${q.all} on board` : S.stage == "leaving" ? `${q.on} still on board` : "";
   const bags = S.stage == "waiting" && S.hold.st == "wait" && S.hold.items.length ? '<button type="button" data-do="load">Load the bags</button>' : "", g = weights(S), busy = ["loading", "unloading"].includes(S.hold.st) ? ` Bags ${S.hold.st == "loading" ? `loaded: ${g.n} of ${g.of}` : `off: ${g.of - g.n} of ${g.of}`}.` : "";
-  put("act", `<button type="button" class="belt${S.belts ? " on" : ""}" data-do="belt" aria-pressed="${S.belts}" title="Follows X-Plane until you switch it here">Seatbelts ${S.belts ? "on" : "off"}</button>${S.hand != null ? '<button type="button" data-do="auto" title="Follow X-Plane again">Automatic</button>' : ""}<span class="grow">${esc(note + (busy && note ? "." : "") + busy)}</span>${bags}${landing(a)}${a?.[0] && !/^m\d/.test(a[0]) ? `<button type="button" class="pri" data-do="${a[0]}">${a[1]}</button>` : ""}`);
+  put("act", `<button type="button" class="belt${S.belts ? " on" : ""}" data-do="belt" aria-pressed="${S.belts}" title="Follows X-Plane until you switch it here">Seatbelts ${S.belts ? "on" : "off"}</button>${S.hand != null ? '<button type="button" data-do="auto" title="Follow X-Plane again">Automatic</button>' : ""}<span class="grow">${esc(note + (busy && note ? "." : "") + busy)}</span>${bags}${hurry()}${landing(a)}${a?.[0] && !/^m\d/.test(a[0]) ? `<button type="button" class="pri" data-do="${a[0]}">${a[1]}</button>` : ""}`);
   put("facts", [["On board", q.on], ["Asleep", q.asleep], ["Eating or drinking", q.eating], ["Up", q.up], ["Lavatory queue", q.queue], ["Call bells", q.calls], ["Mood", q.mood + "%"], ["Lights", S.lights || "Bright"], ...(flying && env ? [["Lands in", mins(env.toGo)]] : [])].map(([k, v]) => `<span><span class="mute">${k}</span> <b>${v}</b></span>`).join(""));
   if (layer == "hold") {
     const g = weights(S), kg = (n) => `${Math.round(n).toLocaleString("en-GB")} kg`;
@@ -215,12 +231,14 @@ document.addEventListener("click", (e) => {
   if (!k) return;
   if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) speechSynthesis?.cancel(); }
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell(prefs.ontop ? "ontop" : "notontop"); }
-  else if (["check", "install"].includes(k)) { if (k == "install" && S && !demo) store.set(KEPT, { S, flight, at: Date.now() }); return tell(k); }
+  else if (["check", "install"].includes(k)) { if (k == "install") keep(true); return tell(k); }
   else if (k == "later") { update = { ...update, state: "idle" }; return updates(); }
   else if (k == "cabin" || k == "hold") { if (layer != k) { layer = k; picked = null; view.y = AISLE; view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true); } }
   else if (k == "belt") switchBelts(S, !S.belts);
   else if (k == "auto") switchBelts(S, null);
   else if (k == "unpick") picked = null;
+  else if (k == "finish") finish();
+  else if (k.startsWith("fast")) fast = +k.slice(4);
   else if (k.startsWith("rate")) demo.rate = +k.slice(4);
   else if (k == "new") {
     // (asked twice while people are on board)
@@ -330,7 +348,7 @@ function updates() {
   const words = { idle: "", checking: "Looking for a new version…", newest: "You have the newest version.", found: `Version ${esc(u.version)} is ready.${u.words ? ` ${esc(u.words)}` : ""}`, installing: "Updating. Live Cabin closes and opens again by itself…", failed: `${esc(u.words)}.` }[u.state] || "";
   put("update", `<span class="grow"><span class="mute">Live Cabin ${esc(u.current)}</span> ${words}</span>${u.state == "found" ? '<button type="button" class="pri" data-do="install">Update now</button><button type="button" data-do="later">Later</button>' : ""}${["idle", "newest", "failed"].includes(u.state) ? '<button type="button" data-do="check">Check for updates</button>' : ""}`);
 }
-shell?.addEventListener("message", (e) => { if (e.data?.update) { update = e.data.update; updates(); } });
+shell?.addEventListener("message", (e) => { if (e.data?.update) { update = e.data.update; if (update.state == "failed" && renewing) { renewing = false; if (demo) store.set(KEPT, null); } updates(); } });
 
 // ---------- the start ----------
 Object.assign(form, prefs.form);
@@ -338,8 +356,11 @@ pointers();
 tell(prefs.ontop ? "ontop" : "notontop");
 const kept = store.get(KEPT);
 fetch("airports.json").then((r) => r.json()).then((a) => { airports = a; nearest(); if (!S) hints(); }).catch(() => {});
-if (kept?.S?.v == VERSION && Date.now() - kept.at < 12 * 36e5) start(kept.flight, false, kept.S);
-else setup();
+if (kept?.S && Date.now() - kept.at < 12 * 36e5) {
+  // (should it not carry over from the version before, the same flight with a new cabin, which joins it wherever it is)
+  start(kept.flight, false, resume(kept.S));
+  if (kept.demo) { demo = { ...kept.demo, at: Date.now() }; store.set(KEPT, null); header(); }
+} else setup();
 pull(); setInterval(pull, 2000);
 tell("hello"); tell("look");
 turn();

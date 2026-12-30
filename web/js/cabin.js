@@ -42,6 +42,29 @@ export function create(cfg, now = Date.now()) {
   return S;
 }
 
+// A flight kept by another version of the app, made fit for this one, so an update in the middle of it changes nothing for those on board:
+// whatever is new since then is filled in, and all that was there stays. Nothing if it cannot be carried on.
+export function resume(kept) {
+  try {
+    const S = structuredClone(kept);
+    if (S.v == VERSION) return S;
+    const T = create({ ...S.cfg, seed: 1, pax: S.people.length }, S.now), fill = (to, from) => { for (const k in from) if (!(k in to)) to[k] = from[k]; };
+    fill(S.cfg, T.cfg);
+    if (S.people[0] && !S.people[0].trait) personality(S);
+    fill(S, T);
+    S.people.forEach((p, i) => fill(p, T.people[i]));
+    // (already being made ready for landing: not told again, and not sent round again)
+    if (S.secure && UP.includes(S.stage)) { S.told[40] ||= S.t; S.told[20] ||= S.t; if (S.checking) S.lastBag ||= S.t; }
+    if (S.sat && S.secure && UP.includes(S.stage)) S.told[10] ||= S.t;
+    S.v = VERSION;
+    // (tried out on a copy first)
+    const R = structuredClone(S);
+    for (let i = 0; i < 5; i++) step(R, 1, { phase: "", alt: 20000, agl: 20000, belts: S.belts, bump: 0, hour: S.hour ?? 12, toGo: S.toGo ?? 60, total: S.total ?? 95, now: S.now });
+    summary(R);
+    return S;
+  } catch { return null; }
+}
+
 // ---------- what can be pressed ----------
 export function press(S, what) {
   if (what == "board" && S.stage == "waiting") {
