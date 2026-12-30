@@ -126,7 +126,7 @@ public class Tests
     public async Task LinkKeepsTheLastReading()
     {
         var x = new FakeXPlane();
-        using var l = new Link(new XPlane(x));
+        using var l = new Link(new XPlane(x), false);
         await l.Once(DateTime.UtcNow);
         Assert.Contains("\"link\":\"on\"", l.ToJson(DateTime.UtcNow));
         Json.Parse(l.ToJson(DateTime.UtcNow));

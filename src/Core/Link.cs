@@ -14,10 +14,11 @@ namespace LiveCabin.Core
         string reading, state = "off";
         DateTime at;
 
-        public Link(XPlane xp = null)
+        // (run is off for the tests, which take each look themselves)
+        public Link(XPlane xp = null, bool run = true)
         {
             this.xp = xp ?? new XPlane();
-            Task.Run(Run);
+            if (run) Task.Run(Run);
         }
 
         async Task Run()
