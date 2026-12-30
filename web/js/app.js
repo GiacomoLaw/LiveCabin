@@ -48,16 +48,32 @@ function advance() {
   for (const e of S.events.splice(0)) speak(e.text);
 }
 let shown = 0, keptAt = 0;
-function frame(t) {
-  requestAnimationFrame(frame);
-  if (!S || t - shown < 48) return;
-  shown = t;
-  advance();
-  paint(t);
+// Drawn only as often as there is something to see: smoothly while it is dragged or zoomed, less so while people walk about, and a few
+// times a second otherwise. Not at all while the window is minimised or hidden.
+let touched = 0, away = false, stripAt = 0;
+for (const e of ["pointerdown", "pointermove", "wheel", "keydown", "resize"]) addEventListener(e, () => { if (touched < performance.now() - 200) { touched = performance.now(); clearTimeout(waiting); waiting = setTimeout(turn, 0); } }, { passive: true });
+shell?.addEventListener("message", (e) => { if (e.data && "away" in e.data) { away = e.data.away; turn(); } });
+let waiting = 0;
+function turn() {
+  clearTimeout(waiting);
+  if (away || document.hidden) return;
+  requestAnimationFrame((t) => {
+    if (S) { advance(); paint(t); }
+    clearTimeout(waiting);
+    waiting = setTimeout(turn, pause());
+  });
+}
+document.addEventListener("visibilitychange", turn);
+function pause() {
+  if (!S) return 500;
+  if (performance.now() - touched < 1500) return 33;
+  const half = $("view").clientWidth / 2 / view.k, moves = layer == "hold" ? Object.values(S.hold.doors).some(Boolean) : S.carts.length || [...S.people, ...S.crew].some((p) => p.path.length && Math.abs(p.x - view.x) < half);
+  return moves || view.settling ? 80 : 250;
 }
 setInterval(() => {
   if (!S) return;
-  if (document.hidden) advance();
+  if (document.hidden || away) advance();
+  if (away) return;
   panel();
   if (Date.now() - keptAt > 10e3 && !demo) { keptAt = Date.now(); store.set(KEPT, { S, flight, at: keptAt }); }
 }, 500);
@@ -75,7 +91,7 @@ function speak(text) {
 }
 
 // ---------- the drawing ----------
-function fit(c) { const d = devicePixelRatio || 1, w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width != w || c.height != h) { c.width = w; c.height = h; } }
+function fit(c) { const d = Math.min(1.5, devicePixelRatio || 1), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width != w || c.height != h) { c.width = w; c.height = h; } }
 const who = (id) => id && (S.crew.find((c) => c.id == id) || S.people.find((p) => p.id == id));
 const least = () => Math.max(0.12, Math.min($("view").clientWidth / (BOUNDS.x1 - BOUNDS.x0), $("view").clientHeight / 440));
 function hold() {
@@ -101,12 +117,16 @@ function interest() {
   return call ? [call.x, AISLE] : null;
 }
 function paint(t) {
+  // (the same pace of following however often it is drawn)
+  const ease = 1 - Math.exp(-Math.min(400, t - shown) / 1100), was = [view.x, view.y, view.k];
+  shown = t;
   const c = $("view"), s = $("strip");
   // wide enough for the loaders beside the aircraft while they are at work
-  if (view.follow && !view.own && layer == "hold") view.k += (c.clientHeight / (Object.values(S.hold.doors).some(Boolean) ? 660 : 430) - view.k) * 0.06;
-  if (view.follow) { const to = interest(); if (to) { view.x += (to[0] - view.x) * 0.035; view.y += (to[1] - view.y) * 0.035; } }
+  if (view.follow && !view.own && layer == "hold") view.k += (c.clientHeight / (Object.values(S.hold.doors).some(Boolean) ? 660 : 430) - view.k) * Math.min(1, ease * 1.7);
+  if (view.follow) { const to = interest(); if (to) { view.x += (to[0] - view.x) * ease; view.y += (to[1] - view.y) * ease; } }
   if (c.clientWidth) { fit(c); hold(); draw(c, S, view, { t, picked, layer }); }
-  if (s.clientWidth) { fit(s); const k = Math.min(s.clientWidth / (BOUNDS.x1 - BOUNDS.x0 + 40), s.clientHeight / 430), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (BOUNDS.x0 + BOUNDS.x1) / 2, y: AISLE, k }, { lod: true, layer, t, frame: { x0: Math.max(BOUNDS.x0, view.x - h), x1: Math.min(BOUNDS.x1, view.x + h) } }); }
+  view.settling = Math.abs(view.x - was[0]) + Math.abs(view.y - was[1]) + Math.abs(view.k - was[2]) * 100 > 0.6;
+  if (s.clientWidth && (t - stripAt > 300 || t - touched < 1500)) { stripAt = t; fit(s); const k = Math.min(s.clientWidth / (BOUNDS.x1 - BOUNDS.x0 + 40), s.clientHeight / 430), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (BOUNDS.x0 + BOUNDS.x1) / 2, y: AISLE, k }, { lod: true, layer, t, frame: { x0: Math.max(BOUNDS.x0, view.x - h), x1: Math.min(BOUNDS.x1, view.x + h) } }); }
 }
 const setFollow = (on) => { view.follow = on; if (on) view.own = false; $("follow").setAttribute("aria-pressed", on); };
 function pointers() {
@@ -246,7 +266,7 @@ function setup() {
     <label>To<input id="arr" value="${esc(form.arr?.icao || "")}" placeholder="ICAO code or city" /><span class="hint" id="arrh"></span></label>
     <label>Flight number<input id="number" value="${esc(form.number)}" maxlength="10" placeholder="Optional" /></label>
     <label>Passengers<input id="pax" type="number" min="1" max="${seats}" value="${Math.min(form.pax, seats)}" required /></label>
-    <label class="all">Layout<select id="layout">${Object.entries(LAYOUTS).map(([k, l]) => `<option value="${k}"${k == form.layout ? " selected" : ""}>${l.name}: ${layout(k).seats.length} seats${l.club ? `, Club in rows 1 to ${l.club}` : ""}</option>`).join("")}</select></label>
+    <label class="all">Layout<select id="layout">${Object.entries(LAYOUTS).map(([k, l]) => `<option value="${k}"${k == form.layout ? " selected" : ""}>${l.name}: ${layout(k).seats.length} seats${l.front ? `, ${l.front} in rows 1 to ${layout(k).ahead}` : ""}</option>`).join("")}</select></label>
     <label>Checked bags<input id="bags" type="number" min="0" max="280" value="${form.bags ?? ""}" placeholder="Worked out for you" /></label>
     <label>Cargo, kg<input id="cargo" type="number" min="0" max="5000" value="${form.cargo}" /></label>
     <label class="all">Hold<select id="load">${Object.entries(LOADS).map(([k, w]) => `<option value="${k}"${k == form.load ? " selected" : ""}>${w}</option>`).join("")}</select></label>
@@ -319,6 +339,6 @@ if (kept?.S?.v == VERSION && Date.now() - kept.at < 12 * 36e5) start(kept.flight
 else setup();
 pull(); setInterval(pull, 2000);
 tell("hello"); tell("look");
-requestAnimationFrame(frame);
+turn();
 // for tests
 window.livecabin = { get S() { return S; }, get demo() { return demo; }, get env() { return env; }, press: (k) => press(S, k), run(sec) { for (let i = 0; i < sec; i++) { const c = current(1 / (demo?.rate || 1)); if (c) step(S, 1, (env = c[0])); } } };

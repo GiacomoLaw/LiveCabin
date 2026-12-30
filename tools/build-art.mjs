@@ -10,8 +10,8 @@ globalThis.addEventListener ??= () => {};
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const { figure } = await load("js/cabin/cabinacts.js"), { DEFS } = await load("js/cabin/cabinart.js"), { galleyTop } = await load("js/cabin/galleywork.js");
 
-const SEATED = ["none", "belted", "rest", "talk", "window", "scroll", "message", "book", "magazine", "music", "handfilm", "laptop", "crossword", "draw", "eat", "eatgreens", "snack", "drink", "sip", "grip", "sick", "sleep", "controls", "listen", "yawn", "mobile", "tablet"],
-  STANDING = ["none", "walk", "stow", "check", "offer", "greet", "wave", "demo", "work", "prepare", "pour", "tea", "help", "collect", "coffee", "stock", "crate", "gather", "tidyup", "talk", "list"],
+const SEATED = ["none", "belted", "rest", "talk", "window", "scroll", "message", "book", "magazine", "music", "handfilm", "laptop", "crossword", "draw", "eat", "eatgreens", "snack", "drink", "sip", "grip", "sick", "sleep", "controls", "listen", "yawn", "mobile", "tablet", "podcast", "pictures", "sudoku", "journal", "notes", "papers", "lunchbox", "shoes", "cream", "stretch", "watch", "rummage", "brushhair", "makeup", "ears", "crumbs", "readaloud", "toycar", "stickers", "giggle"],
+  STANDING = ["none", "walk", "stow", "check", "offer", "greet", "wave", "demo", "work", "prepare", "pour", "tea", "help", "collect", "coffee", "stock", "crate", "gather", "tidyup", "talk", "list", "stretch"],
   SIDED = ["window", "stow"];
 // the movements, as places to fill in: how far along (0 to 1) each is decides the frame
 const GONE = ["leaf", "rise", "flash", "come"], TURNS = ["tilt", "sweep"], STILL = ["wide", "turnover", "stow", "upright", "spin", "press"];

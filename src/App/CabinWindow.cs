@@ -39,10 +39,10 @@ namespace LiveCabin
             {
                 try
                 {
-                    // the page goes on at full pace while X-Plane is in front of it
-                    var options = new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --autoplay-policy=no-user-gesture-required");
+                    var options = new CoreWebView2EnvironmentOptions(Performance.Browser);
                     var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "WebView2"), options);
                     await web.EnsureCoreWebView2Async(env);
+                    Performance.Watch(env);
                     var s = web.CoreWebView2.Settings;
                     s.AreDefaultContextMenusEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = false;
                     web.CoreWebView2.WebMessageReceived += (___, e) =>
@@ -68,6 +68,8 @@ namespace LiveCabin
                     try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { }
                 }
             };
+            // minimised, nothing is drawn
+            Resize += (_, __) => web.CoreWebView2?.PostWebMessageAsJson(WindowState == FormWindowState.Minimized ? "{\"away\":true}" : "{\"away\":false}");
             FormClosing += (_, __) => Keep();
         }
 

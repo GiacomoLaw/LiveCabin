@@ -9,13 +9,22 @@ namespace LiveCabin.Core
     // One look at the aircraft, in feet, knots and feet a minute
     public sealed class Sample
     {
-        public DateTime At;
+        public DateTime Time;
         public double Lat, Lon, AltFt, AglFt, GroundSpeedKt, VerticalSpeedFpm, G = 1;
         public int Rate = 1;
         public bool OnGround, EnginesRunning, Paused;
         // whether the seatbelt sign is lit; null where the aircraft does not say
         public bool? Belts;
         public DateTime? Clock;
+
+        // the same a little later
+        public Sample At(DateTime now)
+        {
+            var s = (Sample)MemberwiseClone();
+            if (Clock.HasValue) s.Clock = Clock.Value + (now - Time);
+            s.Time = now;
+            return s;
+        }
     }
 
     // X-Plane 12's own Web API on this PC (http://localhost:8086, on by default since 12.1.1), read as Deuterium Sim Link
@@ -146,17 +155,25 @@ namespace LiveCabin.Core
             }
         }
 
-        // One sample, or null while X-Plane has no flight loaded. Throws when X-Plane cannot be reached.
-        public async Task<Sample> Read(DateTime now)
+        // One sample, or null while X-Plane has no flight loaded. Throws when X-Plane cannot be reached. Given the last one (level in the
+        // cruise, where little changes), only the g-force and whether it is paused are asked for, and the rest is as it was.
+        public async Task<Sample> Read(DateTime now, Sample last = null)
         {
             try
             {
+                if (last != null && ids != null)
+                {
+                    var same = last.At(now);
+                    same.G = await Extra(Extras[0]).ConfigureAwait(false) ?? 1;
+                    same.Paused = Num(await Value(ids[Names[8]]).ConfigureAwait(false)) != 0;
+                    return same;
+                }
                 if (!await Lookup().ConfigureAwait(false)) return null;
                 var v = new object[Names.Length];
                 for (int i = 0; i < v.Length; i++) v[i] = await Value(ids[Names[i]]).ConfigureAwait(false);
                 var s = new Sample
                 {
-                    At = now, Lat = Num(v[0]), Lon = Num(v[1]), AltFt = Num(v[2]) * FtPerM, AglFt = Num(v[3]) * FtPerM, GroundSpeedKt = Num(v[4]) * KtPerMs,
+                    Time = now, Lat = Num(v[0]), Lon = Num(v[1]), AltFt = Num(v[2]) * FtPerM, AglFt = Num(v[3]) * FtPerM, GroundSpeedKt = Num(v[4]) * KtPerMs,
                     VerticalSpeedFpm = Num(v[5]), OnGround = Num(v[6]) != 0, EnginesRunning = v[7] is List<object> e ? e.Any(x => Num(x) != 0) : Num(v[7]) != 0, Paused = Num(v[8]) != 0,
                 };
                 s.G = await Extra(Extras[0]).ConfigureAwait(false) ?? 1;

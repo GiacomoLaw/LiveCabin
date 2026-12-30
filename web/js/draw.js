@@ -10,7 +10,7 @@ export const BOUNDS = { x0: -334, x1: LEN + 270, y0: -30, y1: W + 30 };
 const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
 // ---------- pictures ----------
-const kept = new Map(), MOST = 900;
+const kept = new Map(), MOST = 500;
 let making = 0, clock = 0;
 const queue = [];
 // a picture by its name; null until it is ready. svg() gives it, box is [x, y, wide, high] and px how fine it is
@@ -41,7 +41,8 @@ const put = (c, img, [x, y, w, h]) => c.drawImage(img, x, y, w, h);
 const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : want <= 1.1 ? 1.1 : want <= 1.8 ? 1.8 : want <= 2.6 ? 2.6 : 3.6; };
 
 // ---------- people ----------
-const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip" },
+const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip",
+  podcast: "podcast", pictures: "pictures", game: "mobile", sudoku: "sudoku", journal: "journal", study: "notes", plan: "tablet", papers: "papers", ownfood: "lunchbox", shoes: "shoes", cream: "cream", stretch: "stretch", watch: "watch", rummage: "rummage", brushhair: "brushhair", makeup: "makeup", ears: "ears", wipe: "crumbs", yawn: "yawn", readaloud: "readaloud", toycar: "toycar", stickers: "stickers", giggle: "giggle" },
   CREW = { serve: "offer", galley: "prepare", demo: "demo" };
 function pose(p) {
   if (p.crew) {
@@ -55,6 +56,7 @@ function pose(p) {
     if (/asked|wants|Looking after/.test(p.act)) return ["stand", "talk"];
     return ["stand", CREW[p.item] || (p.item == "galley" ? "work" : "none")];
   }
+  if (p.st == "roam" && !p.path.length) return ["stand", /locker/.test(p.act) ? "stow" : /talk|water/.test(p.act) ? "talk" : "stretch", p.rot == 90 ? 1 : -1];
   if (p.st != "seat") return p.st == "stow" || (p.st == "stand" && /bag/.test(p.act)) ? ["stand", "stow", p.y > AISLE || p.id.charCodeAt(1) % 2 ? 1 : -1] : ["stand", p.path.length ? "walk" : "none"];
   if (p.sick) return ["seat", "sick"];
   if (p.child && p.k == "read") return ["seat", "draw"];
@@ -65,12 +67,12 @@ function pose(p) {
   if (p.k == "window") return ["seat", "window", p.y > AISLE ? -1 : 1];
   return ["seat", SEATED[p.k] || "belted"];
 }
-const TABLED = ["laptop", "crossword", "draw", "eat", "eatgreens", "snack"];
+const TABLED = ["laptop", "crossword", "sudoku", "journal", "papers", "stickers", "draw", "eat", "eatgreens", "snack"];
 const TABLE = '<rect x="17" y="-22" width="30" height="44" rx="4" class="cv-under"/><rect x="19" y="-20" width="26" height="40" rx="3" class="cv-table"/><path class="cv-joint" d="M21 0H43"/>',
   VEST = '<path d="M-9 -13H8M-9 13H8" stroke="#eef58a" stroke-width="4.500" stroke-linecap="round" fill="none"/>', HAT = '<circle cx="-1" r="11" fill="#f4f1ea" stroke="#0003"/><path d="M8 -7Q15 0 8 7Z" fill="#f4f1ea" stroke="#0003"/>',
   SCARF = '<path d="M6 -6L13 0L6 6Z" fill="#c9463d"/>';
 function figure(p, step) {
-  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.none.0.0`], amount = [0, 0.5, 1, 0.5][step], tray = k == "seat" && !p.crew && (TABLED.includes(item) || (p.have && item != "sleep")), size = p.child ? (p.age < 5 ? 0.72 : 0.84) : 1;
+  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], amount = [0, 0.5, 1, 0.5][step], tray = k == "seat" && !p.crew && (TABLED.includes(item) || (p.have && item != "sleep")), size = p.child ? (p.age < 5 ? 0.72 : 0.84) : 1;
   let s = `${f.legs}${tray ? TABLE : ""}${tray && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}${f.top}`;
   s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", p.top).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
   if (p.vest) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${VEST}`) + HAT;
@@ -80,7 +82,7 @@ function figure(p, step) {
 function person(c, p, t, px, close) {
   const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), walks = p.path.length > 0,
     // little movements, each at a pace of their own; everyone holds still while the cabin is seen from far off
-    step = walks ? Math.floor(t / 150 + n) % 4 : close && p.k != "sleep" ? Math.floor(t / (330 + (n % 5) * 90) + n) % 4 : 0, at = pose(p),
+    step = walks ? Math.floor(t / 150 + n) % 4 : close && p.k != "sleep" ? Math.floor(t / (750 + (n % 5) * 170) + n) % 4 : 0, at = pose(p),
     look = [at.join(), p.top, p.hair, p.skin, p.long, p.child ? (p.age < 5 ? 1 : 2) : 0, p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0].join("|"), key = `${look}|${step}|${px}`;
   const img = picture(key, () => figure(p, step), PLACE, px) || (p.last && kept.get(p.last)?.img);
   if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
@@ -232,8 +234,8 @@ for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.
   const night = { Low: 0.52, Dimmed: 0.42, Soft: 0.2 }[S.lights] || 0;
   if (night) { c.fillStyle = `rgba(10,20,40,${night})`; c.fillRect(0, 0, LEN, W); }
   for (const p of people) {
-    if (night && p.st == "seat" && ["read", "mag", "puzzle", "laptop", "film", "phone"].includes(p.k)) {
-      const x = p.x - 22, g = c.createRadialGradient(x, p.y, 2, x, p.y, 44), warm = ["read", "mag", "puzzle"].includes(p.k);
+    if (night && p.st == "seat" && ["read", "mag", "puzzle", "sudoku", "journal", "study", "papers", "laptop", "film", "phone", "game", "pictures", "plan"].includes(p.k)) {
+      const x = p.x - 22, g = c.createRadialGradient(x, p.y, 2, x, p.y, 44), warm = ["read", "mag", "puzzle", "sudoku", "journal", "study", "papers"].includes(p.k);
       g.addColorStop(0, warm ? "rgba(255,226,172,.42)" : "rgba(150,196,255,.32)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, p.y, 44, 0, TAU); c.fill();
     }
     if (p.call) { const g = c.createRadialGradient(p.x + 26, p.y, 1, p.x + 26, p.y, 17); g.addColorStop(0, "rgba(255,190,90,.9)"); g.addColorStop(1, "rgba(255,190,90,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x + 26, p.y, 17, 0, TAU); c.fill(); c.fillStyle = "#ffd48a"; c.beginPath(); c.arc(p.x + 26, p.y, 4.5 + Math.sin(t / 250), 0, TAU); c.fill(); }

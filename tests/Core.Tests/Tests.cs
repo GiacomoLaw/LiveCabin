@@ -20,8 +20,10 @@ public class Tests
             [XPlane.Names[6]] = "1", [XPlane.Names[7]] = "[0,0]", [XPlane.Names[8]] = "0", ["sim/time/zulu_time_sec"] = "43200.5", ["sim/time/local_date_days"] = "10", [XPlane.PlainBelts] = "1",
         };
         public bool Loaded = true;
+        public int Asked;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken c)
         {
+            Asked++;
             var path = q.RequestUri.AbsolutePath;
             var names = Values.Keys.ToList();
             if (path.EndsWith("/value")) return Answer("{\"data\":" + Values[names[int.Parse(path.Split('/')[4])]] + "}");
@@ -54,7 +56,7 @@ public class Tests
     }
 
     static Sample At(int sec, bool ground, double agl, double gs, double vs, bool engines = true, double g = 1) =>
-        new Sample { At = T0.AddSeconds(sec), Lat = 51, Lon = 0, AltFt = agl + 200, AglFt = agl, GroundSpeedKt = gs, VerticalSpeedFpm = vs, OnGround = ground, EnginesRunning = engines, G = g };
+        new Sample { Time = T0.AddSeconds(sec), Lat = 51, Lon = 0, AltFt = agl + 200, AglFt = agl, GroundSpeedKt = gs, VerticalSpeedFpm = vs, OnGround = ground, EnginesRunning = engines, G = g };
 
     [Fact]
     public void FollowsAFlight()
@@ -160,6 +162,40 @@ public class Tests
         bool said = false;
         try { await u.Newer("1.0.0"); } catch (System.IO.InvalidDataException) { said = true; }
         Assert.True(said);
+    }
+
+    [Fact]
+    public async Task AsksForLittleInTheCruise()
+    {
+        var x = new FakeXPlane();
+        x.Values["sim/flightmodel/forces/g_nrml"] = "1";
+        x.Values["sim/time/sim_speed"] = "1";
+        using var l = new Link(new XPlane(x), false);
+        var now = T0;
+        async Task<int> Minute()
+        {
+            int before = x.Asked;
+            for (int i = 0; i < 30; i++) await l.Once(now = now.AddSeconds(2));
+            return x.Asked - before;
+        }
+        await Minute();
+        int gate = await Minute();
+        x.Values[XPlane.Names[2]] = x.Values[XPlane.Names[3]] = "11000";
+        x.Values[XPlane.Names[4]] = "230";
+        x.Values[XPlane.Names[6]] = "0";
+        x.Values[XPlane.Names[7]] = "[1,1]";
+        await Minute();
+        int cruise = await Minute();
+        Console.WriteLine($"     {gate} requests a minute at the gate, {cruise} in the cruise");
+        Assert.True(cruise < gate / 2);
+        Assert.Contains("\"phase\":\"cruise\"", l.ToJson(now));
+        // rough air, a pause and the descent are still noticed
+        x.Values["sim/flightmodel/forces/g_nrml"] = "1.4";
+        for (int i = 0; i < 4; i++) await l.Once(now = now.AddSeconds(2));
+        Assert.False(l.ToJson(now).Contains("\"bump\":0,"));
+        x.Values[XPlane.Names[5]] = "-1500";
+        for (int i = 0; i < 12; i++) await l.Once(now = now.AddSeconds(2));
+        Assert.Contains("\"phase\":\"descent\"", l.ToJson(now));
     }
 
     [Fact]

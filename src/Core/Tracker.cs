@@ -19,7 +19,7 @@ namespace LiveCabin.Core
         public void Take(Sample s)
         {
             // set down somewhere else: another flight
-            if (Last != null && Math.Abs(s.Lat - Last.Lat) + Math.Abs(s.Lon - Last.Lon) > 0.25 * Math.Max(1, (s.At - Last.At).TotalSeconds / 30))
+            if (Last != null && Math.Abs(s.Lat - Last.Lat) + Math.Abs(s.Lon - Last.Lon) > 0.25 * Math.Max(1, (s.Time - Last.Time).TotalSeconds / 30))
             {
                 airborne = reachedCruise = false;
                 touch = 0;
@@ -65,6 +65,9 @@ namespace LiveCabin.Core
             // level on the way up or down is not the cruise, unless it stays low
             return "cruise";
         }
+
+        // Level and high up in the cruise, where only the g-force is worth asking for at every look
+        public bool Settled => Phase == "cruise" && Last != null && !Last.Paused && Last.AglFt > 10000 && Math.Abs(vs) < 150;
 
         // How far the g-force strays from its average: about 0.01 in smooth air
         public double Bump

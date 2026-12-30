@@ -1,6 +1,6 @@
 # Live Cabin
 
-A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with two layouts so far: British Airways (Club in rows 1 to 12) and full economy. It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
+A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
 
 ## Using it
 
@@ -30,6 +30,15 @@ To publish a version: raise `<Version>` in `src/App/App.csproj`, then on GitHub 
 - Windows 10 or 11, 64-bit. The window uses Microsoft's WebView2 Runtime, part of Windows 11 and most of Windows 10. Without it, the cabin opens in your browser.
 
 The seatbelt sign is read from `AirbusFBW/SeatBeltSignsOn` (ToLiss) where the aircraft has it, or else `sim/cockpit2/switches/fasten_seat_belts`. **The ToLiss name has not been tried with the real aircraft yet.** Without either, the sign goes by altitude.
+
+## Beside X-Plane
+
+It is made to leave X-Plane's frame rate alone:
+
+- It does not use the graphics card: the page is drawn by the processor, so the card and its memory stay X-Plane's.
+- It runs at the lowest priority and in Windows' efficiency mode, so it only gets the processor when nothing else wants it.
+- It draws only as often as there is something to see, and not at all while minimised.
+- It asks X-Plane for a few numbers every two seconds, and for much less in the cruise. Nothing is loaded into X-Plane.
 
 ## How it works
 

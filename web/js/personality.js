@@ -52,10 +52,34 @@ export const about = (S, p) => (p.crew ? `${p.years == 1 ? "First year" : `${p.y
 
 // how much more or less they do of each thing, for what they are like
 const LIKES = {
-  chatty: { talk: 3, music: 0.4 }, quiet: { read: 2, music: 1.6, talk: 0.3 }, sleeper: { sleep: 2.6 }, restless: { phone: 1.6, mag: 2, sleep: 0.3, read: 0.5 }, curious: { window: 3, mag: 1.5 }, organised: { puzzle: 2, laptop: 1.5, read: 1.4 },
+  chatty: { talk: 3, music: 0.4 }, quiet: { journal: 2, podcast: 1.6, read: 2, music: 1.6, talk: 0.3 }, sleeper: { sleep: 2.6 }, restless: { stretch: 4, shoes: 2, watch: 3, rummage: 2, phone: 1.6, mag: 2, sleep: 0.3, read: 0.5 }, curious: { window: 3, mag: 1.5 }, organised: { plan: 2.5, wipe: 4, sudoku: 2, puzzle: 2, laptop: 1.5, read: 1.4 },
   frequent: { sleep: 1.6, laptop: 1.5, window: 0.3 }, kind: { talk: 1.5 }, joker: { talk: 2.4, film: 1.3 }, first: { window: 5, sleep: 0.1 }, nervous: { sleep: 0.3, rest: 2.5, music: 1.6 }, excited: { window: 3, talk: 2, sleep: 0.3 }, shy: { talk: 0.4, read: 1.5 }, chatterbox: { talk: 3 }, dreamer: { window: 2, read: 1.6 },
 };
 export const likes = (p, k) => LIKES[p.trait]?.[k] ?? 1;
+
+// ---------- what there is to do ----------
+// [what, how likely, who and when]
+const flying = (S) => ["climb", "cruise", "descent", "approach"].includes(S.stage), adult = (p) => !p.child, calm = (p, S) => S.stage == "cruise";
+export const PASTIMES = [
+  ["read", 3], ["phone", 3.4], ["film", 3], ["music", 2.4], ["window", 2], ["sleep", 2], ["talk", 2], ["mag", 0.9], ["laptop", 2], ["puzzle", 0.7], ["rest", 1.6],
+  ["podcast", 1, adult], ["pictures", 0.7, adult], ["game", 1.2, (p) => p.age > 5 && p.age < 60], ["sudoku", 0.6, adult], ["journal", 0.6, adult], ["study", 6, (p) => p.job == "Student" || p.job == "Postgraduate"], ["plan", 0.8, (p) => adult(p) && p.kind != "work"], ["papers", 2.5, (p) => p.kind == "work"],
+  ["ownfood", 0.8, (p, S) => calm(p, S) && !p.have && (p.had.length == 0 || p.child)], ["shoes", 0.7, (p, S) => adult(p) && calm(p, S)], ["cream", 0.5, (p, S) => adult(p) && calm(p, S)], ["stretch", 0.8, (p, S) => adult(p) && calm(p, S)], ["watch", 0.6, adult], ["rummage", 0.8, (p, S) => calm(p, S) && p.age > 5],
+  ["brushhair", 0.5, (p, S) => adult(p) && p.long && S.stage == "descent"], ["makeup", 0.4, (p, S) => adult(p) && p.long && S.stage == "descent"], ["ears", 1.6, (p, S) => ["climb", "descent", "approach"].includes(S.stage)], ["wipe", 0.6, (p, S) => adult(p) && p.trait == "organised" && !flying(S)], ["yawn", 0.5],
+  ["readaloud", 5, (p, S) => adult(p) && p.kind == "family" && S.people.some((q) => q.group == p.group && q.child && q.age < 8)], ["toycar", 4, (p) => p.child && p.age > 1 && p.age < 8], ["stickers", 3, (p) => p.child && p.age > 2 && p.age < 9], ["giggle", 1.5, (p) => p.child && p.age > 3],
+];
+// those that take only a moment, from and to in seconds
+export const BRIEF = { shoes: [25, 60], cream: [30, 70], stretch: [20, 50], watch: [12, 25], rummage: [40, 110], brushhair: [40, 120], makeup: [90, 260], ears: [30, 90], wipe: [40, 90], yawn: [10, 20], giggle: [30, 90] };
+// what can be done with the belts on and the tables stowed
+export const QUIET = ["read", "phone", "music", "window", "sleep", "talk", "mag", "rest", "podcast", "pictures", "game", "watch", "ears", "wipe", "yawn", "readaloud", "giggle", "brushhair", "makeup"];
+// why somebody would leave their seat now, and where to: { going, there, secs, to, face }, or nothing
+export function roams(S, p, s, x) {
+  if (S.stage != "cruise" || rnd(S) > ({ restless: 0.14, sleeper: 0.01, nervous: 0.02 }[p.trait] ?? 0.045)) return null;
+  const friend = S.people.find((q) => q.group == p.group && q.st == "seat" && q.k != "sleep" && Math.abs(q.x - p.x) > 60), r = rnd(S);
+  if (friend && r < 0.4) return { going: `Going to see ${first(friend)} in ${friend.seat}`, there: `Leaning over to talk to ${first(friend)} in ${friend.seat}`, secs: between(S, 50, 160), to: [friend.x - 29, 185 + (friend.y > 185 ? 8 : -8)], face: friend.y > 185 ? 90 : 270 };
+  if (r < 0.62) { const what = pick(S, ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat"]); return { going: "Getting up", there: `Getting ${what} out of the locker`, secs: between(S, 22, 55), face: s.y > 185 ? 90 : 270 }; }
+  const aft = p.x > 1000;
+  return { going: "Going for a stretch", there: pick(S, [`Stretching their legs by the ${aft ? "aft" : "forward"} door`, "Asking the crew for some water", "Doing calf raises, a little self-consciously"]), secs: between(S, 60, 190), to: aft ? [between(S, 2505, 2550), pick(S, [150, 222])] : [between(S, 132, 160), pick(S, [160, 215])], face: aft ? 180 : 0 };
+}
 
 // ---------- what they are doing, in words ----------
 export function words(S, p, k, near) {
@@ -70,8 +94,32 @@ export function words(S, p, k, near) {
     if (k == "phone") return "Playing a game on a borrowed phone";
     if (k == "sleep") return mate ? "Asleep against the next seat" : "Fast asleep";
     if (k == "rest") return "Kicking their feet";
+    if (k == "mag") return "Looking at the pictures in the magazine";
   }
   switch (k) {
+    case "podcast": return say("Listening to a podcast about history", "Listening to a podcast, smiling now and then", "Learning a few phrases before landing", "Listening to an audiobook");
+    case "pictures": return say("Scrolling through holiday photos", "Deleting blurry photos", `Making an album of ${p.age > 60 ? "the grandchildren" : "last summer"}`);
+    case "game": return p.child ? "Playing a game on a tablet" : say("Playing chess against the phone", "One more level of a puzzle game", "Playing a card game on the phone");
+    case "sudoku": return say("Doing a sudoku in pen", "Rubbing out half a sudoku", "On the last few squares of a sudoku");
+    case "journal": return say("Writing a journal", "Writing postcards before arriving", "Making a list of gift ideas", "Sketching the person across the aisle");
+    case "study": return say("Revising for an exam", "Highlighting nearly every line", "Going through flash cards");
+    case "plan": return say(`Marking places to eat in ${to}`, "Reading the hotel's directions again", "Working out which train to catch", `Reading up on ${to}`);
+    case "papers": return say("Going through a contract", "Marking up a report", "Reading the minutes of the last meeting");
+    case "ownfood": return p.child ? say("Eating raisins one at a time", "Eating a banana") : say("Eating a sandwich from home", "Unwrapping a snack as quietly as possible", "Sharing a bag of sweets", "Peeling an orange");
+    case "shoes": return say("Slipping their shoes off", "Loosening their laces");
+    case "cream": return say("Putting on hand cream", "Putting on lip balm");
+    case "stretch": return say("Stretching their arms", "Rolling a stiff neck", "Circling their ankles, as the magazine says to");
+    case "watch": return say("Setting a watch to the time there", "Checking the time");
+    case "rummage": return say("Looking for a charger", "Looking for their glasses, which are on their head", "Digging out a pair of socks", "Looking for a pen");
+    case "brushhair": return "Brushing their hair before landing";
+    case "makeup": return "Touching up before landing";
+    case "ears": return say("Swallowing, with popping ears", "Sucking a sweet for their ears", "Trying to make their ears pop");
+    case "wipe": return "Wiping down the armrests";
+    case "yawn": return "Yawning";
+    case "readaloud": return "Reading a story aloud, with all the voices";
+    case "toycar": return "Driving a toy car along the armrest";
+    case "stickers": return "Putting stickers on everything in reach";
+    case "giggle": return "Giggling at nothing in particular";
     case "read": return p.times.read > 3 ? `Nearly at the end of ${p.book}` : `Reading ${p.book}`;
     case "film": return `Watching ${p.show}`;
     case "window": return p.trait == "first" ? (ground ? "Filming the tarmac for everyone at home" : "Cannot stop looking out of the window") : ground ? say("Watching the bags go by", "Watching a plane being pushed back", "Watching the wing") : S.stage == "climb" ? say("Watching the airport get smaller", "Trying to spot home") : S.stage == "cruise" ? (S.dark ? say("Looking at the lights far below", "Looking at the stars") : say("Watching the clouds", "Working out where we are", "Taking a photo of the wing")) : say(`Looking for ${to} out of the window`, "Watching the flaps come out");
@@ -92,6 +140,7 @@ export function words(S, p, k, near) {
 // what is on their mind, for the card of whoever is picked
 export function mind(S, p) {
   if (p.st == "gone" || p.k == "sleep") return "";
+  if (p.k == "yawn") return S.hour < 10 ? "That alarm was far too early." : "Could fall asleep right here.";
   if (p.crew) return "";
   if (p.sick) return "Really hoping this settles down.";
   if (p.scared > 0) return p.trait == "nervous" ? "This is exactly what they were dreading." : "That was a bump.";

@@ -35,7 +35,7 @@ namespace LiveCabin
                     return;
                 }
                 // X-Plane always comes first for the processor
-                try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal; } catch (Exception) { }
+                Performance.StayOutOfTheWay(Process.GetCurrentProcess());
                 using (var link = new Link())
                 using (var server = new Server(Page, () => link.ToJson(DateTime.UtcNow)))
                 {

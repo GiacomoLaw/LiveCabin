@@ -32,20 +32,21 @@ export function fly(cfg, total, look = () => {}, calls = true) {
 }
 
 test("the cabin is that of the seat map, with no seat on top of another", () => {
-  for (const [id, n] of [["ba", 156], ["eco", 180]]) {
+  for (const [id, n] of [["ba", 156], ["eco", 180], ["saa", 138]]) {
     const L = layout(id);
     assert.equal(L.seats.length, n);
     assert.equal(new Set(L.seats.map((s) => s.id)).size, n);
     assert.equal(Boolean(L.byId["1B"]), id == "eco");
-    assert.ok(L.byId["13E"] && L.byId["30F"] && !L.byId["31A"]);
-    assert.deepEqual(L.rows.filter((r) => r.exit).map((r) => r.n), [11, 12]);
+    assert.ok(L.byId["15E"] && L.byId["30F"] && !L.byId["31A"]);
+    assert.deepEqual(L.rows.filter((r) => r.exit).map((r) => r.n), id == "saa" ? [12, 14] : [11, 12]);
+    if (id == "saa") { assert.equal(L.seats.filter((s) => s.cls == "biz").length, 24); assert.ok(!L.byId["1B"] && !L.byId["7A"] && !L.byId["13C"] && L.byId["11B"]); }
     for (const a of L.seats) for (const b of L.seats) if (a != b) assert.ok(Math.abs(a.x - b.x) > 60 || Math.abs(a.y - b.y) > 45, `${a.id} ${b.id}`);
-    assert.ok(L.lastX + 38 < L.doors.find((d) => d.id == "4L").x - 41, "clear of the aft doors");
+    assert.ok(L.lastX + 38 < (L.back == "classic" ? L.lavs[1].x : L.doors.find((d) => d.id == "4L").x - 41), "clear of what is behind");
   }
 });
 
 test("a full flight goes through every stage, and everyone gets on, is served, and gets off", () => {
-  for (const [cfg, total] of [[{ pax: 180, layout: "eco" }, 95], [{ pax: 150, layout: "ba", both: true }, 210], [{ pax: 120, layout: "ba", quick: true, load: "uld", cargo: 2500 }, 320]]) {
+  for (const [cfg, total] of [[{ pax: 138, layout: "saa", both: true }, 130], [{ pax: 180, layout: "eco" }, 95], [{ pax: 150, layout: "ba", both: true }, 210], [{ pax: 120, layout: "ba", quick: true, load: "uld", cargo: 2500 }, 320]]) {
     const seats = new Map();
     const { S, seen } = fly(cfg, total, (S) => {
       if (S.t % 30) return;
@@ -146,6 +147,22 @@ test("everyone is somebody, and things happen between them that make sense", () 
     assert.ok(JSON.stringify(S).length < 6e5, "small enough to keep");
   }
   assert.ok(seen.size >= 5);
+}
+);
+
+test("people get up for a reason and go back, and the food suits the hour", () => {
+  for (const layout of ["ba", "saa", "eco"]) {
+    const S = create({ seed: 12, pax: 130, layout, to: "Durban" }, 0), at = (hour, more) => ({ ...demoAt(45), belts: false, toGo: 300, total: 400, hour, ...more });
+    step(S, 1, at(8));
+    const up = new Set(), had = new Set();
+    for (let i = 0; i < 9000; i++) { step(S, 1, at(8)); for (const p of S.people) if (p.st == "roam" && !p.path.length) up.add(p.act.replace(/ (to talk to|a |some ).*/, "")); }
+    for (const p of S.people) for (const x of p.had) had.add(x);
+    assert.ok(up.size >= 2, `${layout}: ${[...up]}`);
+    assert.ok(had.has("a cooked breakfast") || had.has("an omelette with tomatoes"), [...had].join());
+    assert.ok(!had.has("beef stew with mash") && !had.has("a gin and tonic"));
+    for (let i = 0; i < 400; i++) step(S, 1, at(8, { belts: true }));
+    assert.equal(S.people.filter((p) => p.st != "seat").length, 0, "all back with the sign on");
+  }
 });
 
 test("the state can be kept and carried on, and a sim reading is understood", () => {

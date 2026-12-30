@@ -13,6 +13,7 @@ namespace LiveCabin.Core
         Tracker tracker = new Tracker();
         string reading, state = "off";
         DateTime at;
+        int looks;
 
         // (run is off for the tests, which take each look themselves)
         public Link(XPlane xp = null, bool run = true)
@@ -35,7 +36,9 @@ namespace LiveCabin.Core
         {
             try
             {
-                var s = await xp.Read(now).ConfigureAwait(false);
+                // in a settled cruise everything is asked for at every fourth look only
+                bool all = !tracker.Settled || ++looks % 4 == 0;
+                var s = await xp.Read(now, all ? null : tracker.Last).ConfigureAwait(false);
                 lock (gate)
                 {
                     if (s == null) { state = "loading"; return true; }
