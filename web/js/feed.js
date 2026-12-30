@@ -21,7 +21,7 @@ export function fromSim(r, flight, now = Date.now()) {
     pace = r.phase == "climb" ? Math.max(r.gs, 420) : r.gs > 120 ? r.gs : 400, toGo = air ? Math.max(1, (left / Math.max(pace, 160)) * 60 + (left > 40 ? 6 : 2)) : total,
     clock = r.clock || now;
   return { phase: r.phase, alt: r.alt, agl: r.agl, gs: r.gs, vs: r.vs, belts: r.belts ?? null, bump: r.bump || 0, engines: r.engines, touch: r.touch || 0,
-    dark: r.lat == null ? false : sunHeight(clock, r.lat, r.lon) < -3, toGo, total, left, now: clock };
+    dark: r.lat == null ? false : sunHeight(clock, r.lat, r.lon) < -3, toGo, total, left, now: clock, hour: (((clock / 36e5) % 24) + (r.lon || 0) / 15 + 24) % 24 };
 }
 
 // ---------- the demo flight ----------
@@ -35,5 +35,5 @@ export function demoAt(min, total = 95, at = 0) {
     k = Math.min(1, (min - a[0]) / Math.max(0.01, b[0] - a[0])), alt = b[0] > 1e8 ? 0 : a[2] + (b[2] - a[2]) * k, up = min >= t0 && min < t0 + total,
     into = min - t0 - 17, rough = up && into > cruise * 0.55 && into < cruise * 0.55 + 4;
   return { phase: a[1], alt, agl: alt, gs: a[3] + (b[0] > 1e8 ? 0 : (b[3] - a[3]) * k), vs: 0, engines: min > 1.5 && min < t0 + total + 6, belts: a[1] == "parked" ? min < t0 + total + 6.6 : up ? alt < 10000 || rough : true,
-    bump: rough ? 0.24 : up && alt < 9000 ? 0.05 : 0.01, touch: 138, dark: false, toGo: up ? t0 + total - min : total, total, now: at + min * 6e4, over: min > t0 + total + 6 };
+    bump: rough ? 0.24 : up && alt < 9000 ? 0.05 : 0.01, touch: 138, dark: false, toGo: up ? t0 + total - min : total, total, hour: 11, now: at + min * 6e4, over: min > t0 + total + 6 };
 }

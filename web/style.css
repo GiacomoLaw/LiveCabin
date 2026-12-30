@@ -35,6 +35,7 @@ body::before { content: ""; flex: none; height: 5px; background: linear-gradient
 #layers button[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: var(--on); font-weight: 650; }
 #who { position: absolute; left: 8px; bottom: 8px; width: min(310px, calc(100% - 16px)); background: #19212ef2; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
 #who h2 { font-size: 15px; margin: 0; padding-right: 28px; } #who p { margin: 3px 0 0; } #who .x { position: absolute; right: 6px; top: 6px; padding: 1px 8px; border: 0; background: none; }
+#who { max-height: calc(100% - 16px); overflow: auto; } #who .mind { color: var(--amber); } #who details { margin-top: 4px; } #who summary { cursor: pointer; color: var(--mute); }
 .bar { height: 5px; border-radius: 3px; background: var(--line); margin-top: 7px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--good); } .bar i.mid { background: var(--amber); } .bar i.low { background: var(--bad); }
 #facts { display: flex; flex-wrap: wrap; gap: 3px 18px; padding: 7px 12px; } #facts b { font-weight: 650; font-variant-numeric: tabular-nums; }
 #log { height: 96px; flex: none; overflow: auto; padding: 5px 12px 8px; border-top: 1px solid var(--line); }

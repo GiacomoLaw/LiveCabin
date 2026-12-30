@@ -1,0 +1,154 @@
+// Who the people are, beyond a name and a seat: what they do, why they are on this flight, what they are like, what they say they are
+// doing, and the small things that happen between them. Meant to be what you would really see on an ordinary flight.
+import { between, pick, rnd } from "./people.js";
+
+// ---------- who they are ----------
+// [what they do, why they are flying, youngest, oldest]; {to} is where the flight goes
+const WORK = [["Sales manager", "off to a client meeting", 26, 60], ["Structural engineer", "going to look at a bridge", 28, 63], ["Auditor", "away for a three-day audit", 24, 58], ["Nurse", "speaking at a conference", 27, 60], ["Software developer", "meeting the team in person for once", 23, 50], ["Architect", "visiting a building site", 30, 65], ["Wine buyer", "tasting for next year's list", 28, 62], ["Interpreter", "booked for a two-day summit", 26, 60], ["Photographer", "shooting a hotel brochure", 24, 58], ["Solicitor", "with a contract to get signed", 28, 62], ["Lift engineer", "called out to a stuck lift", 25, 60], ["Marine biologist", "joining a research boat", 26, 55]];
+const ALONE = [["Student", "going home for a few days", 19, 26], ["Retired teacher", "visiting a sister", 62, 78], ["Chef", "on a first holiday in two years", 24, 55], ["Postgraduate", "moving to {to} for a new job", 22, 32], ["Electrician", "going to see an old friend", 24, 60], ["Violin teacher", "off to hear a concert", 28, 70], ["Retired postman", "meeting a new grandchild", 60, 78], ["Barista", "travelling with one small bag and no plan", 19, 35], ["Paramedic", "catching up on sleep somewhere warm", 24, 55], ["Librarian", "going to a cousin's wedding", 27, 64], ["Gardener", "going to see some famous gardens", 30, 74], ["Bus driver", "visiting family", 28, 62]];
+const JOBS = ["Teacher", "Plumber", "Accountant", "Dentist", "Shop owner", "Physiotherapist", "Lorry driver", "Graphic designer", "Civil servant", "Hairdresser", "Vet", "Carpenter", "Pharmacist", "Estate agent", "Bookseller", "Lab technician"];
+const TRIPS = {
+  couple: ["on a long weekend away", "celebrating an anniversary", "going to look at wedding venues", "on a walking holiday", "visiting friends who moved to {to}", "away without the children for once"],
+  family: ["on a first family holiday abroad", "visiting the grandparents", "going to a cousin's wedding", "off for a week by the sea", "going home after a visit"],
+  friends: ["on a birthday weekend", "going to a football match", "on a cycling trip", "at a reunion this weekend", "on a trip planned for two years"],
+};
+const TRAITS = {
+  chatty: ["Will talk to anyone", "Knows the crew's names already", "Has a story for every occasion"], quiet: ["Keeps to themselves", "Headphones on before the doors close", "Polite, and happiest left alone"],
+  sleeper: ["Can sleep anywhere", "Brought their own pillow", "Never sees the drinks trolley"], restless: ["Finds it hard to sit still", "Has read the safety card twice", "Always wants the aisle"],
+  curious: ["Always looks out of the window", "Follows the route on a paper map", "Can name the plane at the next gate"], organised: ["Has everything in a labelled pouch", "Was at the gate two hours early", "Has printed everything, twice"],
+  frequent: ["Flies most weeks", "Could do the safety demonstration themselves", "Knows which locker has the most room"], kind: ["First to help with a bag", "Swaps seats without being asked", "Always thanks the crew by name"],
+  joker: ["Makes the whole row laugh", "Has a pun for every announcement", "Claps when the plane lands"], first: ["On a first ever flight"], nervous: ["Counts the minutes until landing", "Not a fan of any of this", "Holds the armrest for takeoff"],
+};
+const KID = { excited: ["Has been awake since four", "Would like to sit in every seat"], shy: ["Hides behind the seat when spoken to", "Will not let go of a soft rabbit"], chatterbox: ["Has a question about everything", "Has told the crew their whole life story"], dreamer: ["Off in a world of their own", "Singing something very quietly"] };
+const BOOKS = ["a crime novel", "a battered paperback", "a guide to {to}", "a biography", "volume three of a fantasy saga", "a cookbook", "a history of lighthouses", "a love story", "a book everyone else has already read"],
+  SHOWS = ["a comedy, trying not to laugh out loud", "a crime series", "a documentary about octopuses", "a superhero film", "an old favourite", "a baking competition", "a sad film, blinking a lot"],
+  TOYS = ["dinosaur", "rocket", "horse", "digger", "mermaid", "very long train"];
+const CREW = ["Calm in a crisis", "Remembers every face", "Has a joke for every row", "Never seems to hurry", "Spots a nervous flyer from the door", "Runs the tidiest galley in the fleet", "Good with children", "Knows every airport cafe worth the walk"];
+
+export function personality(S) {
+  const groups = new Map();
+  for (const p of S.people) groups.set(p.group, [...(groups.get(p.group) || []), p]);
+  for (const list of groups.values()) {
+    const { kind } = list[0], trip = TRIPS[kind] && pick(S, TRIPS[kind]);
+    for (const p of list) {
+      p.book = pick(S, BOOKS).replace("{to}", S.cfg.to || "the city"); p.show = pick(S, SHOWS); p.toy = pick(S, TOYS); p.diary = [];
+      if (p.child) { p.trait = pick(S, p.age < 4 ? ["excited", "shy", "dreamer"] : Object.keys(KID)); p.job = ""; p.trip = trip; continue; }
+      if (trip) { p.job = p.age > 67 ? "Retired " + pick(S, JOBS).toLowerCase() : p.age < 22 ? "Student" : pick(S, JOBS); p.trip = trip; }
+      else { const fits = (kind == "work" ? WORK : ALONE), who = pick(S, fits); p.job = who[0]; p.trip = who[1]; p.age = Math.round(between(S, who[2], who[3])); }
+      // (the same age, the same hair as before unless it has turned)
+      if (p.age > 64 && rnd(S) < 0.8) p.hair = pick(S, ["#8b8782", "#d8d2c6"]);
+      const r = rnd(S);
+      p.trait = p.nervous ? "nervous" : kind == "work" && r < 0.4 ? "frequent" : r < 0.03 ? "first" : pick(S, ["chatty", "quiet", "sleeper", "restless", "curious", "organised", "kind", "joker", "quiet"]);
+      if (p.trait == "restless") p.need += 20;
+    }
+  }
+  for (const p of S.people) p.like = pick(S, (p.child ? KID : TRAITS)[p.trait]);
+  S.crew.forEach((c, i) => { c.years = Math.round(i ? between(S, 1, 16) : between(S, 9, 27)); c.trait = CREW[(Math.floor(rnd(S) * 2) + i * 2) % CREW.length]; });
+  // a handful of the small things that can happen, so that no two flights have the same
+  const all = Object.keys(MOMENTS).map((k) => [rnd(S), k]).sort((a, b) => a[0] - b[0]);
+  S.moments = all.slice(0, 7).map((x) => x[1]);
+}
+export const about = (S, p) => (p.crew ? `${p.years == 1 ? "First year" : `${p.years} years`} flying. ${p.trait}.` : [p.job && `${p.job}, `, p.job ? p.trip : p.trip?.replace(/^./, (c) => c.toUpperCase()), ". ", p.like, "."].join("").replaceAll("{to}", S.cfg.to || "a new city"));
+
+// how much more or less they do of each thing, for what they are like
+const LIKES = {
+  chatty: { talk: 3, music: 0.4 }, quiet: { read: 2, music: 1.6, talk: 0.3 }, sleeper: { sleep: 2.6 }, restless: { phone: 1.6, mag: 2, sleep: 0.3, read: 0.5 }, curious: { window: 3, mag: 1.5 }, organised: { puzzle: 2, laptop: 1.5, read: 1.4 },
+  frequent: { sleep: 1.6, laptop: 1.5, window: 0.3 }, kind: { talk: 1.5 }, joker: { talk: 2.4, film: 1.3 }, first: { window: 5, sleep: 0.1 }, nervous: { sleep: 0.3, rest: 2.5, music: 1.6 }, excited: { window: 3, talk: 2, sleep: 0.3 }, shy: { talk: 0.4, read: 1.5 }, chatterbox: { talk: 3 }, dreamer: { window: 2, read: 1.6 },
+};
+export const likes = (p, k) => LIKES[p.trait]?.[k] ?? 1;
+
+// ---------- what they are doing, in words ----------
+export function words(S, p, k, near) {
+  const say = (...list) => pick(S, list), to = S.cfg.to || "the city", ground = !["climb", "cruise", "descent", "approach"].includes(S.stage), mate = near.find((q) => q.group == p.group), other = near.find((q) => q.group != p.group);
+  p.times = { ...p.times, [k]: (p.times?.[k] || 0) + 1 };
+  if (p.child) {
+    if (k == "read") return p.age < 5 ? "Turning the pages of a picture book" : say(`Colouring in a ${p.toy}`, `Drawing a ${p.toy}`, "Filling in a sticker book");
+    if (k == "talk") return p.trait == "shy" ? "Whispering to a grown-up" : p.age < 4 ? "Babbling happily at the ceiling" : say("Asking if we are nearly there", "Asking how planes stay up", "Asking what that button does", "Playing I spy", `Explaining all about the ${p.toy}`);
+    if (k == "window") return ground ? "Counting the other planes" : S.dark ? "Looking for the moon" : say("Nose pressed to the window", "Looking for boats", "Waving at the clouds");
+    if (k == "film") return say("Watching cartoons", "Watching the same cartoon again");
+    if (k == "music") return "Listening to a story on headphones";
+    if (k == "phone") return "Playing a game on a borrowed phone";
+    if (k == "sleep") return mate ? "Asleep against the next seat" : "Fast asleep";
+    if (k == "rest") return "Kicking their feet";
+  }
+  switch (k) {
+    case "read": return p.times.read > 3 ? `Nearly at the end of ${p.book}` : `Reading ${p.book}`;
+    case "film": return `Watching ${p.show}`;
+    case "window": return p.trait == "first" ? (ground ? "Filming the tarmac for everyone at home" : "Cannot stop looking out of the window") : ground ? say("Watching the bags go by", "Watching a plane being pushed back", "Watching the wing") : S.stage == "climb" ? say("Watching the airport get smaller", "Trying to spot home") : S.stage == "cruise" ? (S.dark ? say("Looking at the lights far below", "Looking at the stars") : say("Watching the clouds", "Working out where we are", "Taking a photo of the wing")) : say(`Looking for ${to} out of the window`, "Watching the flaps come out");
+    case "phone": return ground ? say("Sending one last message", "Telling someone they are on board") : say("Looking back through old photos", "Playing a puzzle game", "Reading saved articles", "Checking the hotel booking again", p.trait == "organised" ? "Ticking things off a list" : "Tidying up their photos");
+    case "music": return say("Listening to music, foot tapping", "Listening to a podcast", "Listening to the same song again");
+    case "laptop": return p.kind == "work" ? say("Finishing slides for tomorrow", "Stuck on a spreadsheet", "Clearing a week of emails", "Rewriting the same paragraph") : say("Sorting holiday photos", "Writing up a journal", "Planning a kitchen");
+    case "puzzle": return p.times.puzzle > 1 ? "Stuck on 14 across" : say("Doing a crossword", "Doing a sudoku in pen");
+    case "mag": return say("Leafing through the magazine", "Reading the menu for the second time", "Studying the route map");
+    case "sleep": return p.trait == "sleeper" ? say("Asleep already", "Asleep with their mouth open") : p.seat.match(/[AF]$/) ? say("Asleep against the window", "Dozing against the window") : mate && rnd(S) < 0.5 ? `Asleep on ${mate.name.split(" ")[0]}'s shoulder` : say("Asleep", "Asleep, arms folded", "Nodding off");
+    case "rest": return p.trait == "nervous" ? say("Breathing slowly, eyes shut", "Gripping the armrest a little") : say("Resting", "Staring into space", "People-watching", "Thinking about lunch");
+    case "talk":
+      if (p.friend) return `Swapping travel stories with ${p.friend}`;
+      if (mate) return p.kind == "couple" ? say("Planning tomorrow with their partner", "Sharing headphones with their partner", "Disagreeing about the itinerary, fondly") : p.kind == "family" ? say("Settling an argument about the window seat", "Handing out snacks", "Answering one more question") : p.trait == "joker" ? "Telling a story, the whole row laughing" : say("Laughing about last time", "Working out who owes what", "Talking over the plans");
+      return other ? (p.trait == "chatty" ? `Telling ${other.seat} about their garden` : `Making small talk with ${other.seat}`) : "Resting";
+  }
+  return "Resting";
+}
+// what is on their mind, for the card of whoever is picked
+export function mind(S, p) {
+  if (p.st == "gone" || p.k == "sleep") return "";
+  if (p.crew) return "";
+  if (p.sick) return "Really hoping this settles down.";
+  if (p.scared > 0) return p.trait == "nervous" ? "This is exactly what they were dreading." : "That was a bump.";
+  if (p.call) return S.t - p.call > 300 ? "Wondering whether anyone saw the light." : "";
+  if (p.need > 95 && p.st == "seat") return S.belts ? "Really needs that seatbelt sign to go off." : "Weighing up the queue for the toilet.";
+  if (["parked", "leaving"].includes(S.stage)) return p.kind == "work" ? "Already thinking about the taxi queue." : p.trait == "frequent" ? "Has never understood why everyone stands up at once." : "Checking the seat pocket one last time.";
+  if (S.stage == "descent" || S.stage == "approach") return p.child ? "Ears feel funny." : p.trait == "nervous" ? "Nearly there. Nearly there." : `Looking forward to ${S.cfg.to || "getting there"}.`;
+  if (p.trait == "first") return S.stage == "cruise" ? "Cannot believe it is this smooth." : "Trying to look as if they do this all the time.";
+  if (p.trait == "nervous") return "Listening to every noise the engines make.";
+  if (S.stage == "boarding") return p.trait == "organised" ? "Passport, phone, charger. All there." : p.bag ? "Glad there was still room in the locker." : "Hoping the seat next to them stays empty.";
+  if (p.mood < 50) return "Will be glad when this one is over.";
+  return "";
+}
+
+// ---------- the small things that happen ----------
+const up = ["climb", "cruise", "descent"];
+const sits = (p) => p.st == "seat" && !(p.scared > 0) && !(p.cry > 0), wakes = (p) => sits(p) && p.k != "sleep", first = (p) => p.name.split(" ")[0];
+const busy = (p, act, mins, k = "rest") => { p.k = k; p.act = act; p.left = mins * 60; };
+const beside = (S, p) => S.people.filter((q) => q != p && q.st == "seat" && q.seat.slice(0, -1) == p.seat.slice(0, -1) && q.y > 185 == p.y > 185);
+const some = (S, f) => { const list = S.people.filter(f); return list.length ? pick(S, list) : null; };
+// each: the stages it can happen in, and what does; do gives what the log says, or nothing if there was nobody for it
+export const MOMENTS = {
+  mixup: { in: ["boarding"], do(S) { const p = some(S, (p) => p.st == "stow" && !p.child); if (!p) return; p.left += 22; p.act = "Sorting out a mix-up over the row"; return `${p.name} sat down one row early, and moves to ${p.seat} with an apology`; } },
+  lift: { in: ["boarding"], do(S) { const p = some(S, (p) => p.st == "stow" && p.bag && p.age > 58), q = p && some(S, (q) => wakes(q) && !q.child && q.age < 55 && Math.abs(q.x - p.x) < 170); if (!q) return; p.left = Math.min(p.left, 5); p.mood += 4; q.mood += 3; p.why = "Someone helped with a heavy bag"; busy(q, `Helping ${first(p)} with a heavy bag`, 0.4); return `${q.name} in ${q.seat} helps ${p.name} lift a heavy bag`; } },
+  strangers: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && !p.child && ["alone", "work"].includes(p.kind) && beside(S, p).some((q) => wakes(q) && !q.child && q.group != p.group && ["alone", "work"].includes(q.kind))); if (!p) return; const q = beside(S, p).find((q) => wakes(q) && !q.child && q.group != p.group && ["alone", "work"].includes(q.kind)); p.friend = q.seat; q.friend = p.seat; for (const [a, b] of [[p, q], [q, p]]) { busy(a, `Swapping travel stories with ${b.seat}`, between(S, 8, 20), "talk"); a.mood += 5; a.why = `Got talking to ${first(b)}`; } return `${first(p)} in ${p.seat} and ${first(q)} in ${q.seat} have got talking`; } },
+  peekaboo: { in: ["cruise"], do(S) { const p = some(S, (p) => p.child && p.age < 6 && wakes(p) && S.people.some((q) => wakes(q) && !q.child && q.group != p.group && q.x - p.x > 50 && q.x - p.x < 95 && Math.abs(q.y - p.y) < 30)); if (!p) return; const q = S.people.find((q) => wakes(q) && !q.child && q.group != p.group && q.x - p.x > 50 && q.x - p.x < 95 && Math.abs(q.y - p.y) < 30); busy(p, `Playing peekaboo with ${q.seat}`, 3, "talk"); busy(q, `Pulling faces at the child in ${p.seat}`, 3, "talk"); q.mood += 3; q.why = "Made a small friend in the row ahead"; return `The child in ${p.seat} is playing peekaboo with ${q.name} behind`; } },
+  phone: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && !p.child && !p.call); if (!p) return; busy(p, "Feeling down the side of the seat for a phone", 4); p.call = S.t; p.ask = "help with a phone that slid down the seat"; S.calls.push(p.id); return `${p.name} in ${p.seat} has lost a phone down the side of the seat`; } },
+  birthday: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && ["family", "friends", "couple"].includes(p.kind)); if (!p || !S.free) return; p.mood += 12; p.why = "The crew remembered the birthday"; busy(p, "Blushing at a birthday card signed by the crew", 4, "talk"); for (const q of S.people) if (q.group == p.group && q != p && wakes(q)) { q.mood += 4; busy(q, `Singing quietly to ${first(p)}`, 1, "talk"); } return `It is ${first(p)}'s birthday in ${p.seat}: the crew have signed a card`; } },
+  snore: { in: ["cruise"], do(S) { const p = some(S, (p) => sits(p) && p.k == "sleep" && !p.child && beside(S, p).some(wakes)); if (!p) return; const q = beside(S, p).find(wakes); p.act = "Asleep, and snoring"; busy(q, q.group == p.group ? `Nudging ${first(p)}, who is snoring` : `Turning the music up, ${p.seat} is snoring`, 5, q.group == p.group ? "rest" : "music"); if (q.group != p.group) { q.mood -= 3; q.why = "The person beside them snored"; } return `Somebody in ${p.seat} is snoring`; } },
+  spill: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && p.have && !p.have.trash && !p.call); if (!p) return; busy(p, "Mopping up a spilt drink", 3); p.call = S.t; p.ask = "some napkins"; S.calls.push(p.id); p.mood -= 3; p.why = "Spilt a drink"; return `A drink has gone over in ${p.seat}`; } },
+  connection: { in: ["descent"], do(S) { const p = some(S, (p) => wakes(p) && ["alone", "work"].includes(p.kind) && !p.call); if (!p) return; busy(p, "Checking the time against a boarding pass", 6); p.why = "Worried about a tight connection"; p.mood -= 2; return `${p.name} in ${p.seat} is worried about a tight connection`; } },
+  wing: { in: ["climb", "cruise"], do(S) { const p = S.dark ? null : some(S, (p) => wakes(p) && /[AF]$/.test(p.seat) && !p.child); if (!p) return; busy(p, "Taking a photo of the wing", 1, "window"); p.mood += 2; return `${p.name} in ${p.seat} is taking a photo of the wing`; } },
+  shoulder: { in: ["cruise"], do(S) { const p = some(S, (p) => sits(p) && p.k == "sleep" && !p.child && beside(S, p).some((q) => wakes(q) && q.group != p.group && !q.child)); if (!p) return; const q = beside(S, p).find((q) => wakes(q) && q.group != p.group && !q.child); p.act = `Asleep on the shoulder of ${q.seat}`; busy(q, `Sitting very still, ${p.seat} is asleep on their shoulder`, 6); return `${first(p)} in ${p.seat} has fallen asleep on a stranger's shoulder`; } },
+  cardgame: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && ["friends", "family"].includes(p.kind) && !p.have && beside(S, p).some((q) => q.group == p.group && wakes(q))); if (!p) return; for (const q of [p, ...beside(S, p).filter((q) => q.group == p.group && wakes(q))]) { busy(q, q == p ? "Winning at cards" : "Losing at cards", 12, "talk"); q.mood += 2; } return `A card game has started in row ${p.seat.slice(0, -1)}`; } },
+};
+// the moments of this flight, one now and then: about one in five minutes of each stage it can happen in
+export function moments(S, dt, say) {
+  if (!S.moments?.length || S.t < (S.nextMoment || 0) || S.rough || S.secured && up.includes(S.stage)) return;
+  for (const k of S.moments) {
+    const m = MOMENTS[k];
+    if (!m.in.includes(S.stage) || rnd(S) > dt / (S.stage == "boarding" ? 90 : 260)) continue;
+    const text = m.do(S);
+    if (!text) continue;
+    for (const p of S.people) p.mood = Math.max(0, Math.min(100, p.mood));
+    S.moments = S.moments.filter((x) => x != k);
+    S.nextMoment = S.t + (S.stage == "boarding" ? 60 : 240);
+    say(text);
+    return;
+  }
+}
+// what each has done so far, for their card: the last dozen things
+export function diaries(S) {
+  for (const p of S.people) {
+    if (p.st == "out" || p.act == p.wrote || !p.act) continue;
+    p.wrote = p.act;
+    if (/^(Queuing|Waiting|Going back|Letting)/.test(p.act)) continue;
+    p.diary.unshift([S.now, p.act]);
+    if (p.diary.length > 10) p.diary.length = 10;
+  }
+}

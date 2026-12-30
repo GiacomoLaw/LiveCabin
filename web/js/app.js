@@ -1,5 +1,6 @@
 // The window: setting up a flight, reading X-Plane from the app every two seconds, and the cabin on the screen.
 import { AISLE, FIRST, layout, LAYOUTS } from "./layout.js";
+import { about, mind } from "./personality.js";
 import { action, create, L_, press, STAGES, step, summary, switchBelts, VERSION } from "./cabin.js";
 import { demoAt, distance, flightTime, fromSim } from "./feed.js";
 import { BOUNDS, draw } from "./draw.js";
@@ -49,7 +50,7 @@ function advance() {
 let shown = 0, keptAt = 0;
 function frame(t) {
   requestAnimationFrame(frame);
-  if (!S || t - shown < 32) return;
+  if (!S || t - shown < 48) return;
   shown = t;
   advance();
   paint(t);
@@ -157,7 +158,8 @@ function header() {
   const f = flight, name = S ? esc([f.number, [f.dep?.icao, f.arr?.icao].filter(Boolean).join(" to ")].filter(Boolean).join(", ")) || "A320" : "Live Cabin";
   put("top", `<h1>${name}</h1>${S ? `<span class="st">${STAGES[S.stage]}</span>` : ""}${linkWords()}<span class="r">${demo ? [1, 10, 30].map((r) => `<button type="button" data-do="rate${r}" aria-pressed="${demo.rate == r}">${r}×</button>`).join("") : ""}<button type="button" data-do="sound" aria-pressed="${prefs.sound}" title="Read the crew's announcements aloud">Sound</button>${shell ? `<button type="button" data-do="ontop" aria-pressed="${prefs.ontop}" title="Keep this window above X-Plane">On top</button>` : ""}${S ? '<button type="button" data-do="new">New flight</button>' : ""}</span>`);
 }
-let sure = 0;
+let sure = 0, diaryOpen = false;
+document.addEventListener("toggle", (e) => { if (e.target.closest?.("#who")) diaryOpen = e.target.open; }, true);
 function panel() {
   header();
   if (!S) return;
@@ -175,7 +177,10 @@ function panel() {
   const p = who(picked), x = layer == "hold" && S.hold.items.find((x) => x.id == picked);
   $("who").hidden = !p && !x;
   if (x) { const o = x.who && who(x.who); put("who", `<button type="button" class="x" data-do="unpick" aria-label="Close">✕</button><h2>${esc(x.uld ? `Container ${x.code}` : x.what)}</h2><p class="mute">${x.uld ? `${x.n} ${x.cargo ? "pieces of cargo" : "bags"}, ` : x.cargo ? "Cargo, " : ""}${x.kg} kg</p><p><b>${whereIs(x)}</b></p>${o ? `<p class="mute">Belongs to ${esc(o.name)}, seat ${o.seat}</p>` : ""}`); }
-  if (p) put("who", `<button type="button" class="x" data-do="unpick" aria-label="Close">✕</button><h2>${esc(p.name)}</h2><p class="mute">${p.crew ? p.role : `Seat ${p.seat}, ${p.child ? `aged ${p.age}` : p.age}, ${{ alone: "travelling alone", work: "on a work trip", family: "with family", couple: "with a partner", friends: "with friends" }[p.kind]}${p.nervous ? ", nervous flyer" : ""}`}</p><p><b>${esc(p.act)}</b></p>${p.crew ? "" : `${p.call ? `<p>Pressed the call bell: ${esc(p.ask)}</p>` : ""}${p.had.length ? `<p class="mute">Had ${esc(p.had.join(", "))}</p>` : ""}${p.asleep > 300 ? `<p class="mute">Slept ${mins(p.asleep / 60)}</p>` : ""}<p class="mute">Mood ${Math.round(p.mood)}%${p.why ? `. ${esc(p.why)}` : ""}</p><div class="bar"><i class="${p.mood < 45 ? "low" : p.mood < 65 ? "mid" : ""}" style="width:${p.mood}%"></i></div>`}`);
+  if (p) {
+    const thinks = mind(S, p), had = p.crew ? [] : p.have && !p.have.trash ? p.had.slice(0, -1) : p.had;
+    put("who", `<button type="button" class="x" data-do="unpick" aria-label="Close">✕</button><h2>${esc(p.name)}</h2><p class="mute">${p.crew ? p.role : `Seat ${p.seat}, aged ${p.age}, ${{ alone: "travelling alone", work: "on a work trip", family: "with family", couple: "with a partner", friends: "with friends" }[p.kind]}`}</p><p>${esc(about(S, p))}</p><p><b>${esc(p.act)}</b></p>${thinks ? `<p class="mind">${esc(thinks)}</p>` : ""}${p.crew ? "" : `${p.call ? `<p>Pressed the call bell: ${esc(p.ask)}</p>` : ""}${had.length ? `<p class="mute">Had ${esc(had.join(", "))}</p>` : ""}${p.asleep > 300 ? `<p class="mute">Slept ${mins(p.asleep / 60)}</p>` : ""}${p.diary?.length > 1 ? `<details${diaryOpen ? " open" : ""}><summary>So far</summary>${p.diary.slice(1).map(([t, x]) => `<p class="mute">${new Date(t).toISOString().slice(11, 16)} ${esc(x)}</p>`).join("")}</details>` : ""}<p class="mute">Mood ${Math.round(p.mood)}%${p.why ? `. ${esc(p.why)}` : ""}</p><div class="bar"><i class="${p.mood < 45 ? "low" : p.mood < 65 ? "mid" : ""}" style="width:${p.mood}%"></i></div>`}`);
+  }
 }
 function report(q) {
   const words = q.mood >= 82 ? "a very happy cabin" : q.mood >= 72 ? "a happy cabin" : q.mood >= 60 ? "a fair flight" : "an unhappy cabin", why = {};
@@ -208,7 +213,7 @@ document.addEventListener("click", (e) => {
 function start(f, asDemo = false, kept = null) {
   flight = f;
   demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null;
-  S = kept || create({ layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
+  S = kept || create({ layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
   env = null; picked = null; last = performance.now();
   view.x = 520; view.k = 0;
   $("setup").hidden = true; $("flight").hidden = false;
@@ -216,6 +221,8 @@ function start(f, asDemo = false, kept = null) {
   panel(); updates();
 }
 let form = { layout: FIRST, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
+// what the place is called in a sentence: "Nice", not "Nice Cote D'Azur Airport"
+const city = (a) => (a ? (a.city || a.name).split(",")[0].replace(/\s*\b(International|Intl|Regional|Municipal|Airport|Airfield)\b.*/i, "").trim() : "");
 const place = (a) => a && { icao: a[1], name: a[2], city: a[3], lat: a[5], lon: a[6] };
 const find = (code) => place(airports.find((a) => a[1] == code || a[0] == code));
 function nearest() {

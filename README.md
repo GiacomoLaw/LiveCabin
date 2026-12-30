@@ -11,7 +11,7 @@ A small Windows window that shows, from above, what the cabin and the hold of yo
 It follows the flight from there: boarding and loading, the safety demonstration, the cabin check, takeoff, the services, turbulence, the landing, disembarking and unloading. **Try a demo flight** flies one without X-Plane, at up to 30 times the speed.
 
 - **Cabin / Hold** switches between the two layers. In the hold, watch bags and cargo go up the loaders, and click a bag to see whose it is.
-- **Drag** to move, **scroll** to zoom, **click** anyone to follow them. **Follow** keeps what is going on in view.
+- **Drag** to move, **scroll** to zoom, **click** anyone to follow them and see who they are, what they are up to and what is on their mind. **Follow** keeps what is going on in view.
 - **Seatbelts** follows the switch in the cockpit. Press it to switch it by hand, and **Automatic** to follow X-Plane again.
 - The blue button is what you can ask of the crew next. Left alone, they still do it in time; only boarding and disembarking wait for you.
 - **On top** keeps the window above X-Plane. Its size and place are remembered. **Sound** reads the crew's announcements aloud.
@@ -33,7 +33,7 @@ The seatbelt sign is read from `AirbusFBW/SeatBeltSignsOn` (ToLiss) where the ai
 
 ## How it works
 
-- `web/`: the page. `js/cabin.js` is everything that happens in the cabin and `js/hold.js` in the hold, both plain data moved on by `step`; `js/layout.js` the seats, galleys and doors; `js/people.js` who is on board; `js/feed.js` the readings and the demo flight; `js/app.js` the window's controls.
+- `web/`: the page. `js/cabin.js` is everything that happens in the cabin and `js/hold.js` in the hold, both plain data moved on by `step`; `js/layout.js` the seats, galleys and doors; `js/people.js` who is on board and `js/personality.js` what they are like, what they say they are doing and the small things that happen between them; `js/feed.js` the readings and the demo flight; `js/app.js` the window's controls.
 - The drawing: `js/scene.js` is the aircraft itself and `js/draw.js` everyone and everything that moves, each made into a picture once and kept. `js/art.js` holds the figures and shading, taken from PilotCentre by `tools/build-art.mjs`.
 - `src/Core`: reads X-Plane's Web API every two seconds (`XPlane.cs`, from Deuterium Sim Link), works out the phase, the touchdown and the turbulence (`Tracker.cs`), and serves the page to this PC only (`Server.cs`).
 - `src/App`: the window, on .NET Framework 4.8 with WebView2. The page and the WebView2 files are inside the one `.exe`.

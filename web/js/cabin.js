@@ -3,9 +3,10 @@
 //   { phase, alt, agl, gs, vs, belts, bump, dark, hour, toGo (minutes to landing), total (minutes), now (ms) }
 import { AISLE, layout } from "./layout.js";
 import { load, startLoading, stepHold } from "./hold.js";
+import { diaries, likes, moments, personality, words } from "./personality.js";
 import { between, crewOf, passengers, pick, rnd } from "./people.js";
 
-export const VERSION = 4;
+export const VERSION = 5;
 export const STAGES = {
   waiting: "Before boarding", boarding: "Boarding", ready: "Boarding complete", taxi: "Taxiing out", takeoff: "Taking off", climb: "Climbing",
   cruise: "Cruising", descent: "Descending", approach: "On approach", taxiin: "Taxiing in", parked: "Parked", leaving: "Disembarking", empty: "Everyone is off",
@@ -28,6 +29,7 @@ export function create(cfg, now = Date.now()) {
   const L = L_(S);
   S.people = passengers(S, L, S.cfg.pax);
   S.crew = crewOf(S);
+  personality(S);
   S.hold = load(S);
   const at = { cc1: [100, 215], cc2: [L.rows[4].x, AISLE], cc3: [L.rows[17].x, AISLE], cc4: [2584, 60] };
   for (const c of S.crew) [c.x, c.y] = at[c.id];
@@ -176,18 +178,19 @@ function relax(S, p) {
   const list = PASTIMES.map(([k, text, w]) => {
     if ((low || ground) && !QUIET.includes(k)) w = 0;
     if (k == "window") w *= s.window ? (low ? 5 : 1.6) * (S.dark ? 0.4 : 1) : 0;
-    if (k == "talk") w *= alone ? 0.15 : 2;
+    if (k == "talk") w *= p.friend ? 1.5 : alone ? 0.15 : 2;
     if (k == "sleep") w *= ground ? 0.2 : (p.child ? 0.8 : 1) * (S.dark ? 3.5 : 1) * (0.4 + p.sleepy * 1.6) * (p.noise > S.t ? 0 : 1);
     if (k == "laptop") w *= p.child ? 0 : p.kind == "work" ? 5 : 0.5;
     if (p.child && ["mag", "puzzle", "rest"].includes(k)) w *= 0.3;
     if (p.child && p.age < 5 && ["read", "phone"].includes(k)) w = 0;
-    return [k, text, w];
+    return [k, text, w * likes(p, k)];
   });
   let r = rnd(S) * list.reduce((a, x) => a + x[2], 0), got = list[list.length - 1];
   for (const x of list) if ((r -= x[2]) <= 0) { got = x; break; }
-  p.k = got[0]; p.act = got[1];
-  if (p.child && got[0] == "read") p.act = "Colouring in";
-  if (p.kind == "work" && got[0] == "talk") p.act = "Talking to the person next to them";
+  p.k = got[0];
+  p.act = words(S, p, p.k, S.people.filter((q) => q != p && seated(q) && q.k != "sleep" && seatOf(S, q).row == s.row && q.y > 185 == s.y > 185));
+  // (with nobody awake to talk to)
+  if (p.k == "talk" && p.act == "Resting") p.k = "rest";
   p.left = got[0] == "sleep" ? between(S, 20, 80) * MIN : between(S, 3, 22) * MIN;
 }
 function sitting(S, p, dt, env) {
@@ -282,6 +285,7 @@ function ops(S, c, dt) {
   } else if (o.done) {
     c.ops.shift();
     if (o.done == "call") answer(S, c, o.id);
+    if (o.done == "calm") cheer(S.people[+o.id.slice(1)], 9, `${c.name.split(" ")[0]} from the crew was reassuring`);
   }
 }
 const zones = (S) => { const R = L_(S).rows, at = (k) => R[Math.floor(k * (R.length - 1))].x - 28; return { cc1: [at(0), at(0.24)], cc2: [at(0.25), at(0.49)], cc3: [at(0.5), at(0.74)], cc4: [at(0.75), at(1)] }; };
@@ -404,6 +408,7 @@ function answer(S, c, id) {
   p.cross = false;
   if (p.sick) { p.sick = false; say(S, `${c.name} looked after ${p.name} in ${p.seat}, who felt sick`); }
 }
+const nervy = (p) => p.nervous && !p.calmed && seated(p) && p.k != "sleep";
 function idling(S, env) {
   if (!S.free || S.secure) return;
   const L = L_(S);
@@ -424,10 +429,15 @@ function idling(S, env) {
     }
     const post = L.posts[c.id], r = rnd(S);
     if (r < 0.34) task(c, "idle", [go(post.x, post.y), wait(between(S, 90, 260), pick(S, ["Tidying the galley", "Counting the stock", "Making coffee", "Restocking the drawers"]), "galley", post.rot)]);
+    else if (r < 0.46 && S.people.some((p) => nervy(p) && (p.x < mid) == front)) {
+      const p = S.people.find((p) => nervy(p) && (p.x < mid) == front), s = seatOf(S, p);
+      p.calmed = true;
+      task(c, "call", [{ ...go(legs(s)), act: `Going to see how ${p.seat} is doing` }, wait(between(S, 35, 70), `Reassuring ${p.name.split(" ")[0]} in ${p.seat}, a nervous flyer`, "", s.y > 185 ? 90 : 270), { done: "calm", id: p.id }]);
+    }
     else if (r < 0.62) task(c, "idle", sweepOps(S, c, S.dark ? "Walking quietly through the cabin" : pick(S, ["Walking through the cabin", "Offering water", "Checking on everyone"]), 32));
     else if (r < 0.74 && !S.lavs[front ? "fwd" : "aftL"]) task(c, "idle", [go(front ? 50 : 2586, front ? 238 : 300), wait(40, "Checking the lavatory", "", front ? 90 : 0)]);
     else if (r < 0.82 && c.id == "cc1") task(c, "idle", [go(0, 185), wait(100, "On the flight deck with coffee for the pilots", "", 180)]);
-    else { const j = L.jumps[c.id]; task(c, "idle", [go(j.x, j.y), wait(between(S, 150, 400), pick(S, ["Having a short break", "Having a cup of tea", "Chatting in the galley", "Filling in the cabin log"]), "sit", 0)]); }
+    else { const j = L.jumps[c.id]; task(c, "idle", [go(j.x, j.y), wait(between(S, 150, 400), pick(S, ["Having a short break", "Having a cup of tea", "Filling in the cabin log", ...(() => { const o = S.crew.find((x) => x != c && x.id < "cc3" == front); return [`Comparing days off with ${o.name.split(" ")[0]}`, `Telling ${o.name.split(" ")[0]} about the last hotel`]; })()]), "sit", 0)]); }
   }
 }
 
@@ -500,7 +510,7 @@ function stageFrom(S, env) {
     say(S, "Parked at the gate", "mark");
   }
   if (to == "descent" && was != "approach") say(S, "On the way down", "mark");
-  if (to == "cruise" && !S.cruised) { S.cruised = true; say(S, "In the cruise", "mark"); }
+  if (to == "cruise" && !S.cruised) { S.cruised = true; say(S, "In the cruise", "mark"); if (env.toGo > 20) pa(S, "The captain says hello from the flight deck", `Good ${env.hour < 12 ? "morning" : env.hour < 18 ? "afternoon" : "evening"} from the flight deck. We are at ${(Math.round(env.alt / 1000) * 1000).toLocaleString("en-GB")} feet, and expect to land ${S.cfg.to ? `in ${S.cfg.to} ` : ""}in about ${env.toGo >= 90 ? `${Math.floor(env.toGo / 60)} hours and ${Math.round((env.toGo % 60) / 5) * 5} minutes` : `${Math.round(env.toGo / 5) * 5} minutes`}. Sit back and enjoy the flight.`); }
 }
 function touchdown(S, env) {
   if (S.touch) return;
@@ -581,6 +591,7 @@ function tick(S, dt, env) {
   } else { services(S, dt, env); idling(S, env); }
   calling(S, dt);
   babies(S, dt);
+  moments(S, dt, (text) => say(S, text, "life"));
   if (S.stage == "waiting" || S.stage == "boarding") {
     const L = L_(S);
     for (const c of S.crew) if (free(c)) {
@@ -598,6 +609,7 @@ function tick(S, dt, env) {
   if (!["parked", "leaving", "empty"].includes(S.stage)) for (const p of S.people) if (seated(p)) sitting(S, p, dt, env);
   walkers(S, dt);
   for (const c of S.crew) ops(S, c, dt);
+  diaries(S);
   // the cabin lights: down for takeoff and landing in the dark, and low through the night
   S.lights = !S.dark ? "Bright" : ["taxi", "takeoff", "approach", "taxiin"].includes(S.stage) || S.low ? "Dimmed" : S.stage == "cruise" && !S.svc ? "Low" : S.stage == "climb" || S.stage == "descent" ? "Soft" : "Bright";
 }

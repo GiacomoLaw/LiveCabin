@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, create, press, settle, STAGES, step, summary } from "../../web/js/cabin.js";
+import { about, mind } from "../../web/js/personality.js";
 import { layout } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
 import { demoAt, distance, fromSim, sunHeight } from "../../web/js/feed.js";
@@ -118,6 +119,33 @@ test("everything that is loaded has a place of its own inside its compartment, a
     assert.equal(weights(S).n, H.items.length);
     console.log(cfg, `${H.items.length} pieces, ${weights(S).kg} kg, ${(t / 60).toFixed(1)} min`);
   }
+});
+
+test("everyone is somebody, and things happen between them that make sense", () => {
+  const seen = new Set();
+  for (const seed of [1, 2, 3, 4]) {
+    const S = create({ seed, pax: 156, to: "Nice" }, 0);
+    for (const p of [...S.people, ...S.crew]) assert.doesNotMatch(about(S, p), /undefined|null|NaN|\{to\}|\.\.|^\W/);
+    for (const p of S.people) if (/^Retired/.test(p.job)) assert.ok(p.age >= 60, `${p.job} ${p.age}`);
+    assert.ok(new Set(S.people.map((p) => about(S, p))).size > 80, "no two rows the same");
+    press(S, "board");
+    let min = 0, n = 0;
+    const acts = new Set();
+    for (; S.stage != "empty" && n < 20000; n++) {
+      const env = demoAt(S.stage == "boarding" || S.stage == "ready" && !min ? 0 : (min += 1 / 60), 95);
+      if (S.stage == "ready") min += 1 / 60;
+      step(S, 1, env);
+      if (S.stage == "parked") press(S, "clear");
+      if (n % 60 == 0) for (const p of S.people) { acts.add(p.act); assert.doesNotMatch(p.act + mind(S, p), /undefined|null|\{to\}/); assert.ok(p.mood >= 0 && p.mood <= 100); assert.ok(p.diary.length <= 10); }
+    }
+    const life = S.log.filter((x) => x.k == "life");
+    assert.ok(life.length >= 1 && life.length <= 7, `${life.length} moments`);
+    for (const x of life) seen.add(x.text.replace(/[A-Z]\w+/g, "*"));
+    assert.ok(acts.size > 60, `${acts.size} things going on`);
+    if (seed == 1) console.log(life.map((x) => x.text).join(" | "), acts.size);
+    assert.ok(JSON.stringify(S).length < 6e5, "small enough to keep");
+  }
+  assert.ok(seen.size >= 5);
 });
 
 test("the state can be kept and carried on, and a sim reading is understood", () => {
