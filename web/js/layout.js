@@ -1,14 +1,19 @@
 // The cabin of the A320 seen from above, in centimetres: x runs aft from the cockpit door, y across from the right-hand
 // side (seat F, at the top) to the left (seat A, at the bottom), so the nose is to the left as in PilotCentre.
-// It follows British Airways' seat map of the A320: 30 rows, the overwing exits ahead of rows 11 and 12, a toilet and a galley ahead of
+// The aircraft follows British Airways' seat map of the A320: 30 rows, the overwing exits ahead of rows 11 and 12, a toilet and a galley ahead of
 // the forward doors with a cupboard and a second galley behind them, and two toilets and the aft galley behind the aft doors.
 export const LEN = 2751, W = 370, AISLE = 185;
-export const MOST_CLUB = 12; // rows; the curtain is moved from flight to flight
+// The layouts to choose from. To add an airline, add it here: club is how many rows have their middle seats kept free, ahead of the curtain.
+export const LAYOUTS = {
+  ba: { name: "British Airways", club: 12 },
+  eco: { name: "Full economy", club: 0 },
+};
+export const FIRST = "ba";
 const AT = { A: 337, B: 287, C: 237, D: 133, E: 83, F: 33 };
 
-export function layout(club = MOST_CLUB) {
-  club = Math.max(0, Math.min(MOST_CLUB, Math.round(club)));
-  const rows = [], seats = [], blocked = [];
+export function layout(id = FIRST) {
+  if (!LAYOUTS[id]) id = FIRST;
+  const { club } = LAYOUTS[id], rows = [], seats = [], blocked = [];
   for (let n = 1, x = 292; n <= 30; n++, x += 72.6) {
     const exit = n == 11 || n == 12;
     if (exit) x += 11;
@@ -19,7 +24,7 @@ export function layout(club = MOST_CLUB) {
     }
   }
   return {
-    name: "Airbus A320", club, rows, seats, blocked, byId: Object.fromEntries(seats.map((s) => [s.id, s])),
+    id, name: "Airbus A320", club, rows, seats, blocked, byId: Object.fromEntries(seats.map((s) => [s.id, s])),
     curtain: club ? rows[club - 1].x + 38 : null,
     // boxes, and the way in from the aisle; mark is where the sign beside the door is
     lavs: [

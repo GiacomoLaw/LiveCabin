@@ -194,7 +194,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   c.translate(-view.x, -view.y);
   const x0 = view.x - w / 2 / view.k - 60, x1 = view.x + w / 2 / view.k + 60, seen = (x) => x > x0 && x < x1;
   // the still part, the finest there is of it while a finer one is made
-  const name = layer == "hold" ? "hold" : `cabin ${L.club}`, level = Math.min(2.6, px), draws = () => (layer == "hold" ? holdScene() : cabinScene(L)),
+  const name = layer == "hold" ? "hold" : `cabin ${L.id}`, level = Math.min(2.6, px), draws = () => (layer == "hold" ? holdScene() : cabinScene(L)),
     back = picture(`scene ${name} ${level}`, draws, VIEW, level, true) || [2.6, 1.8, 1.1, 0.55].map((x) => kept.get(`scene ${name} ${x}`)?.img).find(Boolean);
   // the wings, fading away from the aircraft
   for (const up of [-1, 1]) {

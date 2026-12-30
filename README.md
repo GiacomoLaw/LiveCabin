@@ -1,6 +1,6 @@
 # Live Cabin
 
-A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, laid out as on British Airways' seat map. It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
+A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with two layouts so far: British Airways (Club in rows 1 to 12) and full economy. It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
 
 ## Using it
 
@@ -12,7 +12,6 @@ It follows the flight from there: boarding and loading, the safety demonstration
 
 - **Cabin / Hold** switches between the two layers. In the hold, watch bags and cargo go up the loaders, and click a bag to see whose it is.
 - **Drag** to move, **scroll** to zoom, **click** anyone to follow them. **Follow** keeps what is going on in view.
-- **Club** can be anything from no rows to the first 12: the curtain and the free middle seats move with it.
 - **Seatbelts** follows the switch in the cockpit. Press it to switch it by hand, and **Automatic** to follow X-Plane again.
 - The blue button is what you can ask of the crew next. Left alone, they still do it in time; only boarding and disembarking wait for you.
 - **On top** keeps the window above X-Plane. Its size and place are remembered. **Sound** reads the crew's announcements aloud.
@@ -34,12 +33,12 @@ The seatbelt sign is read from `AirbusFBW/SeatBeltSignsOn` (ToLiss) where the ai
 - `src/App`: the window, on .NET Framework 4.8 with WebView2. The page and the WebView2 files are inside the one `.exe`.
 - The only thing it asks of the internet is your SimBrief plan, when you press the button. The flight open is kept on the PC and carries on when the window is opened again.
 
-To add an aircraft: give `layout.js` its rows, toilets, doors, crew posts and crew seats, `scene.js` its drawing, and `hold.js` its compartments. Some positions in `cabin.js` are still the A320's own and need to move to the layout first.
+To add an airline's layout of the A320: add it to `LAYOUTS` in `layout.js`. To add an aircraft: give `layout.js` its rows, toilets, doors, crew posts and crew seats, `scene.js` its drawing, and `hold.js` its compartments. Some positions in `cabin.js` are still the A320's own and need to move to the layout first.
 
 ## Developing
 
 - `node --test tests/web/cabin.test.mjs` flies whole flights; `dotnet test tests/Core.Tests` tests the rest.
-- `dotnet build src/App -c Release -o out` builds `LiveCabin.exe`. GitHub does the same on each push and opens it on Windows; the `.exe` is under Artifacts on the run's page.
+- `dotnet build src/App -c Release -o out` builds `LiveCabin.exe`. GitHub does the same (Actions, Build, Run workflow) and opens it on Windows; the `.exe` is under Artifacts on the run's page.
 - `node tools/fake-xplane.mjs fly` stands in for X-Plane.
 
 The typeface is Archivo, under the SIL Open Font License (`web/fonts/OFL.txt`). Not connected with British Airways or Airbus.

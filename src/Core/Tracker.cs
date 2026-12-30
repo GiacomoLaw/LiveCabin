@@ -32,8 +32,8 @@ namespace LiveCabin.Core
             if (!s.Paused)
             {
                 vs += (s.VerticalSpeedFpm - vs) * 0.35;
-                if (!s.OnGround && s.AglFt < 60) falling = s.VerticalSpeedFpm;
-                if (Last != null && !Last.OnGround && s.OnGround) touch = Math.Min(-1, Last.AglFt < 60 ? falling : Math.Max(-400, falling));
+                if (!s.OnGround) falling = s.AglFt < 60 ? s.VerticalSpeedFpm : 0;
+                if (Last != null && !Last.OnGround && s.OnGround) touch = Math.Min(0, falling); // (0 where it was not seen low enough to say)
                 if (!onGround)
                 {
                     if (!airborne) { airborne = true; reachedCruise = false; }

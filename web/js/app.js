@@ -1,5 +1,5 @@
 // The window: setting up a flight, reading X-Plane from the app every two seconds, and the cabin on the screen.
-import { AISLE, layout, MOST_CLUB } from "./layout.js";
+import { AISLE, FIRST, layout, LAYOUTS } from "./layout.js";
 import { action, create, L_, press, STAGES, step, summary, switchBelts, VERSION } from "./cabin.js";
 import { demoAt, distance, flightTime, fromSim } from "./feed.js";
 import { BOUNDS, draw } from "./draw.js";
@@ -206,14 +206,14 @@ document.addEventListener("click", (e) => {
 function start(f, asDemo = false, kept = null) {
   flight = f;
   demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null;
-  S = kept || create({ club: f.club, pax: f.pax, quick: f.quick, both: f.both, load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
+  S = kept || create({ layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
   env = null; picked = null; last = performance.now();
   view.x = 520; view.k = 0;
   $("setup").hidden = true; $("flight").hidden = false;
   view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true);
   panel();
 }
-let form = { club: MOST_CLUB, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
+let form = { layout: FIRST, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
 const place = (a) => a && { icao: a[1], name: a[2], city: a[3], lat: a[5], lon: a[6] };
 const find = (code) => place(airports.find((a) => a[1] == code || a[0] == code));
 function nearest() {
@@ -229,7 +229,7 @@ function hints(note) {
 }
 function setup() {
   $("flight").hidden = true;
-  const el = $("setup"), seats = layout(form.club).seats.length;
+  const el = $("setup"), seats = layout(form.layout).seats.length;
   el.hidden = false;
   el.innerHTML = `<form autocomplete="off"><h2>Airbus A320</h2>
     <div class="all row"><input id="sb" aria-label="SimBrief username or Pilot ID" placeholder="SimBrief username or Pilot ID" value="${esc(form.sb)}" /><button type="button" id="sbgo">Fill in from SimBrief</button></div>
@@ -237,7 +237,7 @@ function setup() {
     <label>To<input id="arr" value="${esc(form.arr?.icao || "")}" placeholder="ICAO code or city" /><span class="hint" id="arrh"></span></label>
     <label>Flight number<input id="number" value="${esc(form.number)}" maxlength="10" placeholder="Optional" /></label>
     <label>Passengers<input id="pax" type="number" min="1" max="${seats}" value="${Math.min(form.pax, seats)}" required /></label>
-    <label class="all">Cabin<select id="club">${Array.from({ length: MOST_CLUB + 1 }, (_, n) => `<option value="${n}"${n == form.club ? " selected" : ""}>${n ? `Club in rows 1${n > 1 ? ` to ${n}` : ""}, middle seats free: ${180 - 2 * n} seats` : "All economy: 180 seats"}</option>`).reverse().join("")}</select></label>
+    <label class="all">Layout<select id="layout">${Object.entries(LAYOUTS).map(([k, l]) => `<option value="${k}"${k == form.layout ? " selected" : ""}>${l.name}: ${layout(k).seats.length} seats${l.club ? `, Club in rows 1 to ${l.club}` : ""}</option>`).join("")}</select></label>
     <label>Checked bags<input id="bags" type="number" min="0" max="280" value="${form.bags ?? ""}" placeholder="Worked out for you" /></label>
     <label>Cargo, kg<input id="cargo" type="number" min="0" max="5000" value="${form.cargo}" /></label>
     <label class="all">Hold<select id="load">${Object.entries(LOADS).map(([k, w]) => `<option value="${k}"${k == form.load ? " selected" : ""}>${w}</option>`).join("")}</select></label>
@@ -245,7 +245,7 @@ function setup() {
     <label class="tick"><input type="checkbox" id="quick"${form.quick ? " checked" : ""} /> Quick boarding and loading</label>
     <p id="len" class="all hint"></p>
     <div class="all row"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button></div></form>`;
-  const read = () => { form.number = $("number").value.trim().toUpperCase(); form.pax = Math.max(1, Math.min(layout(+$("club").value).seats.length, +$("pax").value || 1)); form.club = +$("club").value; form.both = $("both").checked; form.quick = $("quick").checked; form.sb = $("sb").value.trim(); form.load = $("load").value; form.bags = $("bags").value === "" ? null : Math.max(0, Math.min(280, Math.round(+$("bags").value) || 0)); form.cargo = Math.max(0, Math.min(5000, Math.round(+$("cargo").value) || 0)); keepPrefs({ form: { load: form.load, cargo: form.cargo, club: form.club, pax: form.pax, both: form.both, quick: form.quick, sb: form.sb } }); };
+  const read = () => { form.number = $("number").value.trim().toUpperCase(); form.pax = Math.max(1, Math.min(layout($("layout").value).seats.length, +$("pax").value || 1)); form.layout = $("layout").value; form.both = $("both").checked; form.quick = $("quick").checked; form.sb = $("sb").value.trim(); form.load = $("load").value; form.bags = $("bags").value === "" ? null : Math.max(0, Math.min(280, Math.round(+$("bags").value) || 0)); form.cargo = Math.max(0, Math.min(5000, Math.round(+$("cargo").value) || 0)); keepPrefs({ form: { load: form.load, cargo: form.cargo, layout: form.layout, pax: form.pax, both: form.both, quick: form.quick, sb: form.sb } }); };
   for (const k of ["dep", "arr"]) {
     const input = $(k), close = () => input.parentNode.querySelector(".found")?.remove();
     input.oninput = () => {
@@ -262,7 +262,7 @@ function setup() {
     };
     input.onblur = (e) => !e.relatedTarget?.closest?.(".found") && close();
   }
-  $("club").onchange = () => { const n = layout(+$("club").value).seats.length; $("pax").max = n; if (+$("pax").value > n) $("pax").value = n; };
+  $("layout").onchange = () => { const n = layout($("layout").value).seats.length; $("pax").max = n; if (+$("pax").value > n) $("pax").value = n; };
   $("sbgo").onclick = async () => {
     read();
     if (!form.sb) return hints({ text: "Enter your SimBrief username or Pilot ID first", bad: true });
@@ -273,7 +273,7 @@ function setup() {
       const j = await r.json(), end = (p) => ({ icao: String(p.icao_code), name: String(p.name || p.icao_code), city: "", lat: +p.pos_lat, lon: +p.pos_long });
       Object.assign(form, { dep: end(j.origin), arr: end(j.destination), number: `${typeof j.general.icao_airline == "string" ? j.general.icao_airline : ""}${j.general.flight_number || ""}`.slice(0, 10), mins: Math.round(+j.times.est_time_enroute / 60) || null });
       const pax = +(j.weights.pax_count_actual || j.weights.pax_count), type = String(j.aircraft?.icaocode || "");
-      if (pax > 0) form.pax = Math.min(pax, layout(form.club).seats.length);
+      if (pax > 0) form.pax = Math.min(pax, layout(form.layout).seats.length);
       const bags = +j.weights.bag_count_actual || +j.weights.bag_count, cargo = +j.weights.freight_added, lb = /lb/i.test(String(j.params?.units)) ? 0.4536 : 1;
       if (bags > 0) form.bags = Math.min(280, bags);
       if (cargo >= 0) form.cargo = Math.min(5000, Math.round(cargo * lb));

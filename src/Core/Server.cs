@@ -30,17 +30,22 @@ namespace LiveCabin.Core
         {
             this.file = file;
             this.state = state;
-            // the same port each time, so what the page keeps is still there
-            for (int p = FirstPort; ; p++)
+            // The same port each time, as what the page keeps goes by it: tried for a few seconds, in case the last one is still closing,
+            // before another is taken
+            for (int i = 0; ; i++)
             {
+                int p = FirstPort + Math.Max(0, i - 10);
                 try
                 {
-                    listener = new TcpListener(IPAddress.Loopback, p) { ExclusiveAddressUse = true };
+                    listener = new TcpListener(IPAddress.Loopback, p);
                     listener.Start();
                     Port = p;
                     break;
                 }
-                catch (SocketException) when (p < FirstPort + 20) { }
+                catch (SocketException) when (i < 30)
+                {
+                    if (i < 10) Thread.Sleep(300);
+                }
             }
             Task.Run(Accept);
         }
@@ -82,7 +87,9 @@ namespace LiveCabin.Core
                     await net.WriteAsync(bytes, 0, bytes.Length).ConfigureAwait(false);
                     await net.WriteAsync(body, 0, body.Length).ConfigureAwait(false);
                     await net.FlushAsync().ConfigureAwait(false);
-                    c.Client.Shutdown(SocketShutdown.Send);
+                    // the browser hangs up first, so that no half-closed connection holds on to the port when the app is opened again
+                    using (var late = new Timer(_ => c.Close(), null, 2000, Timeout.Infinite))
+                        while (await net.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false) > 0) { }
                 }
                 catch (Exception) { }
         }

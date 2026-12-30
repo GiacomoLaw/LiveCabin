@@ -31,11 +31,11 @@ export function fly(cfg, total, look = () => {}, calls = true) {
 }
 
 test("the cabin is that of the seat map, with no seat on top of another", () => {
-  for (const [club, n] of [[12, 156], [4, 172], [0, 180]]) {
-    const L = layout(club);
+  for (const [id, n] of [["ba", 156], ["eco", 180]]) {
+    const L = layout(id);
     assert.equal(L.seats.length, n);
     assert.equal(new Set(L.seats.map((s) => s.id)).size, n);
-    assert.equal(Boolean(L.byId["1B"]), club == 0);
+    assert.equal(Boolean(L.byId["1B"]), id == "eco");
     assert.ok(L.byId["13E"] && L.byId["30F"] && !L.byId["31A"]);
     assert.deepEqual(L.rows.filter((r) => r.exit).map((r) => r.n), [11, 12]);
     for (const a of L.seats) for (const b of L.seats) if (a != b) assert.ok(Math.abs(a.x - b.x) > 60 || Math.abs(a.y - b.y) > 45, `${a.id} ${b.id}`);
@@ -44,7 +44,7 @@ test("the cabin is that of the seat map, with no seat on top of another", () => 
 });
 
 test("a full flight goes through every stage, and everyone gets on, is served, and gets off", () => {
-  for (const [cfg, total] of [[{ pax: 180, club: 0 }, 95], [{ pax: 150, club: 5, both: true }, 210], [{ pax: 120, club: 12, quick: true, load: "uld", cargo: 2500 }, 320]]) {
+  for (const [cfg, total] of [[{ pax: 180, layout: "eco" }, 95], [{ pax: 150, layout: "ba", both: true }, 210], [{ pax: 120, layout: "ba", quick: true, load: "uld", cargo: 2500 }, 320]]) {
     const seats = new Map();
     const { S, seen } = fly(cfg, total, (S) => {
       if (S.t % 30) return;
@@ -56,7 +56,7 @@ test("a full flight goes through every stage, and everyone gets on, is served, a
       seats.set(S.t, at.size);
     });
     assert.deepEqual(seen.stages, ["boarding", "ready", "taxi", "takeoff", "climb", "cruise", "descent", "approach", "taxiin", "parked", "leaving", "empty"]);
-    console.log(cfg.pax, `club ${cfg.club}`, `board ${seen.board.toFixed(1)} min, off ${seen.off.toFixed(1)}, services ${S.done}, queue ${seen.maxQueue}, mood ${summary(S).mood}, fed ${S.people.filter((p) => p.had.length).length}`);
+    console.log(cfg.pax, cfg.layout, `board ${seen.board.toFixed(1)} min, off ${seen.off.toFixed(1)}, services ${S.done}, queue ${seen.maxQueue}, mood ${summary(S).mood}, fed ${S.people.filter((p) => p.had.length).length}`);
     assert.ok(S.hold.items.length > 60 || cfg.load == "uld");
     for (let i = 0; i < 1800 && S.hold.st != "off"; i++) step(S, 1, demoAt(total + 60, total));
     assert.equal(S.hold.st, "off", "everything is off");
@@ -66,6 +66,7 @@ test("a full flight goes through every stage, and everyone gets on, is served, a
     assert.ok(seen.board > 3 && seen.board < 40, `boarding ${seen.board}`);
     assert.ok(seen.off > 2 && seen.off < 25, `off ${seen.off}`);
     assert.ok(seen.maxQueue <= 10);
+    assert.equal(S.log.filter((x) => x.text == "The safety demonstration").length, 1);
     assert.ok(S.log.every((x) => !/undefined|NaN/.test(x.text)));
   }
 });
@@ -80,7 +81,7 @@ test("with no calls from the pilot the crew still secure the cabin and sit down 
 });
 
 test("moving off early, or opened in the air, everyone is in a seat", () => {
-  const S = create({ seed: 3, pax: 180, club: 0 }, 0);
+  const S = create({ seed: 3, pax: 180, layout: "eco" }, 0);
   press(S, "board");
   for (let i = 0; i < 200; i++) step(S, 1, demoAt(0));
   step(S, 1, demoAt(3));
@@ -106,7 +107,7 @@ test("rough air sends the trolleys back and the crew to their seats, then they c
 });
 
 test("everything that is loaded has a place of its own inside its compartment, and none is left out", () => {
-  for (const cfg of [{ pax: 180, club: 0, cargo: 1500 }, { pax: 156, bags: 280, cargo: 0 }, { pax: 150, load: "uld", cargo: 2000 }, { pax: 5, bags: 0, cargo: 0 }]) {
+  for (const cfg of [{ pax: 180, layout: "eco", cargo: 1500 }, { pax: 156, bags: 280, cargo: 0 }, { pax: 150, load: "uld", cargo: 2000 }, { pax: 5, bags: 0, cargo: 0 }]) {
     const S = create({ seed: 11, ...cfg }, 0), H = S.hold, places = new Set();
     if (cfg.bags && cfg.load != "uld") assert.equal(H.items.filter((x) => x.who && x.what != "Pushchair" && !x.pet).length, cfg.bags);
     for (const x of H.items) { const c = COMPS.find((c) => c.id == x.comp), k = [x.comp, x.to.x, x.to.y, x.to.k].join(); assert.ok(!places.has(k)); places.add(k); assert.ok(x.to.x > c.x0 && x.to.x < c.x1); }

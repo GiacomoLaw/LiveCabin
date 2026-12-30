@@ -111,6 +111,18 @@ public class Tests
     }
 
     [Fact]
+    public async Task OpenedAgainAtOnceItHasTheSamePort()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            using var s = new Server(p => null, () => "{}");
+            Assert.Equal(Server.FirstPort, s.Port);
+            using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
+            await http.GetStringAsync(s.Url + "state");
+        }
+    }
+
+    [Fact]
     public async Task LinkKeepsTheLastReading()
     {
         var x = new FakeXPlane();

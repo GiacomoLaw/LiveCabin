@@ -1,8 +1,8 @@
 # Tests everything, builds LiveCabin.exe on Windows, and opens it there beside a stand-in for X-Plane.
 # The .exe is under Artifacts on the run's page.
 name: Build
+# Started by hand (Actions, Build, Run workflow) while GitHub's builds are held up by billing; add "push:" below to have it run on each push.
 on:
-  push:
   workflow_dispatch:
 permissions:
   contents: read

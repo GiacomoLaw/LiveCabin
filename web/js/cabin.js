@@ -5,14 +5,14 @@ import { AISLE, layout } from "./layout.js";
 import { load, startLoading, stepHold } from "./hold.js";
 import { between, crewOf, passengers, pick, rnd } from "./people.js";
 
-export const VERSION = 3;
+export const VERSION = 4;
 export const STAGES = {
   waiting: "Before boarding", boarding: "Boarding", ready: "Boarding complete", taxi: "Taxiing out", takeoff: "Taking off", climb: "Climbing",
   cruise: "Cruising", descent: "Descending", approach: "On approach", taxiin: "Taxiing in", parked: "Parked", leaving: "Disembarking", empty: "Everyone is off",
 };
 const UP = ["climb", "cruise", "descent", "approach"], MIN = 60;
 const layouts = {};
-export const L_ = (S) => (layouts[S.cfg.club] ||= layout(S.cfg.club));
+export const L_ = (S) => (layouts[S.cfg.layout] ||= layout(S.cfg.layout));
 const seatOf = (S, p) => L_(S).byId[p.seat];
 const legs = (s) => s.x - 29;
 const say = (S, text, k = "") => { S.log.unshift({ t: S.now, text, k }); if (S.log.length > 400) S.log.length = 400; };
@@ -23,7 +23,7 @@ const seated = (p) => p.st == "seat";
 const free = (c) => !c.cart && !c.ops.length && !c.path.length;
 
 export function create(cfg, now = Date.now()) {
-  const S = { v: VERSION, seed: cfg.seed ?? (Math.random() * 2 ** 31) | 0, t: 0, now, cfg: { club: 12, pax: 150, quick: false, both: false, ...cfg }, stage: "waiting", log: [], events: [], calls: [],
+  const S = { v: VERSION, seed: cfg.seed ?? (Math.random() * 2 ** 31) | 0, t: 0, now, cfg: { layout: "ba", pax: 150, quick: false, both: false, ...cfg }, stage: "waiting", log: [], events: [], calls: [],
     q: { fwd: [], aft: [] }, lavs: { fwd: null, aftL: null, aftR: null }, carts: [], done: [], svc: null, door: {}, hand: null, belts: true, spawn: 0, flown: false };
   const L = L_(S);
   S.people = passengers(S, L, S.cfg.pax);
@@ -487,7 +487,7 @@ function stageFrom(S, env) {
     if (!S.sat && !S.free) { S.carts = []; sitCrew(S); }
     if (was == "takeoff" || was == "taxi") say(S, "Airborne", "mark");
   }
-  if (to == "taxi") { S.demo = null; say(S, "Doors closed, taxiing out", "mark"); }
+  if (to == "taxi") { say(S, "Doors closed, taxiing out", "mark"); }
   if (to == "takeoff") { if (!S.sat) { say(S, S.secured ? "The crew sit down just in time" : "Taking off before the cabin was secure"); S.demo = { over: true }; settle(S); S.secured ||= S.t; sitCrew(S); } }
   if (to == "taxiin") {
     settle(S);
