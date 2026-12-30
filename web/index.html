@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.simbrief.com; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>Live Cabin</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="js/app.js"></script>
+  </head>
+  <body>
+    <header id="top"></header>
+    <main id="setup" hidden></main>
+    <main id="flight" hidden>
+      <div id="act" role="status"></div>
+      <canvas id="strip" aria-label="The whole cabin. Click to look at that part"></canvas>
+      <div id="stage"><canvas id="view" tabindex="0" aria-label="The cabin from above. Drag to move, scroll to zoom, click a person"></canvas>
+        <div id="layers" role="group" aria-label="What to look at"><button type="button" data-do="cabin" aria-pressed="true">Cabin</button><button type="button" data-do="hold" aria-pressed="false">Hold</button></div>
+        <div id="tools"><button type="button" id="follow" aria-pressed="true" title="Keep what is going on in view">Follow</button><button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="in" aria-label="Zoom in">+</button></div>
+        <section id="who" hidden></section></div>
+      <div id="facts"></div>
+      <section id="log" aria-label="Cabin log"></section>
+    </main>
+  </body>
+</html>

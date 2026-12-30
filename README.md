@@ -1,1 +1,45 @@
-# LiveCabin
+# Live Cabin
+
+A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, laid out as on British Airways' seat map. It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
+
+## Using it
+
+1. Run `LiveCabin.exe`. It is not signed, so Windows SmartScreen may warn the first time: More info, then Run anyway.
+2. Enter the route and passengers, or press **Fill in from SimBrief**. With X-Plane open, the departure is the airport you are parked at.
+3. **Open the cabin**, then **Start boarding**.
+
+It follows the flight from there: boarding and loading, the safety demonstration, the cabin check, takeoff, the services, turbulence, the landing, disembarking and unloading. **Try a demo flight** flies one without X-Plane, at up to 30 times the speed.
+
+- **Cabin / Hold** switches between the two layers. In the hold, watch bags and cargo go up the loaders, and click a bag to see whose it is.
+- **Drag** to move, **scroll** to zoom, **click** anyone to follow them. **Follow** keeps what is going on in view.
+- **Club** can be anything from no rows to the first 12: the curtain and the free middle seats move with it.
+- **Seatbelts** follows the switch in the cockpit. Press it to switch it by hand, and **Automatic** to follow X-Plane again.
+- The blue button is what you can ask of the crew next. Left alone, they still do it in time; only boarding and disembarking wait for you.
+- **On top** keeps the window above X-Plane. Its size and place are remembered. **Sound** reads the crew's announcements aloud.
+
+Moving off before boarding or loading is done puts everyone and everything in place at once.
+
+## What it needs
+
+- X-Plane 12.1.1 or later, with its Web API on, as it is by default (Settings, Network: not "Disable Incoming Traffic").
+- Windows 10 or 11, 64-bit. The window uses Microsoft's WebView2 Runtime, part of Windows 11 and most of Windows 10. Without it, the cabin opens in your browser.
+
+The seatbelt sign is read from `AirbusFBW/SeatBeltSignsOn` (ToLiss) where the aircraft has it, or else `sim/cockpit2/switches/fasten_seat_belts`. **The ToLiss name has not been tried with the real aircraft yet.** Without either, the sign goes by altitude.
+
+## How it works
+
+- `web/`: the page. `js/cabin.js` is everything that happens in the cabin and `js/hold.js` in the hold, both plain data moved on by `step`; `js/layout.js` the seats, galleys and doors; `js/people.js` who is on board; `js/feed.js` the readings and the demo flight; `js/app.js` the window's controls.
+- The drawing: `js/scene.js` is the aircraft itself and `js/draw.js` everyone and everything that moves, each made into a picture once and kept. `js/art.js` holds the figures and shading, taken from PilotCentre by `tools/build-art.mjs`.
+- `src/Core`: reads X-Plane's Web API every two seconds (`XPlane.cs`, from Deuterium Sim Link), works out the phase, the touchdown and the turbulence (`Tracker.cs`), and serves the page to this PC only (`Server.cs`).
+- `src/App`: the window, on .NET Framework 4.8 with WebView2. The page and the WebView2 files are inside the one `.exe`.
+- The only thing it asks of the internet is your SimBrief plan, when you press the button. The flight open is kept on the PC and carries on when the window is opened again.
+
+To add an aircraft: give `layout.js` its rows, toilets, doors, crew posts and crew seats, `scene.js` its drawing, and `hold.js` its compartments. Some positions in `cabin.js` are still the A320's own and need to move to the layout first.
+
+## Developing
+
+- `node --test tests/web/cabin.test.mjs` flies whole flights; `dotnet test tests/Core.Tests` tests the rest.
+- `dotnet build src/App -c Release -o out` builds `LiveCabin.exe`. GitHub does the same on each push and opens it on Windows; the `.exe` is under Artifacts on the run's page.
+- `node tools/fake-xplane.mjs fly` stands in for X-Plane.
+
+The typeface is Archivo, under the SIL Open Font License (`web/fonts/OFL.txt`). Not connected with British Airways or Airbus.

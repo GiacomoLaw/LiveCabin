@@ -1,0 +1,300 @@
+// The window: setting up a flight, reading X-Plane from the app every two seconds, and the cabin on the screen.
+import { AISLE, layout, MOST_CLUB } from "./layout.js";
+import { action, create, L_, press, STAGES, step, summary, switchBelts, VERSION } from "./cabin.js";
+import { demoAt, distance, flightTime, fromSim } from "./feed.js";
+import { BOUNDS, draw } from "./draw.js";
+import { COMPS, LOADS, weights, whereIs } from "./hold.js";
+
+const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const KEPT = "livecabin", PREFS = "livecabin-prefs", prefs = { sound: false, ontop: true, ...store.get(PREFS) }, keepPrefs = (x) => store.set(PREFS, Object.assign(prefs, x));
+const shell = window.chrome?.webview, tell = (m) => shell?.postMessage(m);
+
+let layer = "cabin", S = null, flight = null, sim = null, simAt = 0, link = "off", demo = null, env = null, last = performance.now(), picked = null, airports = [];
+const view = { x: 600, y: AISLE, k: 0.8, follow: true };
+
+// ---------- X-Plane ----------
+async function pull() {
+  try {
+    const r = await fetch("/state", { cache: "no-store", signal: AbortSignal.timeout(4000) }), v = await r.json();
+    link = v.link;
+    if (v.reading) { sim = v.reading; simAt = Date.now() - (v.age || 0) * 1000; if (!S) nearest(); }
+  } catch { link = "app"; }
+  header();
+}
+const fresh = () => sim && Date.now() - simAt < 20e3;
+const GROUND = () => ({ phase: "gate", alt: 0, agl: 0, gs: 0, vs: 0, belts: null, bump: 0, engines: false, dark: false, toGo: 90, total: flight?.mins || 90, now: Date.now() });
+// what the cabin goes by now, and how fast; null while it has to wait
+function current(dt) {
+  if (demo) {
+    if (S.stage != "waiting" && S.stage != "boarding") demo.min += (dt * demo.rate) / 60;
+    return [demoAt(demo.min, flight.mins, demo.at), demo.rate];
+  }
+  if (fresh()) return sim.paused ? null : [fromSim(sim, flight), Math.max(1, sim.rate || 1)];
+  // before the flight the cabin can board without X-Plane; in the air it waits for it
+  return ["waiting", "boarding", "ready", "leaving", "empty"].includes(S.stage) ? [GROUND(), 1] : null;
+}
+
+// ---------- the clock ----------
+function advance() {
+  const now = performance.now(), dt = Math.min(120, (now - last) / 1000);
+  last = now;
+  if (!S) return;
+  const c = current(dt);
+  if (!c) return;
+  env = c[0];
+  step(S, dt * c[1], env);
+  for (const e of S.events.splice(0)) speak(e.text);
+}
+let shown = 0, keptAt = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (!S || t - shown < 32) return;
+  shown = t;
+  advance();
+  paint(t);
+}
+setInterval(() => {
+  if (!S) return;
+  if (document.hidden) advance();
+  panel();
+  if (Date.now() - keptAt > 10e3 && !demo) { keptAt = Date.now(); store.set(KEPT, { S, flight, at: keptAt }); }
+}, 500);
+
+// ---------- sound ----------
+let audio = null;
+function speak(text) {
+  if (!prefs.sound) return;
+  try {
+    audio ||= new AudioContext();
+    [[1175, 0], [880, 0.5]].forEach(([hz, at]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 1.3); });
+    const u = new SpeechSynthesisUtterance(text); u.lang = "en-GB"; u.rate = 0.96;
+    setTimeout(() => speechSynthesis.speak(u), 1300);
+  } catch {}
+}
+
+// ---------- the drawing ----------
+function fit(c) { const d = devicePixelRatio || 1, w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width != w || c.height != h) { c.width = w; c.height = h; } }
+const who = (id) => id && (S.crew.find((c) => c.id == id) || S.people.find((p) => p.id == id));
+const least = () => Math.max(0.12, Math.min($("view").clientWidth / (BOUNDS.x1 - BOUNDS.x0), $("view").clientHeight / 440));
+function hold() {
+  const c = $("view");
+  view.k = Math.min(3.2, Math.max(least(), view.k));
+  const hx = c.clientWidth / 2 / view.k, hy = c.clientHeight / 2 / view.k, mid = (a, b, h, v) => (b - a <= 2 * h ? (a + b) / 2 : Math.min(b - h, Math.max(a + h, v)));
+  view.x = mid(BOUNDS.x0, BOUNDS.x1, hx, view.x);
+  if (layer == "hold") return void (view.y = mid(Object.values(S.hold.doors).some(Boolean) ? -270 : BOUNDS.y0, BOUNDS.y1, hy, view.y));
+  view.y = mid(BOUNDS.y0, BOUNDS.y1 + (S.door["1L"] || S.door["4L"] ? 90 : 0), hy, view.y);
+}
+// where the most is going on
+function interest() {
+  if (layer == "hold") {
+    const x = S.hold.items.find((x) => x.id == picked), at = COMPS.find((c) => S.hold.doors[c.id] && S.hold.items.some((x) => x.comp == c.id && x.st == "go"));
+    return x && x.x != null ? [x.x, x.y] : at ? [at.door + 110, 60] : null;
+  }
+  const p = who(picked);
+  if (p && p.st != "gone" && p.st != "out") return [p.x, p.y];
+  if (S.stage == "boarding" || S.stage == "leaving") { const list = S.people.filter((p) => ["stow", "stand", "shuffle"].includes(p.st)); return [list.length ? list.reduce((a, p) => a + p.x, 0) / list.length : 400, AISLE]; }
+  if (S.carts.length) return [S.carts[0].x, AISLE];
+  if (S.demo && !S.demo.over) return [500, AISLE];
+  const call = S.crew.find((c) => c.job == "call" || c.job == "secure") || S.crew.find((c) => c.path.length);
+  return call ? [call.x, AISLE] : null;
+}
+function paint(t) {
+  const c = $("view"), s = $("strip");
+  // wide enough for the loaders beside the aircraft while they are at work
+  if (view.follow && !view.own && layer == "hold") view.k += (c.clientHeight / (Object.values(S.hold.doors).some(Boolean) ? 660 : 430) - view.k) * 0.06;
+  if (view.follow) { const to = interest(); if (to) { view.x += (to[0] - view.x) * 0.035; view.y += (to[1] - view.y) * 0.035; } }
+  if (c.clientWidth) { fit(c); hold(); draw(c, S, view, { t, picked, layer }); }
+  if (s.clientWidth) { fit(s); const k = Math.min(s.clientWidth / (BOUNDS.x1 - BOUNDS.x0 + 40), s.clientHeight / 430), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (BOUNDS.x0 + BOUNDS.x1) / 2, y: AISLE, k }, { lod: true, layer, t, frame: { x0: Math.max(BOUNDS.x0, view.x - h), x1: Math.min(BOUNDS.x1, view.x + h) } }); }
+}
+const setFollow = (on) => { view.follow = on; if (on) view.own = false; $("follow").setAttribute("aria-pressed", on); };
+function pointers() {
+  const c = $("view"), down = new Map();
+  let moved = 0, apart = 0;
+  const at = (e) => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const zoom = (by, [px, py] = [c.clientWidth / 2, c.clientHeight / 2]) => { view.own = true; const x = view.x + (px - c.clientWidth / 2) / view.k, y = view.y + (py - c.clientHeight / 2) / view.k; view.k = Math.min(3.2, Math.max(least(), view.k * by)); view.x = x - (px - c.clientWidth / 2) / view.k; view.y = y - (py - c.clientHeight / 2) / view.k; };
+  c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); down.set(e.pointerId, at(e)); moved = 0; };
+  c.onpointermove = (e) => {
+    const was = down.get(e.pointerId); if (!was) return;
+    const now = at(e); down.set(e.pointerId, now);
+    if (down.size == 2) { const [a, b] = [...down.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (apart) zoom(d / apart, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); apart = d; moved = 99; return; }
+    moved += Math.hypot(now[0] - was[0], now[1] - was[1]);
+    if (moved > 5) { view.x -= (now[0] - was[0]) / view.k; view.y -= (now[1] - was[1]) / view.k; setFollow(false); }
+  };
+  c.onpointerup = c.onpointercancel = (e) => {
+    down.delete(e.pointerId); apart = 0;
+    if (moved > 5 || e.type == "pointercancel") return;
+    const [px, py] = at(e), x = view.x + (px - c.clientWidth / 2) / view.k, y = view.y + (py - c.clientHeight / 2) / view.k;
+    let best = null, d = 30;
+    if (layer == "hold") {
+      // (the top one of a stack)
+      const hit = S.hold.items.filter((i) => ["in", "go"].includes(i.st) && Math.abs(i.x - x) < i.w / 2 + 3 && Math.abs(i.y - y) < i.h / 2 + 3).sort((a, b) => (b.to.k || 0) - (a.to.k || 0))[0];
+      picked = !hit || hit.id == picked ? null : hit.id;
+      return panel();
+    }
+    for (const p of [...S.crew, ...S.people]) if (!p.hidden && !["out", "gone"].includes(p.st)) { const q = Math.hypot(p.x - x, p.y - y); if (q < d) { d = q; best = p.id; } }
+    picked = best == picked ? null : best;
+    if (picked) { const own = view.own; setFollow(true); view.own = own; }
+    panel();
+  };
+  c.onwheel = (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0014), at(e)); };
+  c.onkeydown = (e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { view.x += (m[0] * 90) / view.k; view.y += (m[1] * 60) / view.k; setFollow(false); e.preventDefault(); } else if (e.key == "+" || e.key == "=") zoom(1.25); else if (e.key == "-") zoom(0.8); };
+  $("in").onclick = () => zoom(1.3); $("out").onclick = () => zoom(1 / 1.3);
+  $("follow").onclick = () => setFollow(!view.follow);
+  const s = $("strip"), to = (e) => { const b = s.getBoundingClientRect(), k = Math.min(s.clientWidth / (BOUNDS.x1 - BOUNDS.x0 + 40), s.clientHeight / 430); view.x = (BOUNDS.x0 + BOUNDS.x1) / 2 + (e.clientX - b.left - s.clientWidth / 2) / k; picked = null; setFollow(false); };
+  s.onpointerdown = (e) => { s.setPointerCapture(e.pointerId); to(e); }; s.onpointermove = (e) => e.buttons && to(e);
+}
+
+// ---------- the words ----------
+const put = (id, html) => { const el = $(id); if (el.dataset.was != html) { const f = document.activeElement?.dataset?.do, inside = el.contains(document.activeElement); el.dataset.was = html; el.innerHTML = html; if (inside && f) el.querySelector(`[data-do="${f}"]`)?.focus(); } };
+const mins = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m) % 60).padStart(2, "0")}` : `${Math.max(0, Math.round(m))} min`);
+function linkWords() {
+  if (demo) return '<span><i class="dot wait"></i>Demo flight</span>';
+  if (fresh()) return `<span><i class="dot on"></i>X-Plane${sim.paused ? ", paused" : ""}</span>`;
+  return `<span class="mute"><i class="dot${link == "app" ? "" : " wait"}"></i>${{ app: "App not answering", loading: "X-Plane: load a flight", off: "Waiting for X-Plane" }[link] || "Waiting for X-Plane"}</span>`;
+}
+function header() {
+  const f = flight, name = S ? esc([f.number, [f.dep?.icao, f.arr?.icao].filter(Boolean).join(" to ")].filter(Boolean).join(", ")) || "A320" : "Live Cabin";
+  put("top", `<h1>${name}</h1>${S ? `<span class="st">${STAGES[S.stage]}</span>` : ""}${linkWords()}<span class="r">${demo ? [1, 10, 30].map((r) => `<button type="button" data-do="rate${r}" aria-pressed="${demo.rate == r}">${r}×</button>`).join("") : ""}<button type="button" data-do="sound" aria-pressed="${prefs.sound}" title="Read the crew's announcements aloud">Sound</button>${shell ? `<button type="button" data-do="ontop" aria-pressed="${prefs.ontop}" title="Keep this window above X-Plane">On top</button>` : ""}${S ? '<button type="button" data-do="new">New flight</button>' : ""}</span>`);
+}
+let sure = 0;
+function panel() {
+  header();
+  if (!S) return;
+  const a = action(S), q = summary(S), flying = ["climb", "cruise", "descent", "approach"].includes(S.stage), waits = !demo && !fresh() && !["waiting", "boarding", "ready", "leaving", "empty"].includes(S.stage);
+  const note = waits ? "No reading from X-Plane, so the cabin is waiting" : a ? a[2] : S.stage == "empty" ? report(q) : S.rough ? "Rough air: the crew are belted in" : S.svc ? S.crew[0].act : S.secured && !S.sat ? "Cabin secure" : S.sat && flying ? "The crew are belted in" : S.stage == "boarding" ? `${q.on} of ${q.all} on board` : S.stage == "leaving" ? `${q.on} still on board` : "";
+  const bags = S.stage == "waiting" && S.hold.st == "wait" && S.hold.items.length ? '<button type="button" data-do="load">Load the bags</button>' : "", g = weights(S), busy = ["loading", "unloading"].includes(S.hold.st) ? ` Bags ${S.hold.st == "loading" ? `loaded: ${g.n} of ${g.of}` : `off: ${g.of - g.n} of ${g.of}`}.` : "";
+  put("act", `<button type="button" class="belt${S.belts ? " on" : ""}" data-do="belt" aria-pressed="${S.belts}" title="Follows X-Plane until you switch it here">Seatbelts ${S.belts ? "on" : "off"}</button>${S.hand != null ? '<button type="button" data-do="auto" title="Follow X-Plane again">Automatic</button>' : ""}<span class="grow">${esc(note + (busy && note ? "." : "") + busy)}</span>${bags}${a?.[0] ? `<button type="button" class="pri" data-do="${a[0]}">${a[1]}</button>` : ""}`);
+  put("facts", [["On board", q.on], ["Asleep", q.asleep], ["Eating or drinking", q.eating], ["Up", q.up], ["Lavatory queue", q.queue], ["Call bells", q.calls], ["Mood", q.mood + "%"], ["Lights", S.lights || "Bright"], ...(flying && env ? [["Lands in", mins(env.toGo)]] : [])].map(([k, v]) => `<span><span class="mute">${k}</span> <b>${v}</b></span>`).join(""));
+  if (layer == "hold") {
+    const g = weights(S), kg = (n) => `${Math.round(n).toLocaleString("en-GB")} kg`;
+    put("facts", [[S.hold.st == "unloading" ? "Still in the hold" : "Loaded", `${g.n} of ${g.of}`], ["Weight", kg(g.kg)], ...COMPS.map((c) => [c.name, kg(g.by[c.id])])].map(([k, v]) => `<span><span class="mute">${k}</span> <b>${v}</b></span>`).join(""));
+  }
+  document.querySelectorAll("#layers button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.do == layer));
+  put("log", S.log.slice(0, 120).map((x) => `<p class="${x.k}"><time>${new Date(x.t).toISOString().slice(11, 16)}</time><span>${esc(x.text)}</span></p>`).join(""));
+  const p = who(picked), x = layer == "hold" && S.hold.items.find((x) => x.id == picked);
+  $("who").hidden = !p && !x;
+  if (x) { const o = x.who && who(x.who); put("who", `<button type="button" class="x" data-do="unpick" aria-label="Close">✕</button><h2>${esc(x.uld ? `Container ${x.code}` : x.what)}</h2><p class="mute">${x.uld ? `${x.n} ${x.cargo ? "pieces of cargo" : "bags"}, ` : x.cargo ? "Cargo, " : ""}${x.kg} kg</p><p><b>${whereIs(x)}</b></p>${o ? `<p class="mute">Belongs to ${esc(o.name)}, seat ${o.seat}</p>` : ""}`); }
+  if (p) put("who", `<button type="button" class="x" data-do="unpick" aria-label="Close">✕</button><h2>${esc(p.name)}</h2><p class="mute">${p.crew ? p.role : `Seat ${p.seat}, ${p.child ? `aged ${p.age}` : p.age}, ${{ alone: "travelling alone", work: "on a work trip", family: "with family", couple: "with a partner", friends: "with friends" }[p.kind]}${p.nervous ? ", nervous flyer" : ""}`}</p><p><b>${esc(p.act)}</b></p>${p.crew ? "" : `${p.call ? `<p>Pressed the call bell: ${esc(p.ask)}</p>` : ""}${p.had.length ? `<p class="mute">Had ${esc(p.had.join(", "))}</p>` : ""}${p.asleep > 300 ? `<p class="mute">Slept ${mins(p.asleep / 60)}</p>` : ""}<p class="mute">Mood ${Math.round(p.mood)}%${p.why ? `. ${esc(p.why)}` : ""}</p><div class="bar"><i class="${p.mood < 45 ? "low" : p.mood < 65 ? "mid" : ""}" style="width:${p.mood}%"></i></div>`}`);
+}
+function report(q) {
+  const words = q.mood >= 82 ? "a very happy cabin" : q.mood >= 72 ? "a happy cabin" : q.mood >= 60 ? "a fair flight" : "an unhappy cabin", why = {};
+  for (const p of S.people) if (p.why) why[p.why] = (why[p.why] || 0) + 1;
+  const top = Object.entries(why).sort((a, b) => b[1] - a[1])[0];
+  return `Flight over: ${words}, ${q.mood}%.${top ? ` Most said: ${top[0].toLowerCase()}.` : ""}`;
+}
+document.addEventListener("click", (e) => {
+  const k = e.target.closest?.("[data-do]")?.dataset.do;
+  if (!k) return;
+  if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) speechSynthesis?.cancel(); }
+  else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell(prefs.ontop ? "ontop" : "notontop"); }
+  else if (k == "cabin" || k == "hold") { if (layer != k) { layer = k; picked = null; view.y = AISLE; view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true); } }
+  else if (k == "belt") switchBelts(S, !S.belts);
+  else if (k == "auto") switchBelts(S, null);
+  else if (k == "unpick") picked = null;
+  else if (k.startsWith("rate")) demo.rate = +k.slice(4);
+  else if (k == "new") {
+    // (asked twice while people are on board)
+    if (S.stage != "waiting" && S.stage != "empty" && Date.now() - sure > 4000) { sure = Date.now(); e.target.textContent = "Press again to end it"; e.target.closest("#top").dataset.was = ""; setTimeout(header, 4000); return; }
+    S = null; demo = null; picked = null; store.set(KEPT, null); setup();
+  } else if (S) press(S, k);
+  if (S && ["belt", "auto"].includes(k) && current(0)) { S.belts = S.hand ?? S.belts; }
+  panel();
+});
+
+// ---------- setting up ----------
+function start(f, asDemo = false, kept = null) {
+  flight = f;
+  demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null;
+  S = kept || create({ club: f.club, pax: f.pax, quick: f.quick, both: f.both, load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
+  env = null; picked = null; last = performance.now();
+  view.x = 520; view.k = 0;
+  $("setup").hidden = true; $("flight").hidden = false;
+  view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true);
+  panel();
+}
+let form = { club: MOST_CLUB, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
+const place = (a) => a && { icao: a[1], name: a[2], city: a[3], lat: a[5], lon: a[6] };
+const find = (code) => place(airports.find((a) => a[1] == code || a[0] == code));
+function nearest() {
+  if (S || form.dep || !sim?.ground || !airports.length || sim.lat == null) return;
+  let best = null, d = 6;
+  for (const a of airports) if (Math.abs(a[5] - sim.lat) < 0.2) { const n = distance(sim, { lat: a[5], lon: a[6] }); if (n < d) { d = n; best = a; } }
+  if (best) { form.dep = place(best); const i = $("dep"); if (i && !i.value) { i.value = best[1]; hints(); } }
+}
+function hints(note) {
+  for (const k of ["dep", "arr"]) { const el = $(k + "h"); if (el) el.textContent = form[k] ? `${form[k].name}${form[k].city && !form[k].name.includes(form[k].city) ? `, ${form[k].city}` : ""}` : $(k).value.length >= 4 ? "Not found: it still works without it" : ""; }
+  const el = $("len");
+  if (el) { const nm = form.dep && form.arr ? distance(form.dep, form.arr) : 0; el.className = "all hint" + (note?.bad ? " err" : ""); el.textContent = note?.text || (nm ? `${Math.round(nm)} nm, about ${mins(form.mins || flightTime(nm))} in the air` : ""); }
+}
+function setup() {
+  $("flight").hidden = true;
+  const el = $("setup"), seats = layout(form.club).seats.length;
+  el.hidden = false;
+  el.innerHTML = `<form autocomplete="off"><h2>Airbus A320</h2>
+    <div class="all row"><input id="sb" aria-label="SimBrief username or Pilot ID" placeholder="SimBrief username or Pilot ID" value="${esc(form.sb)}" /><button type="button" id="sbgo">Fill in from SimBrief</button></div>
+    <label>From<input id="dep" value="${esc(form.dep?.icao || "")}" placeholder="ICAO code or city" /><span class="hint" id="deph"></span></label>
+    <label>To<input id="arr" value="${esc(form.arr?.icao || "")}" placeholder="ICAO code or city" /><span class="hint" id="arrh"></span></label>
+    <label>Flight number<input id="number" value="${esc(form.number)}" maxlength="10" placeholder="Optional" /></label>
+    <label>Passengers<input id="pax" type="number" min="1" max="${seats}" value="${Math.min(form.pax, seats)}" required /></label>
+    <label class="all">Cabin<select id="club">${Array.from({ length: MOST_CLUB + 1 }, (_, n) => `<option value="${n}"${n == form.club ? " selected" : ""}>${n ? `Club in rows 1${n > 1 ? ` to ${n}` : ""}, middle seats free: ${180 - 2 * n} seats` : "All economy: 180 seats"}</option>`).reverse().join("")}</select></label>
+    <label>Checked bags<input id="bags" type="number" min="0" max="280" value="${form.bags ?? ""}" placeholder="Worked out for you" /></label>
+    <label>Cargo, kg<input id="cargo" type="number" min="0" max="5000" value="${form.cargo}" /></label>
+    <label class="all">Hold<select id="load">${Object.entries(LOADS).map(([k, w]) => `<option value="${k}"${k == form.load ? " selected" : ""}>${w}</option>`).join("")}</select></label>
+    <label class="tick"><input type="checkbox" id="both"${form.both ? " checked" : ""} /> Use the aft door too</label>
+    <label class="tick"><input type="checkbox" id="quick"${form.quick ? " checked" : ""} /> Quick boarding and loading</label>
+    <p id="len" class="all hint"></p>
+    <div class="all row"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button></div></form>`;
+  const read = () => { form.number = $("number").value.trim().toUpperCase(); form.pax = Math.max(1, Math.min(layout(+$("club").value).seats.length, +$("pax").value || 1)); form.club = +$("club").value; form.both = $("both").checked; form.quick = $("quick").checked; form.sb = $("sb").value.trim(); form.load = $("load").value; form.bags = $("bags").value === "" ? null : Math.max(0, Math.min(280, Math.round(+$("bags").value) || 0)); form.cargo = Math.max(0, Math.min(5000, Math.round(+$("cargo").value) || 0)); keepPrefs({ form: { load: form.load, cargo: form.cargo, club: form.club, pax: form.pax, both: form.both, quick: form.quick, sb: form.sb } }); };
+  for (const k of ["dep", "arr"]) {
+    const input = $(k), close = () => input.parentNode.querySelector(".found")?.remove();
+    input.oninput = () => {
+      close(); form.mins = null;
+      const v = input.value.trim().toLowerCase();
+      form[k] = v.length >= 3 ? find(v.toUpperCase()) : null;
+      hints();
+      if (v.length < 3 || form[k]?.icao.toLowerCase() == v) return;
+      const list = airports.filter((a) => a[1].toLowerCase().startsWith(v) || a[3].toLowerCase().startsWith(v) || a[2].toLowerCase().includes(v)).slice(0, 6);
+      if (!list.length) return;
+      const box = document.createElement("div"); box.className = "found";
+      for (const a of list) { const b = document.createElement("button"); b.type = "button"; b.textContent = `${a[1]}  ${a[2]}`; b.onpointerdown = (e) => e.preventDefault(); b.onclick = (e) => { e.preventDefault(); form[k] = place(a); input.value = a[1]; close(); hints(); }; box.append(b); }
+      input.after(box);
+    };
+    input.onblur = (e) => !e.relatedTarget?.closest?.(".found") && close();
+  }
+  $("club").onchange = () => { const n = layout(+$("club").value).seats.length; $("pax").max = n; if (+$("pax").value > n) $("pax").value = n; };
+  $("sbgo").onclick = async () => {
+    read();
+    if (!form.sb) return hints({ text: "Enter your SimBrief username or Pilot ID first", bad: true });
+    hints({ text: "Fetching your latest plan…" });
+    try {
+      const r = await fetch(`https://www.simbrief.com/api/xml.fetcher.php?${/^\d+$/.test(form.sb) ? "userid" : "username"}=${encodeURIComponent(form.sb)}&json=1`, { signal: AbortSignal.timeout(15000), cache: "no-store" });
+      if (!r.ok) throw 0;
+      const j = await r.json(), end = (p) => ({ icao: String(p.icao_code), name: String(p.name || p.icao_code), city: "", lat: +p.pos_lat, lon: +p.pos_long });
+      Object.assign(form, { dep: end(j.origin), arr: end(j.destination), number: `${typeof j.general.icao_airline == "string" ? j.general.icao_airline : ""}${j.general.flight_number || ""}`.slice(0, 10), mins: Math.round(+j.times.est_time_enroute / 60) || null });
+      const pax = +(j.weights.pax_count_actual || j.weights.pax_count), type = String(j.aircraft?.icaocode || "");
+      if (pax > 0) form.pax = Math.min(pax, layout(form.club).seats.length);
+      const bags = +j.weights.bag_count_actual || +j.weights.bag_count, cargo = +j.weights.freight_added, lb = /lb/i.test(String(j.params?.units)) ? 0.4536 : 1;
+      if (bags > 0) form.bags = Math.min(280, bags);
+      if (cargo >= 0) form.cargo = Math.min(5000, Math.round(cargo * lb));
+      setup();
+      hints({ text: `${form.dep.icao} to ${form.arr.icao}, ${form.pax} passengers.${pax > form.pax ? ` The plan has ${pax}, more than this cabin's seats.` : ""}${type && !/^A20N$|^A320$/.test(type) ? ` The plan is for a ${type}, shown here as an A320.` : ""}` });
+    } catch { hints({ text: "No plan could be fetched. Check the name, and that you have made a plan", bad: true }); }
+  };
+  el.querySelector("form").onsubmit = (e) => { e.preventDefault(); read(); start({ ...form, mins: form.mins || (form.dep && form.arr ? flightTime(distance(form.dep, form.arr)) : null) }); };
+  $("demo").onclick = () => { read(); start({ ...form, number: "DEMO", dep: find("EGKK"), arr: find("LFMN"), mins: 95 }, true); press(S, "board"); };
+  hints(); header(); nearest();
+}
+
+// ---------- the start ----------
+Object.assign(form, prefs.form);
+pointers();
+tell(prefs.ontop ? "ontop" : "notontop");
+const kept = store.get(KEPT);
+fetch("airports.json").then((r) => r.json()).then((a) => { airports = a; nearest(); if (!S) hints(); }).catch(() => {});
+if (kept?.S?.v == VERSION && Date.now() - kept.at < 12 * 36e5) start(kept.flight, false, kept.S);
+else setup();
+pull(); setInterval(pull, 2000);
+requestAnimationFrame(frame);
+// for tests
+window.livecabin = { get S() { return S; }, get demo() { return demo; }, get env() { return env; }, press: (k) => press(S, k), run(sec) { for (let i = 0; i < sec; i++) { const c = current(1 / (demo?.rate || 1)); if (c) step(S, 1, (env = c[0])); } } };

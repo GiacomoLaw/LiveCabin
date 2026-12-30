@@ -1,0 +1,67 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace LiveCabin.Core
+{
+    // Reads X-Plane every two seconds, and keeps the latest for the page
+    public sealed class Link : IDisposable
+    {
+        readonly XPlane xp;
+        readonly CancellationTokenSource stop = new CancellationTokenSource();
+        readonly object gate = new object();
+        Tracker tracker = new Tracker();
+        string reading, state = "off";
+        DateTime at;
+
+        public Link(XPlane xp = null)
+        {
+            this.xp = xp ?? new XPlane();
+            Task.Run(Run);
+        }
+
+        async Task Run()
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                bool there = await Once(DateTime.UtcNow).ConfigureAwait(false);
+                try { await Task.Delay(there ? 2000 : 5000, stop.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+
+        public async Task<bool> Once(DateTime now)
+        {
+            try
+            {
+                var s = await xp.Read(now).ConfigureAwait(false);
+                lock (gate)
+                {
+                    if (s == null) { state = "loading"; return true; }
+                    tracker.Take(s);
+                    reading = tracker.ToJson();
+                    at = now;
+                    state = "on";
+                }
+                return true;
+            }
+            catch (Exception)
+            {
+                lock (gate) state = "off";
+                return false;
+            }
+        }
+
+        public string ToJson(DateTime now)
+        {
+            lock (gate)
+                return "{\"link\":" + Json.Quote(state) + (reading == null ? "" : ",\"age\":" + Json.Number(Math.Max(0, (now - at).TotalSeconds)) + ",\"reading\":" + reading) + "}";
+        }
+
+        public void Dispose()
+        {
+            stop.Cancel();
+            xp.Dispose();
+        }
+    }
+}

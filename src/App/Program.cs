@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using LiveCabin.Core;
+
+namespace LiveCabin
+{
+    static class Program
+    {
+        public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Live Cabin");
+
+        [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr LoadLibrary(string path);
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            using (var one = new Mutex(true, "Deuterium.LiveCabin", out bool first))
+            {
+                if (!first)
+                {
+                    MessageBox.Show("Live Cabin is already open.", "Live Cabin", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                // X-Plane always comes first for the processor
+                try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal; } catch (Exception) { }
+                using (var link = new Link())
+                using (var server = new Server(Page, () => link.ToJson(DateTime.UtcNow)))
+                {
+                    // (for looking at it in a browser, or testing: no window, only the page)
+                    if (Array.IndexOf(args, "--serve") >= 0)
+                    {
+                        Console.WriteLine(server.Url);
+                        Thread.Sleep(Timeout.Infinite);
+                    }
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    Unpack();
+                    Open(server.Url);
+                }
+            }
+        }
+
+        static byte[] Resource(string name)
+        {
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+            {
+                if (s == null) return null;
+                var m = new MemoryStream();
+                s.CopyTo(m);
+                return m.ToArray();
+            }
+        }
+
+        static readonly Dictionary<string, byte[]> pages = new Dictionary<string, byte[]>();
+        static byte[] Page(string path)
+        {
+            lock (pages) return pages.TryGetValue(path, out var b) ? b : pages[path] = Resource("web/" + path);
+        }
+
+        // The WebView2 files travel inside the .exe: the two .NET ones are read from there, and the loader is put in the
+        // app's own folder, as Windows only loads those from a file.
+        static void Unpack()
+        {
+            AppDomain.CurrentDomain.AssemblyResolve += (_, e) =>
+            {
+                var b = Resource("lib/" + new AssemblyName(e.Name).Name + ".dll");
+                return b == null ? null : Assembly.Load(b);
+            };
+            try
+            {
+                var dir = Path.Combine(Folder, "lib-" + Assembly.GetExecutingAssembly().GetName().Version);
+                var path = Path.Combine(dir, "WebView2Loader.dll");
+                var loader = Resource("lib/WebView2Loader.dll");
+                Directory.CreateDirectory(dir);
+                if (!File.Exists(path) || new FileInfo(path).Length != loader.Length) File.WriteAllBytes(path, loader);
+                LoadLibrary(path);
+            }
+            catch (Exception) { }
+        }
+
+        // (a method of its own, so that WebView2 is only looked for once Unpack has said where it is)
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void Open(string url) => Application.Run(new CabinWindow(url));
+    }
+}

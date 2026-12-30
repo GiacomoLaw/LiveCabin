@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the program does, with nothing of Windows in it, so the tests run anywhere. The app compiles these same files in. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>LiveCabin.Core</AssemblyName>
+    <RootNamespace>LiveCabin.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

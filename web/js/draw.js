@@ -1,0 +1,243 @@
+// The drawing: the still parts (web/js/scene.js) and each person and thing (web/js/art.js) are SVG in PilotCentre's style, made into
+// pictures once and kept, so that a full aircraft costs little to draw beside the simulator.
+import { FIGURES } from "./art.js";
+import { AISLE, LEN, W } from "./layout.js";
+import { L_ } from "./cabin.js";
+import { COMPS, DOLLY, TOP } from "./hold.js";
+import { cabinScene, holdScene, VIEW, wrap } from "./scene.js";
+
+export const BOUNDS = { x0: -334, x1: LEN + 270, y0: -30, y1: W + 30 };
+const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+
+// ---------- pictures ----------
+const kept = new Map(), MOST = 900;
+let making = 0, clock = 0;
+const queue = [];
+// a picture by its name; null until it is ready. svg() gives it, box is [x, y, wide, high] and px how fine it is
+function picture(key, svg, box, px, first = false) {
+  const had = kept.get(key);
+  if (had) { had.used = ++clock; return had.img; }
+  if (kept.size > MOST) for (const [k] of [...kept].filter((x) => x[1].img && !x[1].big).sort((a, b) => a[1].used - b[1].used).slice(0, 200)) { kept.get(k).img.close?.(); kept.delete(k); }
+  const slot = { img: null, used: ++clock, box, big: first };
+  kept.set(key, slot);
+  const job = async () => {
+    making++;
+    try {
+      const i = new Image();
+      i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(wrap(svg(), box, px));
+      await i.decode();
+      slot.img = await createImageBitmap(i);
+    } catch { kept.delete(key); }
+    making--;
+    next();
+  };
+  first ? queue.unshift(job) : queue.push(job);
+  next();
+  return null;
+}
+const next = () => { while (making < 6 && queue.length) queue.shift()(); };
+const put = (c, img, [x, y, w, h]) => c.drawImage(img, x, y, w, h);
+// how fine: a few steps only, so zooming does not make everything again
+const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : want <= 1.1 ? 1.1 : want <= 1.8 ? 1.8 : want <= 2.6 ? 2.6 : 3.6; };
+
+// ---------- people ----------
+const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip" },
+  CREW = { serve: "offer", galley: "prepare", demo: "demo" };
+function pose(p) {
+  if (p.crew) {
+    if (p.pilot) return ["seat", "controls"];
+    if (p.item == "sit") return ["seat", p.act.includes("tea") ? "sip" : "belted"];
+    if (p.path.length) return ["stand", /Checking belts|Walking/.test(p.act) ? "check" : /water/.test(p.act) ? "offer" : "walk"];
+    if (p.cart) return ["stand", p.act.startsWith("Collecting") ? "gather" : p.act.startsWith("Taking") ? "walk" : p.act.startsWith("Tea") ? "coffee" : "offer"];
+    if (/Welcom|goodbye/.test(p.act)) return ["stand", "greet"];
+    if (/coffee|Making/.test(p.act)) return ["stand", "tea"];
+    if (/Checking|Helping/.test(p.act)) return ["stand", "check"];
+    if (/asked|wants|Looking after/.test(p.act)) return ["stand", "talk"];
+    return ["stand", CREW[p.item] || (p.item == "galley" ? "work" : "none")];
+  }
+  if (p.st != "seat") return p.st == "stow" || (p.st == "stand" && /bag/.test(p.act)) ? ["stand", "stow", p.y > AISLE || p.id.charCodeAt(1) % 2 ? 1 : -1] : ["stand", p.path.length ? "walk" : "none"];
+  if (p.sick) return ["seat", "sick"];
+  if (p.child && p.k == "read") return ["seat", "draw"];
+  if (p.k == "eat" && p.have?.k == "snack") return ["seat", "snack"];
+  if (p.k == "eat" && p.sleepy > 0.6) return ["seat", "eatgreens"];
+  if (p.k == "drink" && p.have?.k == "tea") return ["seat", "sip"];
+  if (p.k == "phone" && p.sleepy > 0.5) return ["seat", "message"];
+  if (p.k == "window") return ["seat", "window", p.y > AISLE ? -1 : 1];
+  return ["seat", SEATED[p.k] || "belted"];
+}
+const TABLED = ["laptop", "crossword", "draw", "eat", "eatgreens", "snack"];
+const TABLE = '<rect x="17" y="-22" width="30" height="44" rx="4" class="cv-under"/><rect x="19" y="-20" width="26" height="40" rx="3" class="cv-table"/><path class="cv-joint" d="M21 0H43"/>',
+  VEST = '<path d="M-9 -13H8M-9 13H8" stroke="#eef58a" stroke-width="4.500" stroke-linecap="round" fill="none"/>', HAT = '<circle cx="-1" r="11" fill="#f4f1ea" stroke="#0003"/><path d="M8 -7Q15 0 8 7Z" fill="#f4f1ea" stroke="#0003"/>',
+  SCARF = '<path d="M6 -6L13 0L6 6Z" fill="#c9463d"/>';
+function figure(p, step) {
+  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.none.0.0`], amount = [0, 0.5, 1, 0.5][step], tray = k == "seat" && !p.crew && (TABLED.includes(item) || (p.have && item != "sleep")), size = p.child ? (p.age < 5 ? 0.72 : 0.84) : 1;
+  let s = `${f.legs}${tray ? TABLE : ""}${tray && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}${f.top}`;
+  s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", p.top).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
+  if (p.vest) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${VEST}`) + HAT;
+  else if (p.crew && !p.pilot) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${SCARF}`);
+  return size == 1 ? s : `<g transform="scale(${size})">${s}</g>`;
+}
+function person(c, p, t, px, close) {
+  const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), walks = p.path.length > 0,
+    // little movements, each at a pace of their own; everyone holds still while the cabin is seen from far off
+    step = walks ? Math.floor(t / 150 + n) % 4 : close && p.k != "sleep" ? Math.floor(t / (330 + (n % 5) * 90) + n) % 4 : 0, at = pose(p),
+    look = [at.join(), p.top, p.hair, p.skin, p.long, p.child ? (p.age < 5 ? 1 : 2) : 0, p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0].join("|"), key = `${look}|${step}|${px}`;
+  const img = picture(key, () => figure(p, step), PLACE, px) || (p.last && kept.get(p.last)?.img);
+  if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
+  c.save();
+  c.translate(p.x + (at[0] == "seat" && !p.crew ? -3 : 0), p.y);
+  c.rotate((p.rot * Math.PI) / 180);
+  c.scale(0.9, 0.9);
+  if (img) put(c, img, PLACE);
+  else { c.fillStyle = p.top; c.beginPath(); c.ellipse(-8, 0, 12, 21, 0, 0, TAU); c.fill(); c.fillStyle = p.hair; c.beginPath(); c.arc(-6, 0, 10, 0, TAU); c.fill(); }
+  c.restore();
+}
+function chosen(c, x, y, t) { c.strokeStyle = "#f0a65a"; c.lineWidth = 3.5; c.globalAlpha = 0.75 + 0.25 * Math.sin(t / 300); c.beginPath(); c.arc(x, y, 34, 0, TAU); c.stroke(); c.globalAlpha = 1; }
+
+// ---------- things ----------
+const CART = [-42, -24, 84, 48], can = (x, y, f) => `<circle cx="${x}" cy="${y}" r="3.700" fill="#dfe5ea" stroke="#6d7781" stroke-width=".7"/><circle cx="${x}" cy="${y}" r="2.500" fill="${f}"/>`, cupOf = (x, y, f) => `<circle cx="${x}" cy="${y}" r="3.600" fill="#fff" stroke="#9a958a" stroke-width=".7"/><circle cx="${x}" cy="${y}" r="2.500" fill="${f}"/>`;
+function trolley(kind) {
+  const top = kind == "collect" ? `<rect x="-26" y="-12" width="34" height="24" rx="5" fill="#20242b" stroke="#4b535f"/><path d="M-20 -5Q-10 2 -16 8M-6 -8Q2 0 -4 8" fill="none" stroke="#4b535f" stroke-width="1.4"/>${cupOf(16, -6, "#e9e2cf")}${cupOf(24, -2, "#e9e2cf")}${cupOf(18, 6, "#e9e2cf")}`
+    : kind == "tea" ? `<circle cx="-22" cy="0" r="8" class="cv-steel"/><circle cx="-22" cy="0" r="2.500" class="cv-well"/><circle cx="-3" cy="0" r="8" class="cv-steel"/><circle cx="-3" cy="0" r="2.500" class="cv-well"/>${[0, 1, 2, 3, 4, 5].map((i) => cupOf(14 + (i % 3) * 8, i < 3 ? -5 : 5, "#5a3a22")).join("")}`
+    : kind == "duty" ? [["#c96f8e", -24], ["#c79f1c", -10], ["#4b8fd0", 4], ["#8a4b3a", 18]].map(([f, x]) => `<rect x="${x}" y="-9" width="10" height="18" rx="1.500" fill="${f}" stroke="#0004"/><path d="M${x + 5} -9V9" stroke="#fff" stroke-opacity=".5"/>`).join("")
+    : `${[0, 1, 2, 3, 4, 5].map((i) => can(-26 + (i % 3) * 8.5, i < 3 ? -5 : 5, ["#d8574a", "#e08a2e", "#4b8fd0", "#5fae7b", "#d8574a", "#f4d774"][i])).join("")}<rect x="0" y="-10" width="8" height="20" rx="3" fill="#2f5d50" stroke="#0005"/>${kind == "meal" ? [0, 1, 2].map((i) => `<rect x="${12 + i * 2}" y="${-9 + i * 1.5}" width="18" height="15" rx="2" fill="#f7f5ef" stroke="#9a958a" stroke-width=".7"/>`).join("") + '<circle cx="24" cy="2" r="5" fill="#a5603a"/>' : [0, 1, 2, 3, 4, 5].map((i) => `<circle cx="${14 + (i % 3) * 8}" cy="${i < 3 ? -5 : 5}" r="3.400" class="cv-glassware"/>`).join("")}`;
+  return `<rect x="-40" y="-21" width="80" height="42" rx="6" class="cv-under"/><rect x="-37" y="-18" width="74" height="36" rx="4" class="cv-steel"/><rect x="-32" y="-14" width="64" height="28" rx="3" fill="#aeb7c0" stroke="#6d7781" stroke-width=".8"/>${top}<path d="M-35 -10V10M35 -10V10" stroke="#3c444f" stroke-width="2.600" stroke-linecap="round"/>`;
+}
+const DOORWAY = [-62, -14, 124, 150], BRIDGE = `<rect x="-52" y="12" width="104" height="124" rx="4" fill="#0005"/><rect x="-48" y="10" width="96" height="126" rx="3" fill="#7d8590" stroke="#12161d"/><rect x="-40" y="10" width="80" height="126" fill="#5b636f"/>${[26, 44, 62, 80, 98, 116].map((y) => `<path d="M-48 ${y}H48" stroke="#0003" stroke-width="2"/>`).join("")}<path d="M-40 10V136M40 10V136" stroke="#aab2bd" stroke-width="2.500"/><rect x="-54" y="6" width="108" height="14" rx="6" fill="#1c1f25"/>`,
+  STAIRS = `<rect x="-46" y="12" width="92" height="124" rx="4" fill="#0005"/><rect x="-42" y="12" width="84" height="124" rx="3" class="cv-steps"/>${[24, 38, 52, 66, 80, 94, 108, 122].map((y) => `<path class="cv-tread" d="M-36 ${y}H36"/>`).join("")}<path class="cv-rail" d="M-39 12V136M39 12V136"/>`;
+
+const shade = (w, h, r, f, more) => `<rect x="${-w / 2 + 1.5}" y="${-h / 2 + 2}" width="${w}" height="${h}" rx="${r}" fill="#0005"/><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${r}" fill="${f}" stroke="#12161d" stroke-width="1.2"/><rect x="${-w / 2 + 1.2}" y="${-h / 2 + 1.2}" width="${w - 2.4}" height="${h * 0.42}" rx="${Math.max(0, r - 1)}" fill="#fff" opacity=".13"/>${more}`;
+function piece(x) {
+  if (x.uld) return `<rect x="-76" y="-120" width="152" height="240" rx="6" class="cv-under"/><rect x="-73" y="-118" width="146" height="236" rx="4" fill="#b9c0c8" stroke="#4b545f" stroke-width="2"/>${[0, 1, 2, 3].map((i) => `<rect x="-67" y="${-111 + i * 56}" width="134" height="52" rx="2" class="cv-cut2" stroke="#7a8492" stroke-width="1"/>`).join("")}<path d="M-73 -118L-58 -103M73 -118L58 -103M-73 118L-58 103M73 118L58 103" stroke="#6d7781" stroke-width="4"/><rect x="-46" y="-22" width="92" height="44" rx="3" fill="#f5f1e6" stroke="#8d959e"/><text x="0" y="-5" style="font:700 17px sans-serif;fill:#1f2f45;text-anchor:middle">${x.what}</text><text x="0" y="13" style="font:600 13px sans-serif;fill:#48505e;text-anchor:middle">${x.kg} kg</text>`;
+  if (x.pet) return shade(52, 36, 5, "#aab2bd", `<rect x="-21" y="-13" width="42" height="26" rx="3" fill="#2a2f3a"/><ellipse cx="-3" cy="0" rx="12" ry="7.500" fill="#8a5d34"/><circle cx="9" cy="0" r="6" fill="#9b6b3e"/><path d="M6 -5L3 -10L10 -6zM6 5L3 10L10 6z" fill="#6b4a32"/>${[-14, -7, 0, 7, 14].map((d) => `<path d="M${d} -13V13" stroke="#cfd5dc" stroke-width="1.300"/>`).join("")}`);
+  if (x.what == "Pushchair") return shade(54, 26, 8, "#3b4454", '<path d="M-24 -13V13M20 -13V13" stroke="#aab2bd" stroke-width="2.500"/><circle cx="-20" cy="-14" r="5" fill="#1c1f25" stroke="#8b949e"/><circle cx="-20" cy="14" r="5" fill="#1c1f25" stroke="#8b949e"/><rect x="-10" y="-9" width="24" height="18" rx="6" fill="#59698a"/>');
+  if (x.what == "Golf clubs") return shade(58, 19, 7, x.colour, '<path d="M-12 -9V9M8 -9V9" stroke="#fff" stroke-opacity=".3" stroke-width="2"/><circle cx="25" cy="-4" r="4" fill="#1c1f25"/><circle cx="26" cy="4" r="4" fill="#4b8fd0"/>');
+  if (x.what == "Pair of skis") return shade(60, 14, 6, x.colour, '<path d="M-26 0H26" stroke="#fff" stroke-opacity=".4" stroke-width="2"/><path d="M-10 -7V7M10 -7V7" stroke="#12161d" stroke-width="3"/>');
+  if (x.what == "Surfboard bag") return shade(60, 24, 12, "#cfd5dc", '<path d="M-28 0H28" stroke="#4b8fd0" stroke-width="2.500"/>');
+  if (x.what == "Guitar case") return `<path d="M-27 0Q-27 -16 -12 -14Q-4 -13 0 -8L26 -5V5L0 8Q-4 13 -12 14Q-27 16 -27 0Z" fill="#23262d" stroke="#0008" stroke-width="1.400"/><path d="M-22 -3Q-20 -10 -12 -9" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.500"/>`;
+  if (x.cargo) return shade(53, 41, 2, x.colour, '<path d="M-26 0H26" stroke="#0003" stroke-width="1.200"/><rect x="-26" y="-3.500" width="52" height="7" fill="#e6d3ac" opacity=".7"/><rect x="8" y="6" width="13" height="10" fill="#f5f1e6" stroke="#0004" stroke-width=".6"/><path d="M10 9H19M10 12H16" stroke="#48505e" stroke-width=".9"/>');
+  const tag = '<path d="M22 -2L29 4" stroke="#f5f1e6" stroke-width="3.500"/>';
+  if (x.what == "Holdall") return shade(52, 27, 11, x.colour, `<path d="M-13 -13V13M13 -13V13" stroke="#0006" stroke-width="3"/><path d="M-13 -6Q0 -12 13 -6M-13 6Q0 12 13 6" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2"/>${tag}`);
+  if (x.what == "Rucksack") return shade(48, 31, 10, x.colour, `<rect x="-17" y="-9" width="20" height="18" rx="5" fill="#0003" stroke="#fff" stroke-opacity=".2"/><path d="M8 -14V14" stroke="#0005" stroke-width="2.500"/>${tag}`);
+  return shade(52, 33, 5, x.colour, `<path d="M-14 -15V15M14 -15V15" stroke="#fff" stroke-opacity=".22" stroke-width="1.600"/><rect x="-8" y="-3" width="16" height="6" rx="3" fill="#12161d"/><rect x="-6" y="-1.800" width="12" height="1.500" rx=".7" fill="#fff" opacity=".35"/>${tag}`);
+}
+function thing(c, x, px, picked, t) {
+  const box = x.uld ? [-80, -124, 160, 248] : [-34, -26, 68, 52], lift = x.st == "in" ? (x.to.k || 0) * 3.5 : 0, img = picture(`i${x.uld ? x.code : [x.what, x.colour].join()}|${px}`, () => piece(x), box, px);
+  c.save(); c.translate(x.x + lift, x.y - lift);
+  if (img) put(c, img, box); else { c.fillStyle = x.colour; rr(c, -x.w / 2 + 3, -x.h / 2 + 2, x.w - 6, x.h - 4, 5); c.fill(); }
+  if (picked) { c.strokeStyle = "#f0a65a"; c.lineWidth = 4; rr(c, -x.w / 2 - 2, -x.h / 2 - 2, x.w + 4, x.h + 4, 7); c.globalAlpha = 0.75 + 0.25 * Math.sin(t / 300); c.stroke(); c.globalAlpha = 1; }
+  c.restore();
+}
+const WAGON = [-84, -50, 190, 100], wagon = '<rect x="-80" y="-44" width="160" height="90" rx="7" fill="#0005"/><path d="M78 0H104" stroke="#aab2bd" stroke-width="6"/><circle cx="102" cy="0" r="4.500" fill="#1c1f25"/><rect x="-78" y="-46" width="156" height="90" rx="6" fill="#6d7681" stroke="#12161d" stroke-width="1.400"/><rect x="-72" y="-40" width="144" height="78" rx="3" fill="#4a525e" stroke="#0006"/><path d="M-36 -40V38M0 -40V38M36 -40V38" stroke="#0004" stroke-width="1.500"/><path d="M-78 -40V38M78 -40V38" stroke="#e3b53c" stroke-width="4"/>',
+  TUG = [-10, -44, 130, 88], tug = '<rect x="2" y="-30" width="112" height="66" rx="10" fill="#0005"/><rect x="8" y="-38" width="26" height="12" rx="5" fill="#1c1f25"/><rect x="8" y="26" width="26" height="12" rx="5" fill="#1c1f25"/><rect x="78" y="-38" width="26" height="12" rx="5" fill="#1c1f25"/><rect x="78" y="26" width="26" height="12" rx="5" fill="#1c1f25"/><rect x="2" y="-32" width="112" height="64" rx="9" class="cv-cut2" stroke="#12161d" stroke-width="1.400"/><rect x="62" y="-26" width="46" height="52" rx="6" fill="#dfe3e8" stroke="#0003"/><path d="M70 -20V20M78 -20V20" stroke="#0002" stroke-width="2"/><rect x="14" y="-24" width="40" height="48" rx="5" fill="#3a414c"/><circle cx="50" cy="-11" r="7" fill="none" stroke="#12161d" stroke-width="3"/><rect x="2" y="-32" width="7" height="64" rx="3" fill="#e3b53c"/>';
+
+function hold(c, S, { picked, t, seen, px, lod }) {
+  const H = S.hold;
+  for (const k of COMPS) {
+    const open = H.doors[k.id];
+    if (!open) { c.fillStyle = "#8f97a5"; c.fillRect(k.door - k.w / 2, -13, k.w, 9); c.fillStyle = "#0004"; c.fillRect(k.door - k.w / 2, -13, 2, 9); c.fillRect(k.door + k.w / 2 - 2, -13, 2, 9); continue; }
+    c.fillStyle = "#9aa3ae"; c.fillRect(k.door - k.w / 2, -16, k.w, TOP + 12);
+    c.fillStyle = "#0002"; c.fillRect(k.door - k.w / 2, -16, 4, TOP + 8); c.fillRect(k.door + k.w / 2 - 4, -16, 4, TOP + 8);
+    if (lod) continue;
+    // the loader, and the dollies with their tug
+    const mine = H.items.filter((x) => x.comp == k.id), on = H.st == "loading", big = H.uld && k.id != "bulk", w = big ? 172 : 64, y0 = big ? DOLLY + 126 : DOLLY + 48, y1 = 16;
+    c.fillStyle = "#0005"; rr(c, k.door - w / 2 - 14, y0 - 4, w + 32, y1 - y0 + 12, 9); c.fill();
+    c.fillStyle = "#1c1f25"; for (const y of [y0 + 14, y1 - 50]) for (const x of [k.door - w / 2 - 17, k.door + w / 2 + 6]) { rr(c, x, y, 11, 30, 4); c.fill(); }
+    let g = c.createLinearGradient(k.door - w / 2 - 12, 0, k.door + w / 2 + 12, 0); g.addColorStop(0, "#f0c659"); g.addColorStop(0.5, "#dba92c"); g.addColorStop(1, "#b98718");
+    c.fillStyle = g; rr(c, k.door - w / 2 - 12, y0, w + 24, y1 - y0, 7); c.fill(); c.strokeStyle = "#12161d"; c.lineWidth = 1.4; c.stroke();
+    c.fillStyle = "#2a2f38"; c.fillRect(k.door - w / 2, y0 + 5, w, y1 - y0 - 10);
+    c.save(); c.beginPath(); c.rect(k.door - w / 2, y0 + 5, w, y1 - y0 - 10); c.clip(); c.strokeStyle = "#ffffff1f"; c.lineWidth = 2; for (let y = y0 - 16 + (((t / 14) % 16) * (on ? 1 : -1) + 16) % 16; y < y1; y += 16) { c.beginPath(); c.moveTo(k.door - w / 2, y); c.lineTo(k.door + w / 2, y); c.stroke(); } c.restore();
+    const out = mine.filter((x) => x.st == (on ? "wait" : "out"));
+    if (big) out.slice(0, 2).forEach((x, i) => thing(c, { ...x, st: "", x: k.door + 196 + i * 164, y: DOLLY + 24 }, px, x.id == picked, t));
+    else {
+      const n = k.id == "bulk" ? 1 : 3, art = picture(`wagon|${px}`, () => wagon, WAGON, px), pull = picture(`tug|${px}`, () => tug, TUG, px);
+      for (let i = 0; i < n; i++) {
+        const x = k.door + i * 184;
+        c.save(); c.translate(x, DOLLY - 4); if (art) put(c, art, WAGON); c.restore();
+        out.slice(i * 12, (i + 1) * 12).forEach((b, j) => { const l = Math.floor(j / 6); c.save(); c.translate(x - 46 + (j % 3) * 46 + l * 3, DOLLY - 22 + (Math.floor(j / 3) % 2) * 37 - l * 3); c.scale(0.8, 0.95); thing(c, { ...b, st: "", x: 0, y: 0 }, px, false, t); c.restore(); });
+      }
+      c.save(); c.translate(k.door + n * 184 - 76, DOLLY - 4); if (pull) put(c, pull, TUG); c.restore();
+    }
+  }
+  if (lod) { for (const x of H.items) if (x.st == "in" || x.st == "go") { c.fillStyle = x.colour; c.fillRect(x.x - x.w / 2 + 3, x.y - x.h / 2 + 2, x.w - 6, x.h - 4); } return; }
+  // (the ones under others are not seen)
+  const top = new Map(); for (const x of H.items) if (x.st == "in" && seen(x.x)) { const k = x.to.x + "," + x.to.y; top.set(k, [...(top.get(k) || []), x]); }
+  for (const list of top.values()) for (const x of list) thing(c, x, px, x.id == picked, t);
+  for (const x of H.items) if (x.st == "go" && seen(x.x)) thing(c, x, px, x.id == picked, t);
+  // those who load it: one at the dollies, one who stows each piece as it comes
+  for (const [i, k] of COMPS.entries()) {
+    if (!H.doors[k.id]) continue;
+    const big = H.uld && k.id != "bulk", going = H.items.filter((x) => x.comp == k.id && x.st == "go"), x = going.filter((x) => x.y > TOP - 20)[0], who = { crew: true, vest: true, top: "#e8722a", hair: "#3a2a20", long: false, act: "" };
+    const lone = { ...who, id: "lo" + i, skin: ["#e2b48f", "#8a5a3a", "#c98f66"][i], item: "", path: [], x: k.door - (big ? 118 : 56), y: big ? -70 : DOLLY + 44, rot: big ? 0 : -40 };
+    lone.act = "Checking"; person(c, lone, t, px, true);
+    const left = x?.path[0]?.[0] < x?.x, away = big ? 100 : 46, at = x ? [x.x + (left ? away : -away) * (x.path.length > 1 || Math.abs(x.path[0]?.[0] - x.x) > 5 ? 1 : 0.9), x.y] : [k.door + 20, 200];
+    person(c, { ...who, id: "in" + i, skin: ["#c98f66", "#e2b48f", "#744a31"][i], item: "galley", path: x ? [1] : [], x: Math.max(k.x0 + 14, Math.min(k.x1 - 14, at[0])), y: Math.max(TOP + 16, at[1]), rot: left ? 180 : 0 }, t, px, true);
+  }
+  // the net over it all, once the doors are shut
+  if (H.st == "stowed") for (const k of COMPS) {
+    const own = H.items.filter((x) => x.comp == k.id && !x.uld); if (!own.length) continue;
+    const a = Math.min(...own.map((x) => x.x)) - 34, b = Math.max(...own.map((x) => x.x)) + 34; c.save(); c.beginPath(); c.rect(a, TOP - 4, b - a, 262); c.clip(); c.strokeStyle = "#1b202990"; c.lineWidth = 1.6; c.beginPath(); for (let x = a - 262; x < b + 262; x += 24) { c.moveTo(x, TOP - 4); c.lineTo(x + 262, TOP + 258); c.moveTo(x + 262, TOP - 4); c.lineTo(x, TOP + 258); } c.stroke(); c.restore();
+  }
+}
+
+// ---------- the whole of it ----------
+function outline(c, view, f) { c.strokeStyle = "#f0a65a"; c.lineWidth = 2.5 / view.k; c.fillStyle = "#f0a65a1c"; rr(c, f.x0, -24, f.x1 - f.x0, W + 48, 12); c.fill(); c.stroke(); }
+// Draws the cabin into a canvas. view: { x, y, k } is the middle of what is shown and how many pixels a centimetre is
+export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin" } = {}) {
+  const c = canvas.getContext("2d"), dpr = canvas.width / canvas.clientWidth || 1, w = canvas.clientWidth, h = canvas.clientHeight, L = L_(S), px = fine(view.k, dpr);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+  c.imageSmoothingQuality = "high";
+  const shake = !lod && S.shake > 0.09 ? S.shake * 10 : 0;
+  c.translate(w / 2 + Math.sin(t / 47) * shake * view.k, h / 2 + Math.sin(t / 61) * shake * view.k);
+  c.scale(view.k, view.k);
+  c.translate(-view.x, -view.y);
+  const x0 = view.x - w / 2 / view.k - 60, x1 = view.x + w / 2 / view.k + 60, seen = (x) => x > x0 && x < x1;
+  // the still part, the finest there is of it while a finer one is made
+  const name = layer == "hold" ? "hold" : `cabin ${L.club}`, level = Math.min(2.6, px), draws = () => (layer == "hold" ? holdScene() : cabinScene(L)),
+    back = picture(`scene ${name} ${level}`, draws, VIEW, level, true) || [2.6, 1.8, 1.1, 0.55].map((x) => kept.get(`scene ${name} ${x}`)?.img).find(Boolean);
+  // the wings, fading away from the aircraft
+  for (const up of [-1, 1]) {
+    const y = up < 0 ? -14 : W + 14, g = c.createLinearGradient(0, y, 0, y + up * 330); g.addColorStop(0, "#8b95a5"); g.addColorStop(1, "#8b95a500");
+    c.fillStyle = g; c.beginPath(); c.moveTo(905, y); c.quadraticCurveTo(975, y + up * 14, 1000, y + up * 60); c.lineTo(1140, y + up * 330); c.lineTo(1500, y + up * 330); c.lineTo(1520, y); c.closePath(); c.fill();
+  }
+  if (back) put(c, back, VIEW); else { c.fillStyle = "#eceef1"; rr(c, -60, -14, LEN + 100, W + 28, 60); c.fill(); }
+  if (layer == "hold") { hold(c, S, { picked, t, seen, px, lod }); if (frame) outline(c, view, frame); return; }
+
+  // the doors, and whether each lavatory is locked
+  for (const d of L.doors) {
+    const y = d.y ? W : -14;
+    if (S.door[d.id] && !lod) { const img = picture(`${d.id}|${px}`, () => (d.id == "1L" ? BRIDGE : STAIRS), DOORWAY, px); if (img) { c.save(); c.translate(d.x, W); put(c, img, DOORWAY); c.restore(); } }
+    c.fillStyle = S.door[d.id] ? "#8c8f92" : "#8f97a5"; c.fillRect(d.x - d.w / 2, y + 1, d.w, 12);
+    if (!S.door[d.id]) { c.fillStyle = "#0004"; c.fillRect(d.x - d.w / 2, y + 1, 2, 12); c.fillRect(d.x + d.w / 2 - 2, y + 1, 2, 12); }
+  }
+for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }
+  const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && seen(p.x));
+  if (lod) {
+    for (const p of people) { c.fillStyle = p.call ? "#f0a65a" : p.k == "sleep" ? "#7f93b5" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, p.st == "seat" ? 14 : 18, 0, TAU); c.fill(); }
+    c.fillStyle = "#dfe5ea"; for (const k of S.carts) c.fillRect(k.x - 36, AISLE - 20, 72, 40);
+    for (const p of S.crew) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
+    if (frame) outline(c, view, frame);
+    return;
+  }
+  const close = view.k > 0.62, near = who(S, picked);
+  for (const [i, y] of [AISLE - 68, AISLE + 68].entries()) if (seen(-92)) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot: 180, x: -92, y, path: [], top: "#e9ecf2", hair: i ? "#4a3324" : "#3a2a20", skin: i ? "#c98f66" : "#e2b48f" }, t, px, close);
+  if (near && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
+  for (const p of people) if (p.st == "seat") person(c, p, t, px, close);
+  for (const k of S.carts) if (seen(k.x)) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, AISLE); if (img) put(c, img, CART); c.restore(); }
+  if (near && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
+  for (const p of people) if (p.st != "seat") person(c, p, t, px, close);
+  for (const p of S.crew) if (seen(p.x)) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
+  // the dark, and the light of whoever is reading or looking at a screen
+  const night = { Low: 0.52, Dimmed: 0.42, Soft: 0.2 }[S.lights] || 0;
+  if (night) { c.fillStyle = `rgba(10,20,40,${night})`; c.fillRect(0, 0, LEN, W); }
+  for (const p of people) {
+    if (night && p.st == "seat" && ["read", "mag", "puzzle", "laptop", "film", "phone"].includes(p.k)) {
+      const x = p.x - 22, g = c.createRadialGradient(x, p.y, 2, x, p.y, 44), warm = ["read", "mag", "puzzle"].includes(p.k);
+      g.addColorStop(0, warm ? "rgba(255,226,172,.42)" : "rgba(150,196,255,.32)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, p.y, 44, 0, TAU); c.fill();
+    }
+    if (p.call) { const g = c.createRadialGradient(p.x + 26, p.y, 1, p.x + 26, p.y, 17); g.addColorStop(0, "rgba(255,190,90,.9)"); g.addColorStop(1, "rgba(255,190,90,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x + 26, p.y, 17, 0, TAU); c.fill(); c.fillStyle = "#ffd48a"; c.beginPath(); c.arc(p.x + 26, p.y, 4.5 + Math.sin(t / 250), 0, TAU); c.fill(); }
+    if (p.cry > 0) { c.strokeStyle = "#fff"; c.lineWidth = 2; const a = (t / 700) % 1; c.globalAlpha = 1 - a; c.beginPath(); c.arc(p.x, p.y, 16 + a * 18, 0, TAU); c.stroke(); c.globalAlpha = 1; }
+  }
+}
+const who = (S, id) => id && (S.crew.find((p) => p.id == id) || S.people.find((p) => p.id == id));

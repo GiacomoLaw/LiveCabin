@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using LiveCabin.Core;
+using Xunit;
+
+public class Tests
+{
+    // X-Plane's Web API stood in for: names to values, as JSON
+    sealed class FakeXPlane : HttpMessageHandler
+    {
+        public readonly Dictionary<string, string> Values = new Dictionary<string, string>
+        {
+            [XPlane.Names[0]] = "51.15", [XPlane.Names[1]] = "-0.18", [XPlane.Names[2]] = "60", [XPlane.Names[3]] = "0", [XPlane.Names[4]] = "0", [XPlane.Names[5]] = "0",
+            [XPlane.Names[6]] = "1", [XPlane.Names[7]] = "[0,0]", [XPlane.Names[8]] = "0", ["sim/time/zulu_time_sec"] = "43200.5", ["sim/time/local_date_days"] = "10", [XPlane.PlainBelts] = "1",
+        };
+        public bool Loaded = true;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken c)
+        {
+            var path = q.RequestUri.AbsolutePath;
+            var names = Values.Keys.ToList();
+            if (path.EndsWith("/value")) return Answer("{\"data\":" + Values[names[int.Parse(path.Split('/')[4])]] + "}");
+            var asked = q.RequestUri.Query.TrimStart('?').Split('&').Select(x => Uri.UnescapeDataString(x.Split('=')[1])).ToList();
+            if (!Loaded || asked.Any(n => !names.Contains(n))) return Answer("{\"error_code\":\"invalid\"}", HttpStatusCode.NotFound);
+            return Answer("{\"data\":[" + string.Join(",", asked.Select(n => "{\"id\":" + names.IndexOf(n) + ",\"name\":\"" + n + "\"}")) + "]}");
+        }
+        static Task<HttpResponseMessage> Answer(string body, HttpStatusCode s = HttpStatusCode.OK) => Task.FromResult(new HttpResponseMessage(s) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+    }
+    static readonly DateTime T0 = new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task ReadsXPlane()
+    {
+        var x = new FakeXPlane();
+        using var xp = new XPlane(x);
+        var s = await xp.Read(T0);
+        Assert.Equal(51.15, s.Lat);
+        Assert.True(s.OnGround && !s.EnginesRunning && s.Belts == true && !s.Paused);
+        Assert.Equal(1, s.G); // not known, so none
+        Assert.Equal(new DateTime(2026, 1, 11, 12, 0, 0), s.Clock);
+        // the ToLiss sign comes before X-Plane's own
+        x.Values[XPlane.ToLissBelts] = "0";
+        Assert.False((await xp.Read(T0.AddMinutes(1))).Belts);
+        x.Values[XPlane.ToLissBelts] = "[1]";
+        Assert.True((await xp.Read(T0.AddMinutes(2))).Belts);
+        x.Loaded = false;
+        using var none = new XPlane(x);
+        Assert.Null(await none.Read(T0));
+    }
+
+    static Sample At(int sec, bool ground, double agl, double gs, double vs, bool engines = true, double g = 1) =>
+        new Sample { At = T0.AddSeconds(sec), Lat = 51, Lon = 0, AltFt = agl + 200, AglFt = agl, GroundSpeedKt = gs, VerticalSpeedFpm = vs, OnGround = ground, EnginesRunning = engines, G = g };
+
+    [Fact]
+    public void FollowsAFlight()
+    {
+        var t = new Tracker();
+        var seen = new List<string>();
+        int sec = 0;
+        void Fly(int n, bool ground, double agl, double gs, double vs, bool engines = true)
+        {
+            for (int i = 0; i < n; i++) { t.Take(At(sec += 2, ground, agl, gs, vs, engines)); if (seen.LastOrDefault() != t.Phase) seen.Add(t.Phase); }
+        }
+        Fly(5, true, 0, 0, 0, false);
+        Fly(5, true, 0, 0, 0);
+        Fly(20, true, 0, 15, 0);
+        Fly(8, true, 0, 110, 0);
+        t.Take(At(sec += 2, false, 3, 130, 100)); // a hop on the runway
+        Fly(3, true, 0, 135, 0);
+        Assert.Equal("takeoff", t.Phase);
+        Fly(20, false, 2000, 200, 2200);
+        Fly(20, false, 30000, 440, 1500);
+        Fly(30, false, 36000, 450, 0);
+        Fly(30, false, 20000, 400, -1800);
+        Fly(20, false, 1500, 150, -750);
+        Fly(1, false, 20, 135, -240);
+        Fly(20, true, 0, 60, 0);
+        Assert.Contains("\"touch\":-240", t.ToJson());
+        Fly(10, true, 0, 0, 0, false);
+        Assert.Equal(new[] { "parked", "gate", "taxi", "takeoff", "climb", "cruise", "descent", "approach", "landed", "parked" }, seen);
+        Assert.Contains("\"touch\":-240", t.ToJson());
+    }
+
+    [Fact]
+    public void FeelsRoughAirButNotATurn()
+    {
+        var t = new Tracker();
+        for (int i = 0; i < 30; i++) t.Take(At(i * 2, false, 30000, 440, 0, true, 1.15));
+        Assert.True(t.Bump < 0.01);
+        for (int i = 30; i < 60; i++) t.Take(At(i * 2, false, 30000, 440, 0, true, i % 2 == 0 ? 1.3 : 0.7));
+        Assert.True(t.Bump > 0.25);
+    }
+
+    [Fact]
+    public async Task ServesOnlyThisPcAndOnlyItsOwnFiles()
+    {
+        using var s = new Server(p => p == "index.html" ? Encoding.UTF8.GetBytes("<p>cabin</p>") : null, () => "{\"link\":\"off\"}");
+        using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
+        Assert.Equal("<p>cabin</p>", await http.GetStringAsync(s.Url));
+        Assert.Contains("off", await http.GetStringAsync(s.Url + "state"));
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(s.Url + "secret.txt")).StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await http.PostAsync(s.Url, new StringContent(""))).StatusCode);
+        var other = new HttpRequestMessage(HttpMethod.Get, s.Url + "state");
+        other.Headers.Host = "evil.example";
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.SendAsync(other)).StatusCode);
+    }
+
+    [Fact]
+    public async Task LinkKeepsTheLastReading()
+    {
+        var x = new FakeXPlane();
+        using var l = new Link(new XPlane(x));
+        await l.Once(DateTime.UtcNow);
+        Assert.Contains("\"link\":\"on\"", l.ToJson(DateTime.UtcNow));
+        Json.Parse(l.ToJson(DateTime.UtcNow));
+    }
+}

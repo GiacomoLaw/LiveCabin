@@ -1,0 +1,49 @@
+# Tests everything, builds LiveCabin.exe on Windows, and opens it there beside a stand-in for X-Plane.
+# The .exe is under Artifacts on the run's page.
+name: Build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - name: Test the cabin
+        run: node --test tests/web/cabin.test.mjs
+      - name: Test the app
+        run: dotnet test tests/Core.Tests
+      - name: Build
+        run: dotnet build src/App -c Release -o out
+      - name: Open it, the .exe by itself as it is given out
+        shell: pwsh
+        run: |
+          mkdir give, shot | Out-Null
+          Copy-Item out/LiveCabin.exe give/
+          Start-Process node -ArgumentList "tools/fake-xplane.mjs" -WindowStyle Hidden
+          Start-Sleep 2
+          $app = Start-Process give/LiveCabin.exe -PassThru
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$pwd/shot/window.png")
+          if ($app.HasExited) { throw "It closed by itself, with code $($app.ExitCode)" }
+          $s = (Invoke-WebRequest http://127.0.0.1:48320/state -UseBasicParsing).Content
+          Write-Host $s
+          if ($s -notmatch '"link":"on"') { throw "It did not read X-Plane" }
+          if (@(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count -eq 0) { throw "WebView2 did not start" }
+          Stop-Process $app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: window, path: shot, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: LiveCabin, path: give }
