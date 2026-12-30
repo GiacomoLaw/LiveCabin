@@ -52,7 +52,7 @@ namespace LiveCabin
                 Installed.PutThere(fresh, folder);
                 try { File.Delete(fresh); } catch (Exception) { }
             }
-            Process.Start(new ProcessStartInfo(Exe, "--wait-pid " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
+            Program.StartAgain(Exe);
         }
     }
 }

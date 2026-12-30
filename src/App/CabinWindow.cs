@@ -49,7 +49,8 @@ namespace LiveCabin
                     {
                         if (!e.Source.StartsWith(url, StringComparison.Ordinal)) return;
                         var m = e.TryGetWebMessageAsString();
-                        if (m == "ontop") TopMost = true;
+                        if (m.StartsWith("keep:", StringComparison.Ordinal)) Program.KeepFlight(m.Substring(5));
+                        else if (m == "ontop") TopMost = true;
                         else if (m == "notontop") TopMost = false;
                         else if (m == "hello") Tell("idle");
                         else if (m == "check" || m == "look") _ = Check(m == "check");
@@ -73,6 +74,8 @@ namespace LiveCabin
             {
                 bool away = WindowState == FormWindowState.Minimized;
                 Performance.Away(away);
+                // (WebView2 gives back what memory it can)
+                try { if (web.CoreWebView2 != null) web.CoreWebView2.MemoryUsageTargetLevel = away ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal; } catch (Exception) { }
                 web.CoreWebView2?.PostWebMessageAsJson(away ? "{\"away\":true}" : "{\"away\":false}");
             };
             FormClosing += (_, __) => Keep();

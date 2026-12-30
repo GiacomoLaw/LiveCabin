@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,6 +27,9 @@ namespace LiveCabin.Core
             [".json"] = "application/json", [".svg"] = "image/svg+xml", [".woff2"] = "font/woff2", [".txt"] = "text/plain; charset=utf-8",
         };
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
+
         public Server(Func<string, byte[]> file, Func<string> state)
         {
             this.file = file;
@@ -40,6 +44,8 @@ namespace LiveCabin.Core
                     listener = new TcpListener(IPAddress.Loopback, p);
                     listener.Start();
                     Port = p;
+                    // Programs that this one starts would otherwise be handed the port too, and keep it taken after this one has closed
+                    try { SetHandleInformation(listener.Server.Handle, 1, 0); } catch (Exception) { } // (not on Windows)
                     break;
                 }
                 catch (SocketException) when (i < 30)

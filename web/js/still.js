@@ -1,6 +1,6 @@
 // What does not move, kept as a finished picture at exactly the size it is shown, so that a frame is little more than putting it on the
 // screen. It is in strips side by side: changing one person touches one strip, and only those in view are drawn.
-const STRIP = 384, MOST = 9e6;
+const STRIP = 384, MOST = 5.5e6;
 
 export class Still {
   constructor(bg) { this.bg = bg; this.strips = []; this.key = null; this.s = 0; this.last = 0; this.since = 0; }
@@ -13,7 +13,7 @@ export class Still {
     const y0 = Math.floor((view.y - hh - 70) * s) / s, high = Math.ceil((2 * hh + 140) * s);
     let a = x0, b = x1;
     // (close up it would be very long: then only what is around the view)
-    if ((b - a) * s * high > MOST) { a = Math.max(x0, view.x - hw * 2.2); b = Math.min(x1, view.x + hw * 2.2); }
+    if ((b - a) * s * high > MOST) { a = Math.max(x0, view.x - hw * 1.8); b = Math.min(x1, view.x + hw * 1.8); }
     a = Math.floor(a * s) / s;
     const long = Math.ceil((b - a) * s), n = Math.ceil(long / STRIP);
     this.strips.length = Math.min(this.strips.length, n);

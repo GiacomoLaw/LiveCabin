@@ -4,7 +4,7 @@ import { about, mind } from "./personality.js";
 import { AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts } from "./cabin.js";
 import { demoAt, distance, flightTime, fromSim } from "./feed.js";
 import { catered, trolleysOf, turnBusy } from "./turnaround.js";
-import { BOUNDS, draw } from "./draw.js";
+import { BOUNDS, draw, memory } from "./draw.js";
 import { COMPS, LOADS, weights, whereIs } from "./hold.js";
 
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -60,10 +60,12 @@ function advance() {
   for (const e of S.events.splice(0)) speak(e.text);
 }
 let shown = 0, keptAt = 0, renewing = false;
+// (in the page's own storage, and with the app in a file)
+function putBy(x) { store.set(KEPT, x); tell("keep:" + (x ? JSON.stringify(x) : "")); }
 // the flight as it is now, for when the app is opened again. A demo is only kept through an update
 function keep(update = false) {
   renewing ||= update; keptAt = Date.now();
-  if (S && (!demo || renewing)) store.set(KEPT, { S, flight, demo, at: keptAt });
+  if (S && (!demo || renewing)) putBy({ S, flight, demo, at: keptAt });
 }
 addEventListener("pagehide", () => keep());
 // Drawn as smoothly as it can be for a small, steady share of one processor core: what a frame takes on this PC, beside whatever else it is
@@ -255,15 +257,15 @@ document.addEventListener("click", (e) => {
   else if (k == "belt") switchBelts(S, !S.belts);
   else if (k == "auto") switchBelts(S, null);
   else if (k == "unpick") picked = null;
-  else if (k == "turn") { S.log.unshift({ t: S.now, text: report(summary(S)), k: "mark" }); press(S, k); nextForm(); }
-  else if (k == "change") { editing = true; $("next").dataset.was = ""; }
+  else if (k == "turn") { S.log.unshift({ t: S.now, text: report(summary(S)), k: "mark" }); press(S, k); loadAirports().then(() => { if (S?.stage == "turn" && !S.turn.next) { nextForm(); panel(); } }); }
+  else if (k == "change") { loadAirports(); if (!S.turn.next) nextForm(); editing = true; $("next").dataset.was = ""; }
   else if (k == "finish") finish();
   else if (k.startsWith("fast")) fast = +k.slice(4);
   else if (k.startsWith("rate")) demo.rate = +k.slice(4);
   else if (k == "new") {
     // (asked twice while people are on board)
     if (S.stage != "waiting" && S.stage != "empty" && Date.now() - sure > 4000) { sure = Date.now(); e.target.textContent = "Press again to end it"; e.target.closest("#top").dataset.was = ""; setTimeout(header, 4000); return; }
-    S = null; demo = null; picked = null; store.set(KEPT, null); setup();
+    S = null; demo = null; picked = null; putBy(null); setup();
   } else if (S) press(S, k);
   if (S && ["belt", "auto"].includes(k) && current(0)) { S.belts = S.hand ?? S.belts; }
   panel();
@@ -276,6 +278,7 @@ function start(f, asDemo = false, kept = null) {
   S = kept || create({ layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
   env = null; picked = null; last = performance.now();
   view.x = 520; view.k = 0;
+  airports = [];
   $("setup").hidden = true; $("setup").innerHTML = ""; $("next").dataset.was = ""; editing = false; $("flight").hidden = false;
   view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true);
   panel(); updates();
@@ -284,6 +287,8 @@ let form = { layout: FIRST, pax: 142, number: "", dep: null, arr: null, quick: f
 // what the place is called in a sentence: "Nice", not "Nice Cote D'Azur Airport"
 const city = (a) => (a ? (a.city || a.name).split(",")[0].replace(/\s*\b(International|Intl|Regional|Municipal|Airport|Airfield)\b.*/i, "").trim() : "");
 const place = (a) => a && { icao: a[1], name: a[2], city: a[3], lat: a[5], lon: a[6] };
+// (the list of airports is only in memory while there is a form to fill in)
+function loadAirports() { return airports.length ? Promise.resolve() : fetch("airports.json").then((r) => r.json()).then((a) => { airports = a; nearest(); if (!S || S.stage == "turn") hints(); }).catch(() => {}); }
 const find = (code) => place(airports.find((a) => a[1] == code || a[0] == code));
 function nearest() {
   if (S || form.dep || !sim?.ground || !airports.length || sim.lat == null) return;
@@ -365,7 +370,7 @@ function confirmNext() {
   flight = { ...form, mins: airTime() };
   nextFlight(S, { pax: form.pax, both: form.both, quick: form.quick, dep: form.dep?.icao || "", from: city(form.dep), to: city(form.arr), number: form.number, load: form.load, bags: form.bags ?? undefined, cargo: form.cargo });
   if (demo) demo = { ...demo, min: 0, at: S.now };
-  editing = false; picked = null; $("next").dataset.was = "";
+  editing = false; picked = null; airports = []; $("next").dataset.was = "";
   keep(); panel();
 }
 // (drawn again only when it changes, so nothing is lost while it is typed in)
@@ -397,6 +402,7 @@ function next() {
 }
 
 function setup() {
+  loadAirports();
   $("flight").hidden = true;
   const el = $("setup"), seats = layout(form.layout).seats.length;
   el.hidden = false;
@@ -436,21 +442,24 @@ function updates() {
   const words = { idle: "", checking: "Looking for a new version…", newest: "You have the newest version.", found: `Version ${esc(u.version)} is ready.${u.words ? ` ${esc(u.words)}` : ""}`, installing: "Updating. Live Cabin closes and opens again by itself…", failed: `${esc(u.words)}.` }[u.state] || "";
   put("update", `<span class="grow"><span class="mute">Live Cabin ${esc(u.current)}</span> ${words}</span>${u.state == "found" ? '<button type="button" class="pri" data-do="install">Update now</button><button type="button" data-do="later">Later</button>' : ""}${["idle", "newest", "failed"].includes(u.state) ? '<button type="button" data-do="check">Check for updates</button>' : ""}${S && asked && ["idle", "newest", "failed"].includes(u.state) ? '<button type="button" data-do="later">Close</button>' : ""}${S && u.state == "found" ? '<span class="mute">Your flight carries on where it is.</span>' : ""}`);
 }
-shell?.addEventListener("message", (e) => { if (e.data?.update) { update = e.data.update; if (update.state == "failed" && renewing) { renewing = false; if (demo) store.set(KEPT, null); } updates(); } });
+shell?.addEventListener("message", (e) => { if (e.data?.update) { update = e.data.update; if (update.state == "failed" && renewing) { renewing = false; if (demo) putBy(null); } updates(); } });
 
 // ---------- the start ----------
 Object.assign(form, prefs.form);
 pointers();
 tell(prefs.ontop ? "ontop" : "notontop");
-const kept = store.get(KEPT);
-fetch("airports.json").then((r) => r.json()).then((a) => { airports = a; nearest(); if (!S) hints(); }).catch(() => {});
+// the newer of the two that were put by
+const kept = await (async () => {
+  const mine = store.get(KEPT), file = shell ? await fetch("/kept.json", { cache: "no-store", signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+  return file?.S && (!mine || file.at >= mine.at) ? file : mine;
+})();
 if (kept?.S && Date.now() - kept.at < 12 * 36e5) {
   // (should it not carry over from the version before, the same flight with a new cabin, which joins it wherever it is)
   start(kept.flight, false, resume(kept.S));
-  if (kept.demo) { demo = { ...kept.demo, at: Date.now() }; store.set(KEPT, null); header(); }
+  if (kept.demo) { demo = { ...kept.demo, at: Date.now() }; putBy(null); header(); }
 } else setup();
 pull(); setInterval(pull, 2000);
 tell("hello"); tell("look");
 turn();
 // for tests
-window.livecabin = { get S() { return S; }, get demo() { return demo; }, get env() { return env; }, press: (k) => press(S, k), run(sec) { for (let i = 0; i < sec; i++) { const c = current(1 / (demo?.rate || 1)); if (c) step(S, 1, (env = c[0])); } } };
+window.livecabin = { memory, get S() { return S; }, get demo() { return demo; }, get env() { return env; }, press: (k) => press(S, k), run(sec) { for (let i = 0; i < sec; i++) { const c = current(1 / (demo?.rate || 1)); if (c) step(S, 1, (env = c[0])); } } };

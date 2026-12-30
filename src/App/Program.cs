@@ -19,6 +19,24 @@ namespace LiveCabin
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern IntPtr LoadLibrary(string path);
 
+        // The new version, or this one again, once this has closed. By way of Windows' shell, which hands nothing of this one on to it
+        public static void StartAgain(string exe) =>
+            Process.Start(new ProcessStartInfo(exe, "--wait-pid " + Process.GetCurrentProcess().Id + " --clean") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
+
+        // The flight under way, as the page last gave it: kept in a file, so that it does not depend on the page's own storage
+        static readonly string Flight = Path.Combine(Folder, "flight.json");
+        public static void KeepFlight(string json)
+        {
+            try
+            {
+                if (json == "") { File.Delete(Flight); return; }
+                Directory.CreateDirectory(Folder);
+                File.WriteAllText(Flight + ".new", json);
+                if (File.Exists(Flight)) File.Replace(Flight + ".new", Flight, null); else File.Move(Flight + ".new", Flight);
+            }
+            catch (Exception) { } // (the page's own storage has it too)
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -27,6 +45,10 @@ namespace LiveCabin
             int from = Array.IndexOf(args, "--wait-pid");
             if (from >= 0 && from + 1 < args.Length && int.TryParse(args[from + 1], out var pid))
                 try { Process.GetProcessById(pid).WaitForExit(15000); } catch (Exception) { }
+            // Versions up to 1.3.0 start the new one in a way that leaves it holding their port, so that it takes another and cannot find the
+            // flight. Started once more it is free of that
+            if (from >= 0 && Array.IndexOf(args, "--clean") < 0 && Array.IndexOf(args, "--remove") < 0)
+                try { StartAgain(Application.ExecutablePath); return; } catch (Exception) { }
             // (what it does for itself, installing: see Installed.cs)
             string After(string what) { int i = Array.IndexOf(args, what); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
             if (After("--put") is string into)
@@ -55,7 +77,7 @@ namespace LiveCabin
                     var answer = setup.ShowDialog();
                     if (answer == DialogResult.OK)
                     {
-                        Process.Start(new ProcessStartInfo(Path.Combine(setup.Done, Place.Exe), "--wait-pid " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
+                        StartAgain(Path.Combine(setup.Done, Place.Exe));
                         return;
                     }
                     if (answer != DialogResult.Ignore) return;
@@ -100,6 +122,7 @@ namespace LiveCabin
         static readonly Dictionary<string, byte[]> pages = new Dictionary<string, byte[]>();
         static byte[] Page(string path)
         {
+            if (path == "kept.json") try { return File.ReadAllBytes(Flight); } catch (Exception) { return null; }
             lock (pages) return pages.TryGetValue(path, out var b) ? b : pages[path] = Resource("web/" + path);
         }
 

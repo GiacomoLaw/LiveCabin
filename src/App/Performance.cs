@@ -21,7 +21,7 @@ namespace LiveCabin
         [DllImport("gdi32.dll")]
         static extern int D3DKMTSetProcessSchedulingPriorityClass(IntPtr process, int priority);
 
-        public const string Browser = "--disable-background-timer-throttling --autoplay-policy=no-user-gesture-required";
+        public const string Browser = "--js-flags=--expose-gc --disable-background-timer-throttling --autoplay-policy=no-user-gesture-required";
 
         static bool away;
         static Action all;

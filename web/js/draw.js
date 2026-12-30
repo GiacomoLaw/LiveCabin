@@ -11,15 +11,32 @@ export const BOUNDS = { x0: -334, x1: LEN + 270, y0: -30, y1: W + 30 };
 const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
 // ---------- pictures ----------
-const kept = new Map(), MOST = 900;
-let making = 0, clock = 0;
+// Pictures of people and things together take up no more than this, and go when they have not been shown for longest. The whole aircraft is
+// kept only at the size it is being shown.
+const kept = new Map(), MOST = 48e6, shown = new Set();
+let held = 0, tidied = 0;
+export const memory = () => ({ pictures: [...kept.values()].filter((x) => x.img && !x.big).length, held: Math.round(held / 1e6), aircraft: [...kept.values()].filter((x) => x.img && x.big).reduce((a, x) => a + (x.img.width * x.img.height * 4) / 1e6, 0), strips: [...shown].map((s) => (s.strips.length * 384 * s.high * 8) / 1e6) });
+function tidy() {
+  const now = performance.now();
+  if (now - tidied < 400) return;
+  tidied = now;
+  for (const [k, x] of kept) if (x.big && x.img && now - x.at > 6000) { x.img.close?.(); kept.delete(k); }
+  if (held < MOST) return;
+  // (never one that is part of what is on the screen)
+  const used = new Set(); for (const s of shown) for (const m of s.men?.values() || []) used.add(m.f.img);
+  for (const [k, x] of [...kept].filter(([, x]) => x.img && !x.big && !used.has(x.img)).sort((a, b) => a[1].used - b[1].used)) {
+    if (held < MOST * 0.75) break;
+    held -= x.size; x.img.close?.(); kept.delete(k);
+  }
+}
+let made = 0, swept = 0, making = 0, clock = 0;
 const queue = [];
 // a picture by its name; null until it is ready. svg() gives it, box is [x, y, wide, high] and px how fine it is
 function picture(key, svg, box, px, first = false) {
   const had = kept.get(key);
-  if (had) { had.used = ++clock; return had.img; }
-  if (kept.size > MOST) for (const [k] of [...kept].filter((x) => x[1].img && !x[1].big).sort((a, b) => a[1].used - b[1].used).slice(0, 200)) { kept.get(k).img.close?.(); kept.delete(k); }
-  const slot = { img: null, used: ++clock, box, big: first };
+  if (had) { had.used = ++clock; had.at = performance.now(); return had.img; }
+  tidy();
+  const slot = { img: null, at: performance.now(), size: 0, used: ++clock, box, big: first };
   kept.set(key, slot);
   const job = async () => {
     making++;
@@ -28,9 +45,14 @@ function picture(key, svg, box, px, first = false) {
       i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(wrap(svg(), box, px));
       await i.decode();
       slot.img = await createImageBitmap(i);
+      i.src = "";
+      if (!first) held += slot.size = slot.img.width * slot.img.height * 4;
     } catch { kept.delete(key); }
     making--;
+    made++;
     next();
+    // (what is left over from making them is a great deal, which the browser does not see as such: the app lets the page clear it away)
+    if (globalThis.gc && !making && !queue.length && made > 60 && performance.now() - swept > 5000) { made = 0; swept = performance.now(); setTimeout(() => globalThis.gc({ type: "major", execution: "async" }), 300); }
   };
   first ? queue.unshift(job) : queue.push(job);
   next();
@@ -40,7 +62,7 @@ const next = () => { while (making < 6 && queue.length) queue.shift()(); };
 // (one that was let go of is made again as soon as it is asked for)
 const put = (c, img, [x, y, w, h]) => img.width && c.drawImage(img, x, y, w, h);
 // how fine: a few steps only, so zooming does not make everything again
-const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : want <= 1.1 ? 1.1 : want <= 1.8 ? 1.8 : want <= 2.6 ? 2.6 : 3.6; };
+const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : want <= 1.1 ? 1.1 : want <= 1.4 ? 1.4 : want <= 1.8 ? 1.8 : 2.6; };
 
 // ---------- people ----------
 const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip",
@@ -92,6 +114,8 @@ const BUSY = ["eat", "drink", "game", "laptop", "draw", "toycar", "stickers", "p
 function motion(p, t, n, close) {
   if (p.path.length && facing(p, t).walks > t) return Math.round(Math.sin((t / 880 + n * 0.37) * TAU) * 4) / 4;
   if (!close || p.k == "sleep") return 0;
+  // (at any time about a third of those in their seats are fidgeting; the rest sit still for a while)
+  if (!p.crew && (Math.floor(t / 24000 + n * 0.618) + n) % 3) return 0;
   const long = p.crew ? 1300 : BUSY.includes(p.k) ? 2100 + (n % 5) * 260 : 3400 + (n % 7) * 620, u = ((t + n * 977) % long) / (p.crew ? 1300 : 1050);
   return u < 1 ? Math.round(Math.sin(u * Math.PI) ** 2 * 4) / 4 : 0;
 }
@@ -279,7 +303,7 @@ function seats(still, S, L, t, seen) {
   const { men, px, close } = still, again = [];
   let few = 24;
   for (const p of S.people) {
-    const was = men.get(p.id), on = p.st == "seat" && !p.hidden && t - facing(p, t).since > SETTLE;
+    const was = men.get(p.id), on = p.st == "seat" && !p.hidden && p.x > still.x0 - 60 && p.x < still.x1 + 60 && t - facing(p, t).since > SETTLE;
     if (!on) { if (was) { men.delete(p.id); again.push(was); } continue; }
     if (was && was.p == p && !(was.f.img && !was.f.img.width) && (few <= 0 || !seen(p.x))) continue;
     const f = face(p, t, px, close), tilt = p.tilt || 0;
@@ -301,12 +325,12 @@ function seats(still, S, L, t, seen) {
 const stills = new WeakMap(), AROUND = [64, 44, 66, 44];
 export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin" } = {}) {
   const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), px = fine(view.k, dpr), s = view.k * dpr;
-  let still = stills.get(canvas); if (!still) stills.set(canvas, (still = new Still(lod ? "#0e141d" : "#19212e")));
+  let still = stills.get(canvas); if (!still) { stills.set(canvas, (still = new Still(lod ? "#0e141d" : "#19212e"))); shown.add(still); }
   const x0 = view.x - wide / 2 / s - 60, x1 = view.x + wide / 2 / s + 60, seen = (x) => x > x0 && x < x1;
   // the finest there is of the aircraft while a finer one is made
   const name = layer == "hold" ? "hold" : `cabin ${L.id}`, level = Math.min(2.6, px), draws = () => (layer == "hold" ? holdScene() : cabinScene(L));
   let at = level, back = picture(`scene ${name} ${level}`, draws, VIEW, level, true);
-  if (!back) for (const x of [2.6, 1.8, 1.1, 0.55]) if ((back ||= kept.get(`scene ${name} ${x}`)?.img)) { at = x; break; }
+  if (!back) for (const x of [2.6, 1.8, 1.4, 1.1, 0.55]) if ((back ||= kept.get(`scene ${name} ${x}`)?.img)) { at = x; break; }
   const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (making || queue.length ? Math.floor(t / 400) : "") : "",
     made = still.fit([name, back ? at : 0, S.turn && !lod ? S.turn.litter.length + (making ? Math.floor(t / 400) : "") : "", bags].join("|"), s, view, wide, tall, BOUNDS.x0 - 40, BOUNDS.x1 + 40, t, (c) => {
       // the wings, fading away from the aircraft
