@@ -23,6 +23,12 @@ function seat(s) {
     <path class="cv-back" d="M-21 ${-h + 3}Q-33 ${-h + 4} -34 ${-h + 13}V${h - 13}Q-33 ${h - 4} -21 ${h - 3}Q-15 ${h - 6} -15 ${h - 12}V${-h + 12}Q-15 ${-h + 6} -21 ${-h + 3}Z"/>
     ${box(-31, -12, 13, 24, 5, "cv-back")}<path d="M-29 -9.500V9.500" stroke="#fff" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/>${fill(-37.5, -h * 0.55, 2, h * 1.1, 1, "#0006")}</g>`;
 }
+// the back of a seat on its own, for one that is reclined, around its middle
+export function seatBack(biz) {
+  const h = biz ? 31 : 24;
+  return `<g transform="rotate(180)"><path class="cv-shell" d="M-18 ${-h}Q-35 ${-h} -37 ${-h + 11}V${h - 11}Q-35 ${h} -18 ${h}Q-12 0 -18 ${-h}Z"/><path class="cv-back" d="M-19 ${-h + 3}Q-33 ${-h + 4} -34 ${-h + 13}V${h - 13}Q-33 ${h - 4} -19 ${h - 3}Q-9 ${h - 6} -9 ${h - 12}V${-h + 12}Q-9 ${-h + 6} -19 ${-h + 3}Z"/>
+    ${box(-31, -12, 13, 24, 5, "cv-back")}<path d="M-29 -9.500V9.500" stroke="#fff" stroke-opacity=".28" stroke-width="1.6" stroke-linecap="round"/></g>`;
+}
 // a trolley put away, seen from above
 const stowed = (x, y, w, h) => `${box(x, y, w, h, 2.5, "cv-steel")}${fill(x + 3, y + 3, w - 6, h - 6, 1.5, "none", ' stroke="#6d7781" stroke-opacity=".55"')}${fill(x + w / 2 - 7, y + h - 6, 14, 3, 1.5, "#4b545f")}`;
 const loo = (x, y, up) => `<g transform="translate(${x} ${y}) scale(.82 ${up ? 0.82 : -0.82})">${box(-24, 0, 48, 20, 4, "cv-china")}<path class="cv-china" d="M-17 16H17Q20 50 0 52Q-20 50 -17 16Z"/><path class="cv-pipe" d="M-12 20H12Q14 44 0 46Q-14 44 -12 20Z"/></g>`;

@@ -4,7 +4,7 @@ import { FIGURES } from "./art.js";
 import { AISLE, LEN, W } from "./layout.js";
 import { L_ } from "./cabin.js";
 import { COMPS, DOLLY, TOP } from "./hold.js";
-import { cabinScene, holdScene, VIEW, wrap } from "./scene.js";
+import { cabinScene, holdScene, VIEW, wrap, seatBack } from "./scene.js";
 
 export const BOUNDS = { x0: -334, x1: LEN + 270, y0: -30, y1: W + 30 };
 const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
@@ -48,7 +48,7 @@ function pose(p) {
   if (p.crew) {
     if (p.pilot) return ["seat", "controls"];
     if (p.item == "sit") return ["seat", p.act.includes("tea") ? "sip" : "belted"];
-    if (p.path.length) return ["stand", /Checking belts|Walking/.test(p.act) ? "check" : /water/.test(p.act) ? "offer" : "walk"];
+    if (p.path.length) return ["stand", /Checking belts|Walking|Collecting the last/.test(p.act) ? "check" : /water/.test(p.act) ? "offer" : "walk"];
     if (p.cart) return ["stand", p.act.startsWith("Collecting") ? "gather" : p.act.startsWith("Taking") ? "walk" : p.act.startsWith("Tea") ? "coffee" : "offer"];
     if (/Welcom|goodbye/.test(p.act)) return ["stand", "greet"];
     if (/coffee|Making/.test(p.act)) return ["stand", "tea"];
@@ -72,8 +72,8 @@ const TABLE = '<rect x="17" y="-22" width="30" height="44" rx="4" class="cv-unde
   VEST = '<path d="M-9 -13H8M-9 13H8" stroke="#eef58a" stroke-width="4.500" stroke-linecap="round" fill="none"/>', HAT = '<circle cx="-1" r="11" fill="#f4f1ea" stroke="#0003"/><path d="M8 -7Q15 0 8 7Z" fill="#f4f1ea" stroke="#0003"/>',
   SCARF = '<path d="M6 -6L13 0L6 6Z" fill="#c9463d"/>';
 function figure(p, step) {
-  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], amount = [0, 0.5, 1, 0.5][step], tray = k == "seat" && !p.crew && (TABLED.includes(item) || (p.have && item != "sleep")), size = p.child ? (p.age < 5 ? 0.72 : 0.84) : 1;
-  let s = `${f.legs}${tray ? TABLE : ""}${tray && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}${f.top}`;
+  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], amount = [0, 0.5, 1, 0.5][step], tray = k == "seat" && !p.crew && (TABLED.includes(item) || ((p.have || p.tray) && item != "sleep")), size = p.child ? (p.age < 5 ? 0.72 : 0.84) : 1;
+  let s = `${f.legs}${tray ? TABLE : ""}${tray && p.have && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}${f.top}`;
   s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", p.top).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
   if (p.vest) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${VEST}`) + HAT;
   else if (p.crew && !p.pilot) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${SCARF}`);
@@ -83,11 +83,11 @@ function person(c, p, t, px, close) {
   const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), walks = p.path.length > 0,
     // little movements, each at a pace of their own; everyone holds still while the cabin is seen from far off
     step = walks ? Math.floor(t / 150 + n) % 4 : close && p.k != "sleep" ? Math.floor(t / (750 + (n % 5) * 170) + n) % 4 : 0, at = pose(p),
-    look = [at.join(), p.top, p.hair, p.skin, p.long, p.child ? (p.age < 5 ? 1 : 2) : 0, p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0].join("|"), key = `${look}|${step}|${px}`;
+    look = [at.join(), p.top, p.hair, p.skin, p.long, p.child ? (p.age < 5 ? 1 : 2) : 0, p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, p.tray ? 1 : 0].join("|"), key = `${look}|${step}|${px}`;
   const img = picture(key, () => figure(p, step), PLACE, px) || (p.last && kept.get(p.last)?.img);
   if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
   c.save();
-  c.translate(p.x + (at[0] == "seat" && !p.crew ? -3 : 0), p.y);
+  c.translate(p.x + (at[0] == "seat" && !p.crew ? -3 + (p.tilt || 0) * 7 : 0), p.y);
   c.rotate((p.rot * Math.PI) / 180);
   c.scale(0.9, 0.9);
   if (img) put(c, img, PLACE);
@@ -182,6 +182,7 @@ function hold(c, S, { picked, t, seen, px, lod }) {
   }
 }
 
+const BACK = [-42, -36, 84, 72];
 // ---------- the whole of it ----------
 function outline(c, view, f) { c.strokeStyle = "#f0a65a"; c.lineWidth = 2.5 / view.k; c.fillStyle = "#f0a65a1c"; rr(c, f.x0, -24, f.x1 - f.x0, W + 48, 12); c.fill(); c.stroke(); }
 // Draws the cabin into a canvas. view: { x, y, k } is the middle of what is shown and how many pixels a centimetre is
@@ -225,6 +226,8 @@ for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.
   const close = view.k > 0.62, near = who(S, picked);
   for (const [i, y] of [AISLE - 68, AISLE + 68].entries()) if (seen(-92)) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot: 180, x: -92, y, path: [], top: "#e9ecf2", hair: i ? "#4a3324" : "#3a2a20", skin: i ? "#c98f66" : "#e2b48f" }, t, px, close);
   if (near && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
+  // the backs of seats that are reclined, a little further aft, with whoever is in them
+  for (const p of people) if (p.st == "seat" && p.tilt > 0) { const biz = L.byId[p.seat].cls == "biz", img = picture(`back ${biz}|${px}`, () => seatBack(biz), BACK, px); if (img) { c.save(); c.translate(p.x + p.tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
   for (const p of people) if (p.st == "seat") person(c, p, t, px, close);
   for (const k of S.carts) if (seen(k.x)) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, AISLE); if (img) put(c, img, CART); c.restore(); }
   if (near && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);

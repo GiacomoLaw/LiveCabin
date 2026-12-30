@@ -1,6 +1,10 @@
 # Live Cabin
 
-A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. The airline can be full service, with food and drinks included, or budget, where they are for sale and most people go without or bring their own. It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
+A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. The airline can be full service, with food and drinks included, or budget, where they are for sale and most people go without or bring their own. What is served depends on the airport it leaves from and the time of day.
+
+On the way in, the buttons beside **Minutes to landing** make the pilot's calls: **40**, the crew finish the service; **30**, the seatbelt sign will be on soon, so anyone who needs the toilet goes now; **20**, the sign is on, everyone sits down, seats go up and tables away, and the crew check the cabin; **10**, the crew sit down. Without them the crew do it themselves, a little later.
+
+It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
 
 ## Using it
 

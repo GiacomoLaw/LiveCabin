@@ -97,7 +97,7 @@ export function stepHold(S, dt, say, { moving, parked }) {
       if (on) Object.assign(x, { x: a[0], y: a[1] });
       x.st = "go";
       x.path = on ? [b, [to[0], b[1]], to] : [[to[0], b[1]], b, a];
-      H.next[c.id] = x.uld ? 30 : between(S, 6, 12.5);
+      H.next[c.id] = x.uld ? 130 : between(S, 9, 17);
     }
     let busy = false;
     for (const x of mine) if (x.st == "go") { busy = true; if (carry(x, dt, x.uld ? 10 : 78)) x.st = on ? "in" : "out"; }

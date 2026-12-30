@@ -53,6 +53,9 @@ export function layout(id = FIRST) {
         (middle && part.cls == "club" ? blocked : seats).push(s);
       }
     });
+  // seats that do not go back: the last row, and those with an exit behind them
+  rows.forEach((r, i) => { r.fixed = i == rows.length - 1 || rows[i + 1].exit; });
+  for (const s of seats) s.fixed = rows.find((r) => r.n == s.row).fixed;
   const ahead = rows.filter((r) => r.cls != "eco"), last = ahead[ahead.length - 1];
   return {
     id, name: "Airbus A320", back: plan.back, end: back.end, queue: back.queue, rows, seats, blocked, byId: Object.fromEntries(seats.map((s) => [s.id, s])),

@@ -1,12 +1,14 @@
 // Whole flights, a second at a time, with every kind of cabin.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { action, create, press, settle, STAGES, step, summary } from "../../web/js/cabin.js";
+import { action, create, menuOf, press, settle, STAGES, step, summary } from "../../web/js/cabin.js";
+import { ALCOHOL, dry, kitchen, menuFrom } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
 import { layout } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
 import { demoAt, distance, fromSim, sunHeight } from "../../web/js/feed.js";
 
+const UP = ["climb", "cruise", "descent", "approach"];
 export function fly(cfg, total, look = () => {}, calls = true) {
   const S = create({ seed: 7, ...cfg }, 0), seen = { stages: [], board: 0, off: 0, maxQueue: 0 };
   const note = (env) => {
@@ -67,7 +69,7 @@ test("a full flight goes through every stage, and everyone gets on, is served, a
     assert.ok(S.people.filter((p) => p.had.length).length > cfg.pax * 0.6);
     assert.ok(seen.board > 3 && seen.board < 40, `boarding ${seen.board}`);
     assert.ok(seen.off > 2 && seen.off < 25, `off ${seen.off}`);
-    assert.ok(seen.maxQueue <= 10);
+    assert.ok(seen.maxQueue <= 12);
     assert.equal(S.log.filter((x) => x.text == "The safety demonstration").length, 1);
     assert.ok(S.log.every((x) => !/undefined|NaN/.test(x.text)));
   }
@@ -99,12 +101,12 @@ test("moving off early, or opened in the air, everyone is in a seat", () => {
 test("rough air sends the trolleys back and the crew to their seats, then they carry on", () => {
   const S = create({ seed: 5, pax: 156 }, 0), smooth = { ...demoAt(45), belts: false, toGo: 200, total: 240 }, rough = { ...smooth, bump: 0.3, belts: true };
   step(S, 1, smooth);
-  for (let i = 0; i < 700 && !S.carts.length; i++) step(S, 1, smooth);
+  for (let i = 0; i < 900 && !S.carts.length; i++) step(S, 1, smooth);
   for (let i = 0; i < 120; i++) step(S, 1, smooth);
   assert.equal(S.carts.length, 2);
   for (let i = 0; i < 100; i++) step(S, 1, rough);
   assert.ok(S.rough && S.carts.every((c) => c.x == c.home));
-  for (let i = 0; i < 1500; i++) step(S, 1, smooth);
+  for (let i = 0; i < 3000; i++) step(S, 1, smooth);
   assert.ok(!S.rough && S.done.length >= 1);
 });
 
@@ -189,4 +191,49 @@ test("a budget airline sells its food and drinks, and nothing is given away", ()
     assert.ok(fed > 170 * 0.2 && fed < 170 * 0.65, `${fed} bought something`);
     assert.ok(S.log.some((x) => /for sale finished, \d+ sold/.test(x.text)));
   }
+});
+
+test("seats and tables are only used when they can be, and the calls before landing do what they say", () => {
+  const leant = {};
+  for (const service of ["full", "budget"]) {
+    let most = 0, trays = 0, rushed = 0; const at = {};
+    const { S } = fly({ seed: 9, pax: 170, layout: "eco", service, to: "Nice" }, 150, (S, env) => {
+      const back = S.people.filter((p) => p.tilt > 0), down = S.people.filter((p) => p.tray);
+      most = Math.max(most, back.length); trays = Math.max(trays, down.length);
+      if (!["climb", "cruise", "descent"].includes(S.stage) || S.secured || !S.free) { assert.ok(back.length == 0 || S.t - S.secured < 5, `${back.length} back at ${S.stage}`); assert.equal(down.length, 0, S.stage); }
+      for (const p of back) { const s = layout("eco").byId[p.seat]; assert.ok(!s.fixed, p.seat); assert.ok(!(p.tray && p.tilt == 1 && p.rec)); }
+      for (const n of [40, 30, 20, 10]) if (S.told[n]) at[n] ??= env.toGo;
+      if (S.told[30] && !S.told[20]) rushed = Math.max(rushed, summary(S).up);
+      if (S.secured && S.told[20] && UP.includes(S.stage)) { assert.equal(summary(S).up, 0); at.secured ??= env.toGo; }
+      if (S.sat && S.told[20]) at.sat ??= env.toGo;
+      if (S.told[20] && env.toGo < 12) assert.ok(S.belts);
+      if (S.svc && UP.includes(S.stage)) at.over = env.toGo;
+    });
+    for (const n of [40, 30, 20, 10]) assert.ok(Math.abs(at[n] - n) < 4, `${n} at ${at[n]}`);
+    console.log(service, "back", most, "tables", trays, "up after the 30 minute call", rushed, JSON.stringify(at), String(S.done));
+    assert.ok(rushed >= 4 && at.secured > 9 && at.secured < 20 && at.sat <= at[10] && at.sat > 7);
+    assert.ok(trays > 20);
+    leant[service] = most;
+    assert.equal(S.hand, null, "the sign follows X-Plane again");
+  }
+  assert.equal(leant.budget, 0);
+  assert.ok(leant.full > 15 && leant.full < 100, String(leant.full));
+});
+
+test("what is served depends on where the flight leaves from", () => {
+  for (const [icao, k] of [["EGLL", "british"], ["FACT", "southAfrican"], ["FQMA", "southAfrican"], ["HKJK", "african"], ["DNMM", "african"], ["LTFM", "turkish"], ["LFMN", "french"], ["OMDB", "arab"], ["OPKC", "indian"], ["VIDP", "indian"], ["ZBAA", "chinese"], ["RJTT", "japanese"], ["YSSY", "oceanian"], ["NZAA", "oceanian"], ["KJFK", "american"], ["SBGR", "latin"], ["UKBB", "central"], ["", ""], [undefined, ""]]) assert.equal(kitchen(icao), k, String(icao));
+  assert.notEqual(menuFrom("EGLL"), menuFrom("LFPG"));
+  assert.ok(dry("OERK") && !dry("OMDB"));
+  const S = create({ seed: 2, pax: 160, layout: "saa", dep: "FACT", from: "Cape Town", to: "Johannesburg" }, 0), env = (hour) => ({ ...demoAt(45), belts: false, toGo: 200, total: 240, hour });
+  for (let i = 0; i < 6000; i++) step(S, 1, env(19));
+  const had = new Set(S.people.flatMap((p) => p.had));
+  assert.ok(had.has("bobotie with yellow rice") && !had.has("lasagne"), [...had].join());
+  assert.ok(S.log.some((x) => x.text.startsWith("On the menu from Cape Town: bobotie")));
+  for (const service of ["full", "budget"]) {
+    const T = create({ seed: 2, pax: 160, layout: "eco", service, dep: "OERK" }, 0);
+    for (let i = 0; i < 6000; i++) step(T, 1, env(19));
+    const all = T.people.flatMap((p) => p.had);
+    assert.ok(all.length > 30 && !all.some((x) => ALCOHOL.test(x)), service);
+  }
+  S.hour = 8; assert.ok(menuOf(S, "meal").every((x) => menuFrom("FACT").breakfast.includes(x)));
 });

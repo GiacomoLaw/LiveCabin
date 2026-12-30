@@ -54,3 +54,4 @@ body::before { content: ""; flex: none; height: 5px; background: linear-gradient
 /* shrunk to a small strip beside the simulator, only the cabin itself is left */
 @media (max-height: 430px) { #log { display: none; } } @media (max-height: 340px) { #strip { display: none; } #facts { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+#act .calls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } #act .calls button:disabled { opacity: .55; cursor: default; }
