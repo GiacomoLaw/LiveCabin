@@ -73,3 +73,7 @@ To add an airline's layout of the A320: add it to `LAYOUTS` in `layout.js`. To a
 The typeface is Archivo, under the SIL Open Font License (`web/fonts/OFL.txt`). What else is inside it is in [web/third-party.txt](web/third-party.txt).
 
 For flight simulation only. Not connected with or endorsed by British Airways, Airbus, Laminar Research, ToLiss or SimBrief; their names only say what is shown or what it works with.
+
+## What passengers do
+
+Each has habits of their own, stays with a film or a book for as long as people do, looks up now and then, and goes back to it after a meal or a trip to the toilet. They sleep by the clock where the aircraft is. How often they get up is set against a [study of 1,540 passengers on ten flights](https://pmc.ncbi.nlm.nih.gov/articles/PMC5889623): on four hours in the air about two in five never leave their seat, and those by the window get up least. A test holds it to that.

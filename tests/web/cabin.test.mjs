@@ -386,3 +386,24 @@ test("the 747-200 has the seats of United's map, two aisles, eleven toilets and 
   press(S, "turn"); nextFlight(S, { pax: 200, to: "Tokyo", dep: "PHNL" }); for (let i = 0; i < 7200 && S.stage == "turn"; i++) step(S, 1, demoAt(1e6));
   assert.equal(S.stage, "waiting"); assert.equal(S.people.length, 200); assert.equal(S.cfg.smoking, true);
 });
+
+// Against what was seen of 1,540 passengers on ten flights across the United States (Hertzberg and others, PNAS, 2018): 38% never left their seat,
+// 38% once, 13% twice; 43% by the window got up, 62% in the middle and 80% on the aisle; and half never went to the toilet
+test("over four hours about as many people get up, and from the seats they do, as on real flights", () => {
+  const L = layout("eco"), times = [0, 0, 0, 0], by = { window: [0, 0], aisle: [0, 0] }; let all = 0, never = 0, film = [];
+  for (const seed of [3, 12]) {
+    const S = create({ seed, pax: 165, layout: "eco", service: "full", dep: "KJFK", from: "New York", to: "Seattle", cargo: 0 }, 0), T = S.people.map(() => ({ n: 0, lav: 0, seat: true, film: 0 }));
+    press(S, "board"); while (S.stage != "ready" && S.t < 7200) step(S, 1, demoAt(0, 240));
+    for (let m = 0; S.stage != "taxiin" && m < 300; m += 1 / 60) {
+      step(S, 1, demoAt(m, 240)); const a = action(S); if (a?.[0]) press(S, a[0]);
+      S.people.forEach((p, i) => { const q = T[i], seat = p.st == "seat"; if (q.seat && !seat) q.n++; if (p.st == "lav") q.lav = 1; if (p.k == "film") q.film += 1 / 60; q.seat = seat; });
+    }
+    S.people.forEach((p, i) => { const q = T[i], s = L.byId[p.seat]; all++; times[Math.min(3, q.n)]++; if (!q.lav) never++; if (q.film) film.push(q.film); const b = by[s.window ? "window" : s.aisle ? "aisle" : ""]; if (b) { b[1]++; if (q.n) b[0]++; } });
+  }
+  const pct = (a, b = all) => Math.round((100 * a) / b);
+  console.log("got up 0, 1, 2, more:", times.map((n) => pct(n)).join(" "), "never to the toilet", pct(never), "window", pct(...by.window), "aisle", pct(...by.aisle));
+  assert.ok(pct(times[0]) >= 28 && pct(times[0]) <= 52); assert.ok(pct(times[1]) >= 28 && pct(times[1]) <= 52); assert.ok(pct(never) >= 38 && pct(never) <= 64);
+  assert.ok(pct(...by.window) + 8 < pct(...by.aisle));
+  // those who watch something stay with it
+  assert.ok(film.sort((a, b) => a - b)[film.length >> 1] > 30, film[film.length >> 1]);
+});

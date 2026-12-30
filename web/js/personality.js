@@ -59,23 +59,25 @@ const LIKES = {
 export const likes = (p, k) => LIKES[p.trait]?.[k] ?? 1;
 
 // ---------- what there is to do ----------
-// [what, how likely, who and when]
+// [what, how often it is taken up, who and when]. How long each lasts is in cabin.js: over a daytime flight it comes to about 16% of the time
+// asleep and 15% watching something, as in surveys of passengers
 const flying = (S) => ["climb", "cruise", "descent", "approach"].includes(S.stage), adult = (p) => !p.child, calm = (p, S) => S.stage == "cruise";
 export const PASTIMES = [
-  ["read", 3], ["phone", 3.4], ["film", 3], ["music", 2.4], ["window", 2], ["sleep", 2], ["talk", 2], ["mag", 0.9], ["laptop", 2], ["puzzle", 0.7], ["rest", 1.6],
-  ["podcast", 1, adult], ["pictures", 0.7, adult], ["game", 1.2, (p) => p.age > 5 && p.age < 60], ["sudoku", 0.6, adult], ["journal", 0.6, adult], ["study", 6, (p) => p.job == "Student" || p.job == "Postgraduate"], ["plan", 0.8, (p) => adult(p) && p.kind != "work"], ["papers", 2.5, (p) => p.kind == "work"],
-  ["ownfood", 0.8, (p, S) => calm(p, S) && !p.have && (p.had.length == 0 || p.child)], ["shoes", 0.7, (p, S) => adult(p) && calm(p, S)], ["cream", 0.5, (p, S) => adult(p) && calm(p, S)], ["stretch", 0.8, (p, S) => adult(p) && calm(p, S)], ["watch", 0.6, adult], ["rummage", 0.8, (p, S) => calm(p, S) && p.age > 5],
-  ["brushhair", 0.5, (p, S) => adult(p) && p.long && S.stage == "descent"], ["makeup", 0.4, (p, S) => adult(p) && p.long && S.stage == "descent"], ["ears", 1.6, (p, S) => ["climb", "descent", "approach"].includes(S.stage)], ["wipe", 0.6, (p, S) => adult(p) && p.trait == "organised" && !flying(S)], ["yawn", 0.5],
-  ["readaloud", 5, (p, S) => adult(p) && p.kind == "family" && S.people.some((q) => q.group == p.group && q.child && q.age < 8)], ["toycar", 4, (p) => p.child && p.age > 1 && p.age < 8], ["stickers", 3, (p) => p.child && p.age > 2 && p.age < 9], ["giggle", 1.5, (p) => p.child && p.age > 3],
+  ["read", 0.3], ["phone", 0.75], ["film", 0.19], ["music", 0.2], ["window", 0.5], ["sleep", 0.95], ["talk", 0.7], ["mag", 0.25], ["laptop", 0.13], ["puzzle", 0.1], ["rest", 0.9],
+  ["podcast", 0.12, adult], ["pictures", 0.14, adult], ["game", 0.25, (p) => p.age > 5 && p.age < 60], ["sudoku", 0.07, adult], ["journal", 0.07, adult], ["study", 0.6, (p) => p.job == "Student" || p.job == "Postgraduate"], ["plan", 0.14, (p) => adult(p) && p.kind != "work"], ["papers", 0.35, (p) => p.kind == "work"],
+  ["ownfood", 0.16, (p, S) => calm(p, S) && !p.have && (p.had.length == 0 || p.child)],
+  ["readaloud", 0.8, (p, S) => adult(p) && p.kind == "family" && S.people.some((q) => q.group == p.group && q.child && q.age < 8 && q.k != "sleep")], ["toycar", 1.2, (p) => p.child && p.age > 1 && p.age < 8], ["stickers", 0.9, (p) => p.child && p.age > 2 && p.age < 9],
+  ["shoes", 0.5, (p, S) => adult(p) && calm(p, S) && !p.times?.shoes], ["cream", 0.4, (p, S) => adult(p) && calm(p, S) && !(p.times?.cream > 1)], ["stretch", 0.9, (p, S) => adult(p) && calm(p, S)], ["watch", 0.8, adult], ["rummage", 0.9, (p, S) => calm(p, S) && p.age > 5],
+  ["brushhair", 0.7, (p, S) => adult(p) && p.long && S.stage == "descent" && !p.times?.brushhair], ["makeup", 0.5, (p, S) => adult(p) && p.long && S.stage == "descent" && !p.times?.makeup], ["ears", 1.6, (p, S) => ["climb", "descent", "approach"].includes(S.stage)], ["wipe", 0.6, (p, S) => adult(p) && p.trait == "organised" && !flying(S) && !p.times?.wipe], ["yawn", 0.6], ["giggle", 1.5, (p) => p.child && p.age > 3],
 ];
 // those that take only a moment, from and to in seconds
 export const BRIEF = { shoes: [25, 60], cream: [30, 70], stretch: [20, 50], watch: [12, 25], rummage: [40, 110], brushhair: [40, 120], makeup: [90, 260], ears: [30, 90], wipe: [40, 90], yawn: [10, 20], giggle: [30, 90] };
 // what can be done with the belts on and the tables stowed
-export const QUIET = ["read", "phone", "music", "window", "sleep", "talk", "mag", "rest", "podcast", "pictures", "game", "watch", "ears", "wipe", "yawn", "readaloud", "giggle", "brushhair", "makeup"];
+export const QUIET = ["film", "read", "phone", "music", "window", "sleep", "talk", "mag", "rest", "podcast", "pictures", "game", "watch", "ears", "wipe", "yawn", "readaloud", "giggle", "brushhair", "makeup"];
 // why somebody would leave their seat now, and where to: { going, there, secs, to, face }, or nothing
 export const binTrip = (S, s) => ({ going: "Getting up", there: `Getting ${pick(S, S.cfg.smoking ? ["a cardigan", "a paperback", "a bag of sweets", "a coat", "a camera", "a hat"] : ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat", "a laptop", "a neck pillow"])} out of the overhead bin`, secs: between(S, 18, 50), face: s.side > 0 ? 90 : 270 });
-export function roams(S, p, s, x) {
-  if (rnd(S) > ({ restless: 0.22, sleeper: 0.02, nervous: 0.03 }[p.trait] ?? 0.08)) return null;
+export function roams(S, p, s, by) {
+  if (rnd(S) > ({ restless: 0.045, sleeper: 0.004, nervous: 0.005 }[p.trait] ?? 0.014) * by) return null;
   const friend = S.people.find((q) => q.group == p.group && q.st == "seat" && q.k != "sleep" && Math.abs(q.x - p.x) > 60), r = rnd(S);
   if (friend && r < 0.4) return { going: `Going to see ${first(friend)} in ${friend.seat}`, there: `Leaning over to talk to ${first(friend)} in ${friend.seat}`, secs: between(S, 50, 160), to: ((o) => [o.x - 29, L_(S).ay(o.a, o.x - 29) + o.side * 8])(L_(S).byId[friend.seat]), face: L_(S).byId[friend.seat].side > 0 ? 90 : 270 };
   if (r < 0.66) return binTrip(S, s);
@@ -123,7 +125,7 @@ export function words(S, p, k, near) {
     case "stickers": return "Putting stickers on everything in reach";
     case "giggle": return "Giggling at nothing in particular";
     case "read": return p.times.read > 3 ? `Nearly at the end of ${p.book}` : `Reading ${p.book}`;
-    case "film": return `Watching ${p.show}`;
+    case "film": if (p.times.film > 1) p.show = pick(S, SHOWS.filter((x) => x != p.show)); return `Watching ${p.show}`;
     case "window": return p.trait == "first" ? (ground ? "Filming the tarmac for everyone at home" : "Cannot stop looking out of the window") : ground ? say("Watching the bags go by", "Watching a plane being pushed back", "Watching the wing") : S.stage == "climb" ? say("Watching the airport get smaller", "Trying to spot home") : S.stage == "cruise" ? (S.dark ? say("Looking at the lights far below", "Looking at the stars") : say("Watching the clouds", "Working out where we are", "Taking a photo of the wing")) : say(`Looking for ${to} out of the window`, "Watching the flaps come out");
     case "phone": return ground ? say("Sending one last message", "Telling someone they are on board") : say("Looking back through old photos", "Playing a puzzle game", "Reading saved articles", "Checking the hotel booking again", p.trait == "organised" ? "Ticking things off a list" : "Tidying up their photos");
     case "music": return say("Listening to music, foot tapping", "Listening to a podcast", "Listening to the same song again");
