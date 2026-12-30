@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>LiveCabin</AssemblyName>
     <RootNamespace>LiveCabin</RootNamespace>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Product>Live Cabin</Product>
     <Company>Deuterium</Company>
     <Description>Shows what the cabin of your airliner is doing in X-Plane 12</Description>

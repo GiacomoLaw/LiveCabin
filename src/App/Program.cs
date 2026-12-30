@@ -100,6 +100,9 @@ namespace LiveCabin
                         Console.WriteLine(server.Url);
                         Thread.Sleep(Timeout.Infinite);
                     }
+                    if (from >= 0 && server.Port == Server.FirstPort)
+                        for (int p = 1; p <= 2; p++)
+                            if (Server.At(Server.FirstPort + p, path => path == "old.html" ? Page(path) : null) is Server old) Old.Add(old);
                     Installed.Refresh();
                     Unpack();
                     Updater.ClearOld();
@@ -120,8 +123,11 @@ namespace LiveCabin
         }
 
         static readonly Dictionary<string, byte[]> pages = new Dictionary<string, byte[]>();
+        // Where versions up to 1.3.0 may have left a flight (see app.js): opened only just after an update
+        static readonly List<Server> Old = new List<Server>();
         static byte[] Page(string path)
         {
+            if (path == "old.json") return System.Text.Encoding.ASCII.GetBytes("[" + string.Join(",", Old.ConvertAll(s => s.Port.ToString())) + "]");
             if (path == "kept.json") try { return File.ReadAllBytes(Flight); } catch (Exception) { return null; }
             lock (pages) return pages.TryGetValue(path, out var b) ? b : pages[path] = Resource("web/" + path);
         }

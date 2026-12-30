@@ -842,7 +842,9 @@ function stageFrom(S, env) {
   else if (S.flown && ((p == "parked" && [...UP, "taxiin"].includes(was)) || (p == "gate" && UP.includes(was)))) to = "parked";
   // (once down it stays down, and an empty cabin stays empty)
   if (["parked", "leaving", "empty"].includes(was) || (was == "turn" && !S.turn.next)) to = was;
-  if (to == "approach" && S.stage == "climb") to = "climb";
+  // (low just after takeoff is not the approach; and an app opened again on the way in does not know there has been a cruise)
+  if (to == "approach" && was == "climb" && (env.toGo > 25 || S.t - S.airAt < 5 * MIN)) to = "climb";
+  if (to == "climb" && ["descent", "approach"].includes(was) && S.low && env.toGo < 12) to = was;
   if (to == was) return;
   if (was == "turn") endTurn(S);
   if (["waiting", "boarding", "turn"].includes(was)) {
@@ -922,6 +924,23 @@ function babies(S, dt) {
   }
 }
 
+// Opened again, or without X-Plane for a while, with the aircraft further on than the cabin is: what would have happened on board meanwhile
+// happens now, all at once, from where it was to where it is. Gives how many minutes that was
+export function overtake(S, env) {
+  const air = UP.includes(env.phase), before = ["boarding", "ready", "taxi", "takeoff"].includes(S.stage);
+  if (!(UP.includes(S.stage) || (before && air)) || !(S.toGo > 0)) return 0;
+  const from = before ? env.total : S.toGo, to = air ? env.toGo : 0.5, gone = Math.min(from - to, 300), start = to + gone, T = env.total;
+  if (!(gone > 1.5)) return 0;
+  S.hand = null; S.byCall = false;
+
+  for (let s = 0, n = Math.round(gone * 60); s < n; s++) {
+    const left = start - s / 60, up = Math.max(0, T - left), top = Math.max(env.alt || 0, 34000), alt = Math.max(1500, Math.min(top, (up / 19) * top, (left / 26) * top)), now = env.now - (n - s) * 1000;
+    step(S, 1, { phase: left < 26 ? (alt < 3500 ? "approach" : "descent") : up < 19 ? "climb" : "cruise", alt, agl: alt, gs: 420, vs: 0, engines: true, belts: alt < 10000 || left < 18, bump: 0.01, touch: 0, dark: env.dark, toGo: left, total: T, now, hour: (env.hour - (n - s) / 3600 + 24) % 24 });
+  }
+  // (nothing of it is read out afterwards)
+  S.events.length = 0;
+  return gone;
+}
 export function step(S, dt, env) {
   // long gaps go by in short steps
   while (dt > 1) { tick(S, 1, env); dt -= 1; }

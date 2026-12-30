@@ -30,6 +30,20 @@ namespace LiveCabin.Core
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 
+        // At one port and no other; null when that is taken
+        public static Server At(int port, Func<string, byte[]> file)
+        {
+            var l = new TcpListener(IPAddress.Loopback, port);
+            try { l.Start(); } catch (SocketException) { return null; }
+            return new Server(l, port, file);
+        }
+        Server(TcpListener at, int port, Func<string, byte[]> file)
+        {
+            listener = at; Port = port; this.file = file; state = () => "{}";
+            try { SetHandleInformation(listener.Server.Handle, 1, 0); } catch (Exception) { }
+            Task.Run(Accept);
+        }
+
         public Server(Func<string, byte[]> file, Func<string> state)
         {
             this.file = file;

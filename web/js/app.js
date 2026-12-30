@@ -1,7 +1,7 @@
 // The window: setting up a flight, reading X-Plane from the app every two seconds, and the cabin on the screen.
 import { FIRST, layout, LAYOUTS } from "./layout.js";
 import { about, mind } from "./personality.js";
-import { AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts } from "./cabin.js";
+import { overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts } from "./cabin.js";
 import { demoAt, distance, flightTime, fromSim } from "./feed.js";
 import { catered, trolleysOf, turnBusy } from "./turnaround.js";
 import { draw, memory } from "./draw.js";
@@ -50,6 +50,8 @@ function finish() {
   fast = 1;
 }
 const hurry = () => (!atGate() ? "" : `<span class="calls">${demo ? "" : '<span class="mute">Speed</span>'}${(demo ? [] : [1, 5, 20]).map((r) => `<button type="button" data-do="fast${r}" aria-pressed="${fast == r}">${r}×</button>`).join("")}<button type="button" data-do="finish">${{ boarding: "Finish boarding", leaving: "Everyone off now", turn: "Finish turnaround" }[S.stage] || (S.hold.st == "loading" ? "Finish loading" : "Finish unloading")}</button></span>`);
+// (when there was last a reading to go by: after a gap the cabin catches up with the aircraft)
+let went = -1e9;
 function advance() {
   const now = performance.now(), dt = Math.min(120, (now - last) / 1000);
   last = now;
@@ -57,6 +59,7 @@ function advance() {
   const c = current(dt);
   if (!c) return;
   env = c[0];
+  if (!demo && fresh()) { if (now - went > 60e3) overtake(S, env); went = now; }
   if (demo || !atGate()) fast = 1;
   step(S, dt * c[1] * fast, env);
   for (const e of S.events.splice(0)) speak(e.text);
@@ -462,10 +465,21 @@ shell?.addEventListener("message", (e) => { if (e.data?.update) { update = e.dat
 Object.assign(form, prefs.form);
 pointers();
 tell(prefs.ontop ? "ontop" : "notontop");
-// the newer of the two that were put by
+// Versions up to 1.3.0 could end up at another address on this PC after an update, and what a page puts by stays with its address. Just after
+// an update from one of those the app answers at those addresses too, for a page that hands over what is there
+const elsewhere = async () => {
+  const ports = shell ? await fetch("/old.json", { cache: "no-store", signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : [])).catch(() => []) : window.oldPorts || [];
+  return Promise.all(ports.map((port) => new Promise((done) => {
+    const f = document.createElement("iframe"), from = `http://127.0.0.1:${port}`, end = (x) => { removeEventListener("message", got); f.remove(); done(x); };
+    const got = (e) => { if (e.source == f.contentWindow && e.origin == from) try { end(JSON.parse(e.data)); } catch { end(null); } };
+    addEventListener("message", got); setTimeout(end, 3000, null);
+    f.hidden = true; f.src = `${from}/old.html?${location.port}`; document.body.append(f);
+  })));
+};
+// the newest of those that were put by
 const kept = await (async () => {
   const mine = store.get(KEPT), file = shell ? await fetch("/kept.json", { cache: "no-store", signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
-  return file?.S && (!mine || file.at >= mine.at) ? file : mine;
+  return [file, mine, ...(await elsewhere())].filter((x) => x?.S && x.at).sort((a, b) => b.at - a.at)[0];
 })();
 if (kept?.S && Date.now() - kept.at < 12 * 36e5) {
   // (should it not carry over from the version before, the same flight with a new cabin, which joins it wherever it is)

@@ -139,6 +139,12 @@ public class Tests
     [Fact]
     public async Task ServesOnlyThisPcAndOnlyItsOwnFiles()
     {
+        using (var old = Server.At(48329, p => p == "old.html" ? Encoding.UTF8.GetBytes("old") : null))
+        {
+            Assert.True(old.Reply("GET /old.html HTTP/1.1\r\nHost: 127.0.0.1:48329").Item1.StartsWith("200"));
+            Assert.True(old.Reply("GET /index.html HTTP/1.1\r\nHost: 127.0.0.1:48329").Item1.StartsWith("404"));
+            Assert.True(Server.At(48329, p => null) == null);
+        }
         using var s = new Server(p => p == "index.html" ? Encoding.UTF8.GetBytes("<p>cabin</p>") : null, () => "{\"link\":\"off\"}");
         using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
         Assert.Equal("<p>cabin</p>", await http.GetStringAsync(s.Url));

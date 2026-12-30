@@ -1,7 +1,7 @@
 // Whole flights, a second at a time, with every kind of cabin.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { action, create, menuOf, nextFlight, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
+import { overtake, action, create, menuOf, nextFlight, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
 import { layout } from "../../web/js/layout.js";
@@ -406,4 +406,24 @@ test("over four hours about as many people get up, and from the seats they do, a
   assert.ok(pct(...by.window) + 8 < pct(...by.aisle));
   // those who watch something stay with it
   assert.ok(film.sort((a, b) => a - b)[film.length >> 1] > 30, film[film.length >> 1]);
+});
+
+test("opened again with the aircraft further on, the cabin catches up with it", () => {
+  const total = 110, base = Date.UTC(2026, 11, 30, 5), at = (m, x) => ({ ...demoAt(m, total, base), ...x });
+  const flown = (to) => { const S = create({ seed: 5, pax: 138, layout: "saa", dep: "FAOR", from: "O.R. Tambo", to: "Harare" }, base); press(S, "board"); while (S.stage != "ready" && S.t < 7200) step(S, 1, at(0)); for (let m = 0; m < to; m += 1 / 60) step(S, 1, at(m)); return S; };
+  // (put by during the climb with the trolleys out, opened again on final approach: what happened to somebody updating)
+  const S = resume(JSON.parse(JSON.stringify(flown(29)))), log = S.log.length, near = at(12 + total - 3); assert.equal(S.stage, "climb");
+  assert.ok(overtake(S, near) > 80); step(S, 1, near);
+  assert.equal(S.stage, "approach"); assert.ok(S.secured && S.sat); assert.equal(S.carts.length, 0); assert.ok(S.people.every((p) => p.st == "seat" && !p.tray && !p.rec));
+  assert.ok(S.log.length > log + 6 && S.log.some((x) => x.text == "Cabin secure for landing")); assert.equal(S.events.length, 0);
+  assert.ok(S.log.every((x, i) => !i || x.t <= S.log[i - 1].t + 1000), "in order");
+  for (let m = 12 + total - 3; m < 12 + total + 60 && S.stage != "empty"; m += 1 / 60) { step(S, 1, at(m)); if (action(S)?.[0] && action(S)[0] != "turn") press(S, action(S)[0]); }
+  assert.equal(S.stage, "empty");
+  // on the ground by then, or put by at the gate and in the cruise by now
+  const G = flown(60); assert.ok(overtake(G, at(12 + total + 3)) > 40); step(G, 1, at(12 + total + 3)); assert.equal(G.stage, "taxiin");
+  const B = flown(1), mid = at(80); overtake(B, mid); step(B, 1, mid); assert.equal(B.stage, "cruise"); assert.ok(B.done.length);
+  // and nothing where there is no gap, or on another flight
+  const N = flown(50); assert.equal(overtake(N, at(50.5)), 0); assert.equal(overtake(N, at(40)), 0);
+  // without having caught up it is still the approach and not the climb
+  const C = flown(29); step(C, 1, near); assert.equal(C.stage, "approach");
 });
