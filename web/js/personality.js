@@ -16,7 +16,7 @@ const TRAITS = {
   chatty: ["Will talk to anyone", "Knows the crew's names already", "Has a story for every occasion"], quiet: ["Keeps to themselves", "Headphones on before the doors close", "Polite, and happiest left alone"],
   sleeper: ["Can sleep anywhere", "Brought their own pillow", "Never sees the drinks trolley"], restless: ["Finds it hard to sit still", "Has read the safety card twice", "Always wants the aisle"],
   curious: ["Always looks out of the window", "Follows the route on a paper map", "Can name the plane at the next gate"], organised: ["Has everything in a labelled pouch", "Was at the gate two hours early", "Has printed everything, twice"],
-  frequent: ["Flies most weeks", "Could do the safety demonstration themselves", "Knows which locker has the most room"], kind: ["First to help with a bag", "Swaps seats without being asked", "Always thanks the crew by name"],
+  frequent: ["Flies most weeks", "Could do the safety demonstration themselves", "Knows which overhead bin has the most room"], kind: ["First to help with a bag", "Swaps seats without being asked", "Always thanks the crew by name"],
   joker: ["Makes the whole row laugh", "Has a pun for every announcement", "Claps when the plane lands"], first: ["On a first ever flight"], nervous: ["Counts the minutes until landing", "Not a fan of any of this", "Holds the armrest for takeoff"],
 };
 const KID = { excited: ["Has been awake since four", "Would like to sit in every seat"], shy: ["Hides behind the seat when spoken to", "Will not let go of a soft rabbit"], chatterbox: ["Has a question about everything", "Has told the crew their whole life story"], dreamer: ["Off in a world of their own", "Singing something very quietly"] };
@@ -76,7 +76,7 @@ export function roams(S, p, s, x) {
   if (S.stage != "cruise" || rnd(S) > ({ restless: 0.14, sleeper: 0.01, nervous: 0.02 }[p.trait] ?? 0.045)) return null;
   const friend = S.people.find((q) => q.group == p.group && q.st == "seat" && q.k != "sleep" && Math.abs(q.x - p.x) > 60), r = rnd(S);
   if (friend && r < 0.4) return { going: `Going to see ${first(friend)} in ${friend.seat}`, there: `Leaning over to talk to ${first(friend)} in ${friend.seat}`, secs: between(S, 50, 160), to: [friend.x - 29, 185 + (friend.y > 185 ? 8 : -8)], face: friend.y > 185 ? 90 : 270 };
-  if (r < 0.62) { const what = pick(S, ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat"]); return { going: "Getting up", there: `Getting ${what} out of the locker`, secs: between(S, 22, 55), face: s.y > 185 ? 90 : 270 }; }
+  if (r < 0.62) { const what = pick(S, ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat"]); return { going: "Getting up", there: `Getting ${what} out of the overhead bin`, secs: between(S, 22, 55), face: s.y > 185 ? 90 : 270 }; }
   const aft = p.x > 1000;
   return { going: "Going for a stretch", there: pick(S, [`Stretching their legs by the ${aft ? "aft" : "forward"} door`, "Asking the crew for some water", "Doing calf raises, a little self-consciously"]), secs: between(S, 60, 190), to: aft ? [between(S, 2505, 2550), pick(S, [150, 222])] : [between(S, 132, 160), pick(S, [160, 215])], face: aft ? 180 : 0 };
 }
@@ -150,7 +150,7 @@ export function mind(S, p) {
   if (S.stage == "descent" || S.stage == "approach") return p.child ? "Ears feel funny." : p.trait == "nervous" ? "Nearly there. Nearly there." : `Looking forward to ${S.cfg.to || "getting there"}.`;
   if (p.trait == "first") return S.stage == "cruise" ? "Cannot believe it is this smooth." : "Trying to look as if they do this all the time.";
   if (p.trait == "nervous") return "Listening to every noise the engines make.";
-  if (S.stage == "boarding") return p.trait == "organised" ? "Passport, phone, charger. All there." : p.bag ? "Glad there was still room in the locker." : "Hoping the seat next to them stays empty.";
+  if (S.stage == "boarding") return p.trait == "organised" ? "Passport, phone, charger. All there." : p.bag ? "Glad there was still room in the overhead bin." : "Hoping the seat next to them stays empty.";
   if (p.mood < 50) return "Will be glad when this one is over.";
   return "";
 }

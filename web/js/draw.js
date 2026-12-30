@@ -56,7 +56,7 @@ function pose(p) {
     if (/asked|wants|Looking after/.test(p.act)) return ["stand", "talk"];
     return ["stand", CREW[p.item] || (p.item == "galley" ? "work" : "none")];
   }
-  if (p.st == "roam" && !p.path.length) return ["stand", /locker/.test(p.act) ? "stow" : /talk|water/.test(p.act) ? "talk" : "stretch", p.rot == 90 ? 1 : -1];
+  if (p.st == "roam" && !p.path.length) return ["stand", /overhead bin/.test(p.act) ? "stow" : /talk|water/.test(p.act) ? "talk" : "stretch", p.rot == 90 ? 1 : -1];
   if (p.st != "seat") return p.st == "stow" || (p.st == "stand" && /bag/.test(p.act)) ? ["stand", "stow", p.y > AISLE || p.id.charCodeAt(1) % 2 ? 1 : -1] : ["stand", p.path.length ? "walk" : "none"];
   if (p.sick) return ["seat", "sick"];
   if (p.child && p.k == "read") return ["seat", "draw"];

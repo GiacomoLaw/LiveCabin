@@ -1,7 +1,7 @@
 // The window: setting up a flight, reading X-Plane from the app every two seconds, and the cabin on the screen.
 import { AISLE, FIRST, layout, LAYOUTS } from "./layout.js";
 import { about, mind } from "./personality.js";
-import { action, create, L_, press, STAGES, step, summary, switchBelts, VERSION } from "./cabin.js";
+import { AIRLINES, action, create, L_, press, STAGES, step, summary, switchBelts, VERSION } from "./cabin.js";
 import { demoAt, distance, flightTime, fromSim } from "./feed.js";
 import { BOUNDS, draw } from "./draw.js";
 import { COMPS, LOADS, weights, whereIs } from "./hold.js";
@@ -233,14 +233,14 @@ document.addEventListener("click", (e) => {
 function start(f, asDemo = false, kept = null) {
   flight = f;
   demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null;
-  S = kept || create({ layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
+  S = kept || create({ layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
   env = null; picked = null; last = performance.now();
   view.x = 520; view.k = 0;
   $("setup").hidden = true; $("flight").hidden = false;
   view.k = Math.max(0.55, $("view").clientHeight / 430); setFollow(true);
   panel(); updates();
 }
-let form = { layout: FIRST, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
+let form = { layout: FIRST, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, service: "full", sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
 // what the place is called in a sentence: "Nice", not "Nice Cote D'Azur Airport"
 const city = (a) => (a ? (a.city || a.name).split(",")[0].replace(/\s*\b(International|Intl|Regional|Municipal|Airport|Airfield)\b.*/i, "").trim() : "");
 const place = (a) => a && { icao: a[1], name: a[2], city: a[3], lat: a[5], lon: a[6] };
@@ -267,6 +267,7 @@ function setup() {
     <label>Flight number<input id="number" value="${esc(form.number)}" maxlength="10" placeholder="Optional" /></label>
     <label>Passengers<input id="pax" type="number" min="1" max="${seats}" value="${Math.min(form.pax, seats)}" required /></label>
     <label class="all">Layout<select id="layout">${Object.entries(LAYOUTS).map(([k, l]) => `<option value="${k}"${k == form.layout ? " selected" : ""}>${l.name}: ${layout(k).seats.length} seats${l.front ? `, ${l.front} in rows 1 to ${layout(k).ahead}` : ""}</option>`).join("")}</select></label>
+    <label class="all">Type of airline<select id="service">${Object.entries(AIRLINES).map(([k, w]) => `<option value="${k}"${k == form.service ? " selected" : ""}>${w}</option>`).join("")}</select></label>
     <label>Checked bags<input id="bags" type="number" min="0" max="280" value="${form.bags ?? ""}" placeholder="Worked out for you" /></label>
     <label>Cargo, kg<input id="cargo" type="number" min="0" max="5000" value="${form.cargo}" /></label>
     <label class="all">Hold<select id="load">${Object.entries(LOADS).map(([k, w]) => `<option value="${k}"${k == form.load ? " selected" : ""}>${w}</option>`).join("")}</select></label>
@@ -276,7 +277,7 @@ function setup() {
     <div class="all row"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button></div>
     <details class="all mute" id="about"><summary>Licences and credits</summary><pre></pre></details></form>`;
   $("about").ontoggle = async () => { const p = $("about").querySelector("pre"); if (!p.textContent) p.textContent = await fetch("third-party.txt").then((r) => r.text()).catch(() => ""); };
-  const read = () => { form.number = $("number").value.trim().toUpperCase(); form.pax = Math.max(1, Math.min(layout($("layout").value).seats.length, +$("pax").value || 1)); form.layout = $("layout").value; form.both = $("both").checked; form.quick = $("quick").checked; form.sb = $("sb").value.trim(); form.load = $("load").value; form.bags = $("bags").value === "" ? null : Math.max(0, Math.min(280, Math.round(+$("bags").value) || 0)); form.cargo = Math.max(0, Math.min(5000, Math.round(+$("cargo").value) || 0)); keepPrefs({ form: { load: form.load, cargo: form.cargo, layout: form.layout, pax: form.pax, both: form.both, quick: form.quick, sb: form.sb } }); };
+  const read = () => { form.number = $("number").value.trim().toUpperCase(); form.pax = Math.max(1, Math.min(layout($("layout").value).seats.length, +$("pax").value || 1)); form.layout = $("layout").value; form.service = $("service").value; form.both = $("both").checked; form.quick = $("quick").checked; form.sb = $("sb").value.trim(); form.load = $("load").value; form.bags = $("bags").value === "" ? null : Math.max(0, Math.min(280, Math.round(+$("bags").value) || 0)); form.cargo = Math.max(0, Math.min(5000, Math.round(+$("cargo").value) || 0)); keepPrefs({ form: { load: form.load, cargo: form.cargo, layout: form.layout, service: form.service, pax: form.pax, both: form.both, quick: form.quick, sb: form.sb } }); };
   for (const k of ["dep", "arr"]) {
     const input = $(k), close = () => input.parentNode.querySelector(".found")?.remove();
     input.oninput = () => {

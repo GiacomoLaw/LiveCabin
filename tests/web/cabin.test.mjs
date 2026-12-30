@@ -179,3 +179,14 @@ test("the state can be kept and carried on, and a sim reading is understood", ()
   assert.ok(sunHeight(Date.UTC(2026, 5, 1, 0), 51, 0) < -10);
   assert.ok(Object.keys(STAGES).length == 13);
 });
+
+test("a budget airline sells its food and drinks, and nothing is given away", () => {
+  for (const [total, second] of [[95, false], [210, true]]) {
+    const { S } = fly({ seed: 5, pax: 170, layout: "eco", service: "budget" }, total), fed = S.people.filter((p) => p.had.length).length;
+    assert.deepEqual(S.done.slice(0, 3), ["shop", "collect", "gifts"]);
+    assert.equal(S.done.includes("shop2"), second);
+    assert.ok(!S.done.some((k) => ["drinks", "snack", "snack2", "meal", "tea", "duty"].includes(k)), String(S.done));
+    assert.ok(fed > 170 * 0.2 && fed < 170 * 0.65, `${fed} bought something`);
+    assert.ok(S.log.some((x) => /for sale finished, \d+ sold/.test(x.text)));
+  }
+});

@@ -1,6 +1,6 @@
 # Live Cabin
 
-A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
+A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. The airline can be full service, with food and drinks included, or budget, where they are for sale and most people go without or bring their own. It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
 
 ## Using it
 

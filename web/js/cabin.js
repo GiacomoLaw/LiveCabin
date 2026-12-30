@@ -24,7 +24,7 @@ const seated = (p) => p.st == "seat";
 const free = (c) => !c.cart && !c.ops.length && !c.path.length;
 
 export function create(cfg, now = Date.now()) {
-  const S = { v: VERSION, seed: cfg.seed ?? (Math.random() * 2 ** 31) | 0, t: 0, now, cfg: { layout: "ba", pax: 150, quick: false, both: false, ...cfg }, stage: "waiting", log: [], events: [], calls: [],
+  const S = { v: VERSION, seed: cfg.seed ?? (Math.random() * 2 ** 31) | 0, t: 0, now, cfg: { layout: "ba", pax: 150, quick: false, both: false, service: "full", ...cfg }, stage: "waiting", log: [], events: [], calls: [],
     q: { fwd: [], aft: [] }, lavs: { fwd: null, aftL: null, aftR: null }, carts: [], done: [], svc: null, door: {}, hand: null, belts: true, spawn: 0, flown: false };
   const L = L_(S);
   S.people = passengers(S, L, S.cfg.pax);
@@ -116,7 +116,7 @@ function boarding(S, dt) {
       if (walk(p, dt, p.child || p.age > 70 ? 58 : 76, room(aisle, p))) {
         const s = seatOf(S, p), over = S.people.filter((q) => seated(q) && q.seat != p.seat && L.byId[q.seat].row == s.row && q.y > 185 == s.y > 185 && Math.abs(q.y - 185) < Math.abs(s.y - 185)).length;
         p.st = "stow";
-        p.act = p.bag ? "Putting a bag in the locker" : "Finding the seat";
+        p.act = p.bag ? "Putting a bag in the overhead bin" : "Finding the seat";
         p.left = (p.bag ? between(S, 5, 14) : 2) + over * between(S, 3, 6);
       }
     } else if (p.st == "stow" && (p.left -= dt) <= 0) { p.st = "shuffle"; p.path = toSeat(S, p).slice(1); p.act = "Taking the seat"; }
@@ -169,7 +169,7 @@ export function settle(S) {
 // ---------- in the seat ----------
 function relax(S, p) {
   const s = seatOf(S, p), low = S.low, ground = !UP.includes(S.stage);
-  // now and then somebody gets up: for something in the locker, to stretch their legs, or to see a friend further back
+  // now and then somebody gets up: for something in the overhead bin, to stretch their legs, or to see a friend further back
   const trip = canGoUp(S) && !S.svc && !p.child && S.people.filter((q) => q.st == "roam").length < 3 && roams(S, p, s, legs(s));
   if (trip) {
     Object.assign(p, { st: "roam", k: "", act: trip.going, then: trip.there, face: trip.face, left: trip.secs, path: [...outOf(S, p), ...(trip.to ? [[trip.to[0], AISLE], trip.to] : [])] });
@@ -185,6 +185,7 @@ function relax(S, p) {
     if (p.child && ["mag", "puzzle", "rest"].includes(k)) w *= 0.3;
     if (p.child && p.age < 5 && ["read", "phone"].includes(k)) w = 0;
     if (fits && !fits(p, S)) w = 0;
+    if (k == "ownfood" && budget(S)) w *= 3;
     // (nothing of the short ones twice running)
     if (BRIEF[k] && p.brief == k) w = 0;
     return [k, "", w * likes(p, k)];
@@ -327,9 +328,22 @@ const DAY = {
 export const partOf = (h) => (h >= 4 && h < 10.5 ? "morning" : h >= 10.5 && h < 16.5 ? "midday" : h >= 16.5 && h < 22 ? "evening" : "night");
 const POURED = { morning: ["orange juice", "water", "apple juice", "coffee", "tea"], midday: ["water", "orange juice", "a cola", "sparkling water", "tomato juice", "a beer", "white wine"], evening: ["red wine", "white wine", "water", "a cola", "a gin and tonic", "a beer", "tomato juice"], night: ["water", "tea", "sparkling water", "red wine"] };
 const menuOf = (S, k) => (k == "tea" ? ["tea", "coffee", "hot chocolate"] : k == "drinks" ? POURED[partOf(S.hour)] : DAY[partOf(S.hour)][k]);
-const SERVICES = { drinks: ["Drinks service", 26, 8], snack: ["Drinks and snacks", 32, 12], meal: ["Meal service", 34, 20], collect: ["Collecting rubbish", 10, 0], tea: ["Tea and coffee", 17, 9], duty: ["Duty free", 9, 0], snack2: ["Second snack", 30, 12], collect2: ["Collecting rubbish", 10, 0] };
+// a budget airline sells what it brings round: the same all day but for breakfast
+const SHOP = {
+  snack: ["a toasted sandwich", "a pot of noodles", "crisps", "a chocolate bar", "a tube of nuts", "a muffin"], morning: ["a bacon roll", "a croissant", "porridge", "a muffin"],
+  drinks: ["water", "a cola", "tea", "coffee", "hot chocolate", "a beer", "a small bottle of wine", "a gin and tonic"], early: ["water", "tea", "coffee", "orange juice", "hot chocolate"],
+};
+export const AIRLINES = { full: "Full service: food and drinks included", budget: "Budget: food and drinks for sale" };
+const budget = (S) => S.cfg.service == "budget";
+const SERVICES = { shop: ["Food and drinks for sale", 26, 12], shop2: ["Second round of food and drinks for sale", 22, 12], gifts: ["Gifts and scratch cards", 8, 0], drinks: ["Drinks service", 26, 8], snack: ["Drinks and snacks", 32, 12], meal: ["Meal service", 34, 20], collect: ["Collecting rubbish", 10, 0], tea: ["Tea and coffee", 17, 9], duty: ["Duty free", 9, 0], snack2: ["Second snack", 30, 12], collect2: ["Collecting rubbish", 10, 0] };
 function nextService(S, env) {
   const left = env.toGo - 24, long = env.total >= 150, did = (k) => S.done.includes(k), last = S.done.at(-1);
+  if (budget(S)) {
+    if (!last) return left < 12 ? null : "shop";
+    if (last.startsWith("shop")) return "collect";
+    if (!did("gifts") && left > 12) return "gifts";
+    return env.total > 150 && !did("shop2") && left > 25 && left < Math.max(60, env.total * 0.4) ? "shop2" : null;
+  }
   if (!last) return left < 9 ? null : left < 22 || (long && left > 70) ? "drinks" : "snack";
   if (last == "drinks" && long && left > 45 && !did("meal")) return "meal";
   // whatever was handed out is collected again
@@ -360,7 +374,7 @@ function services(S, dt, env) {
       { id: "aft", x: 2500, home: 2500, rows: L.rows.slice(mid).map((r) => r.n).reverse(), crew: ["cc4", "cc3"] },
     ].map((c) => ({ ...c, k: v.k, i: 0, n: 0, left: 0 }));
     for (const c of S.carts) for (const id of c.crew) Object.assign(crew(S, id), { cart: c.id, ops: [], path: [] });
-    if (!v.k.startsWith("collect")) pa(S, SERVICES[v.k][0] + ": the trolleys are out", { drinks: "Ladies and gentlemen, we will shortly be coming through the cabin with a selection of drinks.", snack: "Ladies and gentlemen, we will shortly be coming through the cabin with drinks and snacks.", snack2: "Ladies and gentlemen, before we land we will be serving another snack.", meal: "Ladies and gentlemen, your meal is on its way.", tea: "Ladies and gentlemen, we will now be serving tea and coffee.", duty: "Ladies and gentlemen, our duty free selection is now on its way through the cabin." }[v.k]);
+    if (!v.k.startsWith("collect")) pa(S, SERVICES[v.k][0] + ": the trolleys are out", { drinks: "Ladies and gentlemen, we will shortly be coming through the cabin with a selection of drinks.", snack: "Ladies and gentlemen, we will shortly be coming through the cabin with drinks and snacks.", snack2: "Ladies and gentlemen, before we land we will be serving another snack.", meal: "Ladies and gentlemen, your meal is on its way.", tea: "Ladies and gentlemen, we will now be serving tea and coffee.", shop: "Ladies and gentlemen, we will shortly be coming through the cabin with hot and cold food, snacks and drinks to buy. We take cards and contactless.", shop2: "Ladies and gentlemen, we are coming through the cabin once more with food and drinks to buy.", gifts: "Ladies and gentlemen, we are now coming through the cabin with gifts and scratch cards.", duty: "Ladies and gentlemen, our duty free selection is now on its way through the cabin." }[v.k]);
     else say(S, "The crew come round for rubbish");
   }
   if (v.st != "run") return;
@@ -368,9 +382,9 @@ function services(S, dt, env) {
   if (S.carts.every((c) => c.home == c.x && c.back)) {
     if (S.carts.every((c) => c.i >= c.rows.length)) {
       S.done.push(v.k);
-      say(S, `${SERVICES[v.k][0]} finished`, "mark");
+      say(S, `${SERVICES[v.k][0]} finished${v.sold ? `, ${v.sold} sold` : ""}`, "mark");
       S.svc = null;
-      S.svcAt = S.t + (v.k.startsWith("collect") ? 360 : v.k == "duty" ? 600 : v.k == "tea" ? 720 : v.k == "drinks" && env.total >= 150 ? 240 : 540);
+      S.svcAt = S.t + (v.k.startsWith("collect") ? 360 : ["duty", "gifts"].includes(v.k) ? 600 : v.k == "tea" ? 720 : v.k == "drinks" && env.total >= 150 ? 240 : 540);
       S.carts = [];
       for (const x of S.crew) Object.assign(x, { cart: null, job: "", ops: [] });
     } else if (!S.rough) for (const c of S.carts) c.back = false;
@@ -400,6 +414,21 @@ function serve(S, p, k, mins) {
   if (k.startsWith("collect")) { if (p.have?.trash) p.have = null; return; }
   if (p.k == "sleep" || p.scared > 0) return;
   if (k == "duty") { if (!p.child && rnd(S) < 0.06) { p.had.push("something from duty free"); cheer(p, 2, "Happy with a duty free find"); S.sales = (S.sales || 0) + 1; } return; }
+  if (k == "gifts") { if (!p.child && rnd(S) < 0.05) { const what = pick(S, ["a scratch card", "a model aircraft", "perfume", "a phone charger"]); p.had.push(what); S.svc.sold = (S.svc.sold || 0) + 1; cheer(p, 1, `Bought ${what}`); } return; }
+  if (k.startsWith("shop")) {
+    // most have brought their own or go without
+    if (rnd(S) > (k == "shop" ? 0.42 : 0.2)) return;
+    const early = partOf(S.hour) == "morning", eat = rnd(S) < 0.5, what = eat ? pick(S, early ? SHOP.morning : SHOP.snack) : p.child ? pick(S, ["apple juice", "water"]) : pick(S, early ? SHOP.early : SHOP.drinks);
+    p.have = { k: eat ? "snack" : /^(tea|coffee|hot)/.test(what) ? "tea" : "drinks", what, left: between(S, mins * 0.6, mins * 1.2) * MIN, trash: false };
+    p.had.push(what);
+    p.k = eat ? "eat" : "drink";
+    p.act = eat ? `Having ${what}` : `Drinking ${what}`;
+    p.left = Math.min(p.have.left, (eat ? 15 : 5) * MIN);
+    p.need += eat ? 6 : 14;
+    S.svc.sold = (S.svc.sold || 0) + 1;
+    cheer(p, 1, `Bought ${what}`);
+    return;
+  }
   if (rnd(S) < 0.07) return;
   // (at the front it is a proper meal where the back has snacks)
   if (k == "snack" && seatOf(S, p).cls != "eco") { k = "meal"; mins = 18; }
@@ -413,13 +442,13 @@ function serve(S, p, k, mins) {
   if (S.rough == null && k == "meal" && rnd(S) < 0.04) { cheer(p, -5, "Did not get the meal they wanted"); return; }
   cheer(p, k == "meal" ? 4 : 2, k == "meal" ? "Enjoyed the meal" : "Pleased with the service");
 }
-const ASKS = ["a glass of water", "a blanket", "help with the reading light", "to ask about a connection", "a pen", "something for a headache", "a hand with the locker"];
+const ASKS = ["a glass of water", "a blanket", "help with the reading light", "to ask about a connection", "a pen", "something for a headache", "a hand with the overhead bin"];
 function calling(S, dt) {
   if (!["climb", "cruise", "descent"].includes(S.stage) || S.secured) return;
   const n = S.people.length;
   if (rnd(S) < (dt / 3600) * n * 0.07) {
     const p = pick(S, S.people);
-    if (seated(p) && p.k != "sleep" && !p.child && !p.call) { p.call = S.t; p.ask = pick(S, ASKS); S.calls.push(p.id); }
+    if (seated(p) && p.k != "sleep" && !p.child && !p.call) { p.call = S.t; p.ask = pick(S, budget(S) ? ASKS.filter((x) => x != "a blanket") : ASKS); S.calls.push(p.id); }
   }
   for (const id of S.calls) { const p = S.people[+id.slice(1)]; if (S.t - p.call > 420 && !p.cross) { p.cross = true; cheer(p, -6, "Waited a long time after pressing the call bell"); } }
 }
