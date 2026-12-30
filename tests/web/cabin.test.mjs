@@ -427,3 +427,19 @@ test("opened again with the aircraft further on, the cabin catches up with it", 
   // without having caught up it is still the approach and not the climb
   const C = flown(29); step(C, 1, near); assert.equal(C.stage, "approach");
 });
+
+test("the 777s have the seats of British Airways' maps, with a way to each, and fly a whole flight", () => {
+  for (const [id, count, lavs, crew, there, not] of [["ba77w", { first: 8, biz: 76, plus: 40, eco: 132 }, 9, 14, ["1A", "18E", "24F", "49C", "53K"], ["3A", "18A", "24K", "50C", "30C"]], ["ba772", { first: 8, biz: 49, plus: 40, eco: 140 }, 8, 12, ["8K", "17A", "25D", "35H", "40G"], ["8A", "8E", "25A", "36C", "40A"]]]) {
+    const L = layout(id); for (const cls in count) assert.equal(L.seats.filter((s) => s.cls == cls).length, count[cls], `${id} ${cls}`);
+    assert.equal(L.lavs.length, lavs); assert.equal(L.team.length, crew); for (const s of there) assert.ok(L.byId[s], s); for (const s of not) assert.ok(!L.byId[s], s);
+    for (const a of L.seats) for (const b of L.seats) if (a.id < b.id) assert.ok(Math.abs(a.x - b.x) > 70 || Math.abs(a.y - b.y) > 45, `${a.id} ${b.id}`);
+    for (const s of L.seats) { assert.equal(L.runs.filter((r) => r.a == s.a && r.rows.includes(s.row)).length, 1, s.id); assert.ok(Math.abs(s.y - L.ay(s.a, s.x)) > 44, s.id); }
+    const S = create({ seed: 6, pax: 200, layout: id, both: true, dep: "EGLL", from: "London", to: "New York", cargo: 8000 }, 0), total = 440; let queue = 0, flat = 0, up = 0;
+    press(S, "board"); while (S.stage != "ready" && S.t < 7200) step(S, 1, demoAt(0, total)); assert.equal(S.stage, "ready"); assert.ok(S.hold.items.some((x) => x.uld));
+    for (let m = 0; S.stage != "empty" && m < total + 100; m += 1 / 60) { step(S, 1, demoAt(m, total)); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); queue = Math.max(queue, summary(S).queue); if (S.stage == "cruise") for (const p of S.people) if (p.k == "sleep" && !p.child && L.byId[p.seat].suite) p.rec ? 0 : up++; flat = Math.max(flat, S.people.filter((p) => p.k == "sleep" && p.rec && L.byId[p.seat].suite).length); }
+    console.log(id, "queue", queue, "beds made", flat, "services", String(S.done));
+    assert.equal(S.stage, "empty"); assert.ok(queue <= 11 && flat >= 3);
+    // everybody asleep in First and Club lies flat
+    assert.equal(up, 0); assert.ok(S.people.filter((p) => p.had.length).length > 165);
+  }
+});

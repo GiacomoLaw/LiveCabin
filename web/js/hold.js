@@ -16,10 +16,13 @@ export const COMPS747 = [
   { id: "aft", name: "Aft hold", no: "3 and 4", x0: 3180, x1: 4310, door: 4170, w: 264 },
   { id: "bulk", name: "Bulk hold", no: "5", x0: 4350, x1: 4810, door: 4640, w: 112 },
 ];
+// and the 777s' in the same way
+const at777 = (f1, a0, a1, b0, b1) => [{ id: "fwd", name: "Forward hold", no: "1 and 2", x0: 900, x1: f1, door: 1060, w: 264 }, { id: "aft", name: "Aft hold", no: "3 and 4", x0: a0, x1: a1, door: a1 - 160, w: 264 }, { id: "bulk", name: "Bulk hold", no: "5", x0: b0, x1: b1, door: b0 + 200, w: 112 }];
+export const HOLDS = { a320: COMPS, b747: COMPS747, b77w: at777(2440, 3980, 5280, 5310, 5690), b772: at777(2020, 3450, 4410, 4440, 4820) };
 // which there are, and the sides of the hold
-const jumbo = (S) => LAYOUTS[S.cfg.layout]?.aircraft == "b747";
-export const compsOf = (S) => (jumbo(S) ? COMPS747 : COMPS);
-export const sides = (S) => (jumbo(S) ? [58, 552] : [TOP, BOTTOM]);
+const kindOf = (S) => LAYOUTS[S.cfg.layout]?.aircraft || "a320", jumbo = (S) => kindOf(S) != "a320";
+export const compsOf = (S) => HOLDS[kindOf(S)];
+export const sides = (S) => ({ a320: [TOP, BOTTOM], b747: [58, 552] })[kindOf(S)] || [48, 542];
 const COLOURS = ["#28313f", "#28313f", "#3b4a66", "#7b2f39", "#56606e", "#2f6f78", "#a0523d", "#6d5a8c", "#b58a4a", "#d0c5ae", "#4f7a5e", "#c46f4a"];
 const FREIGHT = ["Mail", "Machine parts", "Fresh flowers", "Medical supplies", "Seafood on ice", "Newspapers", "Electronics", "Clothing"];
 export const DOLLY = -205; // where the dollies stand, out from the door
@@ -50,9 +53,9 @@ export function load(S) {
     const fill = (list, what, most) => { for (let i = 0; i < list.length; ) { const inside = []; let kg = 0; while (i < list.length && inside.length < most && kg + list[i].kg < 1500) { kg += list[i].kg; inside.push(list[i++]); } if (!inside.length) inside.push(list[i++]); cans.push({ what, n: inside.length, kg: 80 + inside.reduce((a, x) => a + x.kg, 0), cargo: what != "Bags" }); } };
     fill(bags.filter((b) => !b.odd), "Bags", 38);
     fill(cargo, "Cargo", 24);
-    // (in the 747 the cargo goes forward and the bags aft, to balance)
+    // (in the big ones the cargo goes forward and the bags aft, to balance)
     if (big) { const fwd = place.filter((x) => x[0] == "fwd"), aft = place.filter((x) => x[0] == "aft"), ordered = cans.map((c) => (c.cargo ? fwd.shift() || aft.shift() : aft.shift() || fwd.shift())); place.splice(0, place.length, ...ordered.filter(Boolean)); }
-    cans.slice(0, place.length).forEach((c, i) => add({ ...c, uld: true, colour: "#aeb7c2", w: 146, h: 236, comp: place[i][0], to: place[i][1], code: `${big ? "AVE" : "AKH"} ${10000 + Math.floor(rnd(S) * 89999)}` }));
+    cans.slice(0, place.length).forEach((c, i) => add({ ...c, uld: true, colour: "#aeb7c2", w: 146, h: 236, comp: place[i][0], to: place[i][1], code: `${big ? (kindOf(S) == "b747" ? "AVE" : "AKE") : "AKH"} ${10000 + Math.floor(rnd(S) * 89999)}` }));
     last.unshift(...bags.filter((b) => b.odd));
   } else {
     // two thirds of the bags go aft, the cargo and the rest forward

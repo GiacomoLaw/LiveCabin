@@ -5,29 +5,36 @@ import { basin, box, fill, lavBox, line, loo, round, stowed, under, word } from 
 const W = 610, MID = 305;
 // half as wide as the aircraft is at x, from the middle to its skin
 export const half = (x) => 319 * (x < 760 ? Math.max(0, 1 - ((760 - x) / 655) ** 2) ** 0.7 : 1) - (x > 5000 ? 0.00036 * (x - 5000) ** 2 : 0);
-const edge = (side, from, to, less = 0, n = 90) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, k = from < to ? u ** 1.7 : 1 - (1 - u) ** 1.7, x = from + (to - from) * k; return `${x.toFixed(0)} ${(MID + side * Math.max(0, half(x) - less)).toFixed(0)}`; }).join("L");
-const body = (a, b, less) => `M${edge(-1, a, b, less)}L${edge(1, b, a, less)}Z`;
-const hullOf = (LEN) => { const a = LEN - 20, T = LEN + 530, h = half(a); return `<path class="cv-hull" d="M${edge(-1, 104, a)}C${a + 180} ${MID - h * 0.56} ${a + 380} ${MID - h * 0.3} ${T} ${MID - 34}V${MID + 34}C${a + 380} ${MID + h * 0.3} ${a + 180} ${MID + h * 0.56} ${a} ${(MID + h).toFixed(0)}L${edge(1, a, 104)}Z"/><path class="cv-joint" d="M${a + 80} ${MID - h * 0.76}V${MID + h * 0.76}M${a + 260} ${MID - h * 0.44}V${MID + h * 0.44}"/><path d="M${LEN + 20} ${MID}H${T - 6}" stroke="#0002" stroke-width="3"/>`; };
+// the outline between two places, some way inside the skin; and the whole of it from the nose to the tail cone
+export const outlines = (half, MID, nose, tail) => {
+  const edge = (side, from, to, less = 0, n = 90) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, k = from < to ? u ** 1.7 : 1 - (1 - u) ** 1.7, x = from + (to - from) * k; return `${x.toFixed(0)} ${(MID + side * Math.max(0, half(x) - less)).toFixed(0)}`; }).join("L");
+  return {
+    body: (a, b, less) => `M${edge(-1, a, b, less)}L${edge(1, b, a, less)}Z`,
+    hull: (LEN) => { const a = LEN - 20, T = LEN + tail, h = half(a); return `<path class="cv-hull" d="M${edge(-1, nose, a)}C${a + 180} ${MID - h * 0.56} ${a + 380} ${MID - h * 0.3} ${T} ${MID - 34}V${MID + 34}C${a + 380} ${MID + h * 0.3} ${a + 180} ${MID + h * 0.56} ${a} ${(MID + h).toFixed(0)}L${edge(1, a, nose)}Z"/><path class="cv-joint" d="M${a + 80} ${MID - h * 0.76}V${MID + h * 0.76}M${a + 260} ${MID - h * 0.44}V${MID + h * 0.44}"/><path d="M${LEN + 20} ${MID}H${T - 6}" stroke="#0002" stroke-width="3"/>`; },
+  };
+};
+const { body, hull: hullOf } = outlines(half, MID, 104, 530);
 
 // what the seats are covered in, light and dark: a colour for each class, and brown for where the crew rest
-const CLOTH = { pale: ["#b3aba1", "#7d766d"], blue: ["#4f7590", "#304c61"], orange: ["#a06f46", "#6b4829"], brown: ["#5a4a40", "#382d26"] };
+export const CLOTH = { pale: ["#b3aba1", "#7d766d"], blue: ["#4f7590", "#304c61"], orange: ["#a06f46", "#6b4829"], brown: ["#5a4a40", "#382d26"],
+  navy: ["#36415a", "#222b3e"], slate: ["#566075", "#363e4f"], ink: ["#33486e", "#1f2e4b"], royal: ["#34568c", "#203862"] };
 export const clothOf = (s) => ({ first: "pale", biz: "blue", eco: "orange" })[s.cls];
-const shape = (first, [a, b]) => {
+export const shape = (first, [a, b]) => {
   const h = first ? 30 : 24.5, i = h - 5, f = first ? 20 : 14, st = ' stroke="#0007" stroke-width="1"';
   return `<path d="M-18 ${-h}Q-35 ${-h} -37 ${-h + 11}V${h - 11}Q-35 ${h} -18 ${h}H${f}V${-h}Z" fill="${b}"${st}/>${fill(-20, -i, f + 27, 2 * i, 7, a, st)}<path d="M-14 ${-i + 3}Q${f - 4} ${-i + 2} ${f + 1} 0Q${f - 4} ${i - 2} -14 ${i - 3}M3 ${-i + 3}V${i - 3}" fill="none" stroke="#fff" stroke-opacity=".22"/>
     ${fill(-17, -h - 1, f + 18, first ? 8 : 5.5, 2.6, b, st)}${fill(-17, h - (first ? 7 : 4.5), f + 18, first ? 8 : 5.5, 2.6, b, st)}`;
 };
-const back = (first, [a, b]) => { const h = first ? 30 : 24.5; return `<path d="M-19 ${-h + 3}Q-33 ${-h + 4} -34 ${-h + 13}V${h - 13}Q-33 ${h - 4} -19 ${h - 3}Q-11 ${h - 6} -11 ${h - 12}V${-h + 12}Q-11 ${-h + 6} -19 ${-h + 3}Z" fill="${a}" stroke="#0008"/>${fill(-31, -12, 12, 24, 5, "#efe9dc", ' stroke="#0004"')}`; };
+export const back = (first, [a, b]) => { const h = first ? 30 : 24.5; return `<path d="M-19 ${-h + 3}Q-33 ${-h + 4} -34 ${-h + 13}V${h - 13}Q-33 ${h - 4} -19 ${h - 3}Q-11 ${h - 6} -11 ${h - 12}V${-h + 12}Q-11 ${-h + 6} -19 ${-h + 3}Z" fill="${a}" stroke="#0008"/>${fill(-31, -12, 12, 24, 5, "#efe9dc", ' stroke="#0004"')}`; };
 // the back of a seat by itself, for one that is reclined
 export const seatBack747 = (first, cloth) => `<g transform="rotate(180)"><path d="M-18 ${first ? -30 : -24.5}Q-36 ${first ? -30 : -24.5} -37 0Q-36 ${first ? 30 : 24.5} -18 ${first ? 30 : 24.5}Z" fill="${CLOTH[cloth][1]}"/>${back(first, CLOTH[cloth])}</g>`;
 
-const wall = (x, a, b) => box(x - 7, a, 14, b - a, 1, "cv-under") + box(x - 4.5, a, 9, b - a, 1.5, "cv-cut");
-const crewSeat = (j) => `<g class="cv-crewseat" transform="translate(${j.x} ${j.y}) rotate(${j.rot})">${under(-22, -17, 30, 34, 5)}${box(-16, -17, 28, 34, 6, "cv-cush")}${box(-24, -18, 11, 36, 4, "cv-back")}</g>`;
+export const wall = (x, a, b) => box(x - 7, a, 14, b - a, 1, "cv-under") + box(x - 4.5, a, 9, b - a, 1.5, "cv-cut");
+export const crewSeat = (j) => `<g class="cv-crewseat" transform="translate(${j.x} ${j.y}) rotate(${j.rot})">${under(-22, -17, 30, 34, 5)}${box(-16, -17, 28, 34, 6, "cv-cush")}${box(-24, -18, 11, 36, 4, "cv-back")}</g>`;
 const spiral = (x, y, r) => `${under(x - r, y - r, 2 * r, 2 * r, r)}${round(x, y, r, "cv-cut")}${Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2, b = ((i + 1) / 14) * Math.PI * 2, k = r - 5; return `<path d="M${x} ${y}L${(x + k * Math.cos(a)).toFixed(1)} ${(y + k * Math.sin(a)).toFixed(1)}A${k} ${k} 0 0 1 ${(x + k * Math.cos(b)).toFixed(1)} ${(y + k * Math.sin(b)).toFixed(1)}Z" fill="hsl(215 8% ${26 + i * 1.7}%)" stroke="#0006"/>`; }).join("")}${round(x, y, 8, "cv-steel")}<circle cx="${x}" cy="${y}" r="${r - 3}" fill="none" stroke="#d9b45a" stroke-width="3"/>`;
-const galley = (x, y, w, h) => { const n = Math.floor((h - 8) / 32); return `${under(x, y, w, h, 3)}${box(x, y, w, h, 3, "cv-wood")}${Array.from({ length: n }, (_, i) => `<g transform="translate(${x + w - 3} ${y + 4 + (i * (h - 8)) / n}) rotate(90)">${stowed(0, 0, (h - 8) / n - 2, w * 0.46)}</g>`).join("")}${box(x + 3, y + 4, w * 0.42, h - 8, 2, "cv-stone")}${round(x + w * 0.22, y + h * 0.2, 8, "cv-steel")}${round(x + w * 0.22, y + h * 0.2, 2, "cv-well")}${fill(x + 8, y + h * 0.36, w * 0.3, 34, 3, "#3c444f")}${fill(x + 8, y + h * 0.62, w * 0.3, 26, 3, "#6d7781")}`; };
-const closet = (x, y, w, h) => `${under(x, y, w, h, 3)}${box(x, y, w, h, 3, "cv-cut")}${Array.from({ length: Math.floor(h / 40) }, (_, i) => box(x + 4, y + 4 + i * 40, w - 8, 34, 2, "cv-cut2")).join("")}`;
-const lavatory = (l) => `${lavBox(l)}${l.up ? `<g transform="translate(0 ${2 * l.y + l.h}) scale(1 -1)">` : "<g>"}${loo(l.x + l.w - 29, l.y + l.h - 5, false)}<g transform="translate(0 ${2 * (l.y + l.h) - 10}) scale(1 -1)">${basin(l.x + 21, l.y + l.h - 5)}</g></g>`;
-const screen = (x, y) => `${fill(x - 3, y - 48, 6, 96, 1.5, "#f4f1ea", ' stroke="#0007"')}`;
+export const galley = (x, y, w, h) => { const n = Math.floor((h - 8) / 32); return `${under(x, y, w, h, 3)}${box(x, y, w, h, 3, "cv-wood")}${Array.from({ length: n }, (_, i) => `<g transform="translate(${x + w - 3} ${y + 4 + (i * (h - 8)) / n}) rotate(90)">${stowed(0, 0, (h - 8) / n - 2, w * 0.46)}</g>`).join("")}${box(x + 3, y + 4, w * 0.42, h - 8, 2, "cv-stone")}${round(x + w * 0.22, y + h * 0.2, 8, "cv-steel")}${round(x + w * 0.22, y + h * 0.2, 2, "cv-well")}${fill(x + 8, y + h * 0.36, w * 0.3, 34, 3, "#3c444f")}${fill(x + 8, y + h * 0.62, w * 0.3, 26, 3, "#6d7781")}`; };
+export const closet = (x, y, w, h) => `${under(x, y, w, h, 3)}${box(x, y, w, h, 3, "cv-cut")}${Array.from({ length: Math.floor(h / 40) }, (_, i) => box(x + 4, y + 4 + i * 40, w - 8, 34, 2, "cv-cut2")).join("")}`;
+export const lavatory = (l) => `${lavBox(l)}${l.up ? `<g transform="translate(0 ${2 * l.y + l.h}) scale(1 -1)">` : "<g>"}${loo(l.x + l.w - 29, l.y + l.h - 5, false)}<g transform="translate(0 ${2 * (l.y + l.h) - 10}) scale(1 -1)">${basin(l.x + 21, l.y + l.h - 5)}</g></g>`;
+export const screen = (x, y) => `${fill(x - 3, y - 48, 6, 96, 1.5, "#f4f1ea", ' stroke="#0007"')}`;
 const plate = (x, y, t) => `${fill(x - 46, y - 9, 92, 18, 3, "#12161d", ' stroke="#f0a65a" stroke-width="1"')}<text x="${x}" y="${y + 1}" style="font:700 11px Archivo,system-ui,sans-serif;fill:#f0a65a;text-anchor:middle;dominant-baseline:middle">${t}</text>`;
 
 // (galleys, lavatories, closets and the stairs as the map has them; X is where the crew rest, by the duty free)
@@ -71,13 +78,15 @@ export function upper747(L) {
     ${word(560, m + 214, "Flight deck", "dim")}${word(1110, m + 214, L.smoking ? "Smokers' lounge and bar, First Class only" : "Lounge and bar, First Class only", "dim")}`;
 }
 
+export const floorOf = (c, W = 610) => { const w = c.x1 - c.x0; return `${under(c.x0 - 8, 48, w + 16, W - 96, 6)}${fill(c.x0 - 8, 48, w + 16, W - 96, 6, "#c9ced5", ' stroke="#0006"')}${fill(c.x0 - 3, 53, w + 6, W - 106, 3, "#9aa3ae", ' stroke="#0003"')}${Array.from({ length: Math.floor(w / 80) }, (_, i) => line(`M${c.x0 + (i + 1) * 80} 54V${W - 54}`, "#0003", 1.2) + [100, 170, 240, W - 240, W - 170, W - 100].map((y) => `<circle cx="${c.x0 + 40 + i * 80}" cy="${y}" r="3.500" fill="#dfe4ea" stroke="#59616d" stroke-width=".8"/>`).join("")).join("")}${word(c.x0 + w / 2, W - 28, `${c.name}, compartment${/and/.test(c.no) ? "s" : ""} ${c.no}`, "dim")}`; };
+export const wheel = (x, y) => `${under(x - 38, y - 14, 76, 28, 8)}${fill(x - 38, y - 14, 76, 28, 9, "#1c1f25", ' stroke="#000"')}${fill(x - 10, y - 14, 20, 28, 2, "#8b949e")}`;
 export function hold747(L) {
   const LEN = L.LEN, bay = (x, w, inner, name) => `${under(x, 60, w, W - 120, 10)}${fill(x, 60, w, W - 120, 10, "#3a414c", ' stroke="#12161d"')}${inner}${word(x + w / 2, W - 80, name, "dim")}`,
-    wheel = (x, y) => `${under(x - 38, y - 14, 76, 28, 8)}${fill(x - 38, y - 14, 76, 28, 9, "#1c1f25", ' stroke="#000"')}${fill(x - 10, y - 14, 20, 28, 2, "#8b949e")}`, truck = (x, y) => line(`M${x - 46} ${y}H${x + 46}`, "#aab2bd", 9) + [-46, 46].flatMap((d) => [wheel(x + d, y - 24), wheel(x + d, y + 24)]).join("");
+    truck = (x, y) => line(`M${x - 46} ${y}H${x + 46}`, "#aab2bd", 9) + [-46, 46].flatMap((d) => [wheel(x + d, y - 24), wheel(x + d, y + 24)]).join("");
   return `${hullOf(LEN)}<path d="${body(150, LEN - 10, 10)}" fill="#59616d" stroke="#0007"/>${Array.from({ length: 96 }, (_, i) => { const x = 230 + i * 55, h = half(x) - 14; return line(`M${x} ${(MID - h).toFixed(0)}V${(MID + h).toFixed(0)}`, "#0000002e", 5); }).join("")}
     ${under(560, MID - 74, 210, 148, 10)}${fill(560, MID - 74, 210, 148, 10, "#3a414c", ' stroke="#12161d"')}${wheel(660, MID - 26)}${wheel(660, MID + 26)}${line(`M660 ${MID - 14}V${MID + 14}`, "#aab2bd", 9)}${word(665, MID + 96, "Nose gear", "dim")}
     ${fill(830, 120, 190, 370, 8, "#3a414c", ' stroke="#12161d"')}${Array.from({ length: 12 }, (_, i) => fill(842 + (i % 3) * 58, 134 + Math.floor(i / 3) * 78, 50, 66, 2, "#20252d", ' stroke="#59616e"')).join("")}${word(925, 512, "Electronics", "dim")}
     ${bay(2410, 420, `${fill(2440, 96, 360, W - 220, 10, "#7d8793", ' stroke="#20262f"')}${[1, 2, 3].map((i) => line(`M${2440 + i * 90} 100V${W - 128}`, "#0004", 2)).join("")}`, "Centre tank")}
     ${bay(2850, 296, `${truck(2960, 150)}${truck(2960, W - 200)}${truck(3070, 240)}${truck(3070, W - 290)}`, "Wing and body gear")}
-    ${COMPS747.map((c) => { const w = c.x1 - c.x0; return `${under(c.x0 - 8, 48, w + 16, 514, 6)}${fill(c.x0 - 8, 48, w + 16, 514, 6, "#c9ced5", ' stroke="#0006"')}${fill(c.x0 - 3, 53, w + 6, 504, 3, "#9aa3ae", ' stroke="#0003"')}${Array.from({ length: Math.floor(w / 80) }, (_, i) => line(`M${c.x0 + (i + 1) * 80} 54V556`, "#0003", 1.2) + [100, 170, 240, 370, 440, 510].map((y) => `<circle cx="${c.x0 + 40 + i * 80}" cy="${y}" r="3.500" fill="#dfe4ea" stroke="#59616d" stroke-width=".8"/>`).join("")).join("")}${word(c.x0 + w / 2, 582, `${c.name}, compartment${/and/.test(c.no) ? "s" : ""} ${c.no}`, "dim")}`; }).join("")}`;
+    ${COMPS747.map((c) => floorOf(c)).join("")}`;
 }

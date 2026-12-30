@@ -116,7 +116,7 @@ const toSeat = (S, p) => { const s = seatOf(S, p); return [...L_(S).go(L_(S).nea
 const outOf = (S, p) => { const s = seatOf(S, p); return [[legs(s), s.y], [legs(s), L_(S).ay(s.a, legs(s))]]; };
 function sit(S, p) {
   const s = seatOf(S, p);
-  Object.assign(p, { st: "seat", x: s.x, y: s.y, rot: 180, side: s.side, path: [], left: 0, aside: 0, rec: false, tilt: 0, tray: false, rush: 0, deck: 0 });
+  Object.assign(p, { st: "seat", x: s.x, y: s.y, rot: s.rot ?? 180, side: s.side, path: [], left: 0, aside: 0, rec: false, tilt: 0, tray: false, rush: 0, deck: 0 });
 }
 // walks along the path; speed in cm a second. true once there
 function walk(p, dt, speed, clear = 1e9) {
@@ -269,7 +269,7 @@ function relax(S, p) {
     }
     p.short = false;
     Object.assign(p, { k: on.k, act: on.act, left: on.k == "sleep" ? on.left : Math.min(on.left, between(S, 6, 18) * MIN) });
-    if (on.k in LEAN && canLean(S) && !p.tray && !(p.have && !p.have.trash)) p.rec = Boolean(on.rec); else lean(S, p, s);
+    if (on.rec != null && on.k in LEAN && canLean(S, s) && !p.tray && !(p.have && !p.have.trash)) p.rec = Boolean(on.rec); else lean(S, p, s);
     return;
   }
   p.short = false;
@@ -332,9 +332,12 @@ const ease = (s) => (s.aisle ? 1.5 : s.window ? 0.35 : 0.85);
 // airline's do not at all. Most do it to sleep, some for a film, fewer on a short flight, and nobody with a laptop or a tray in use.
 const MODERN = ["phone", "podcast", "pictures", "game", "laptop", "plan"];
 const LEAN = { sleep: 0.8, rest: 0.4, film: 0.4, music: 0.4, podcast: 0.4, read: 0.15, phone: 0.12, game: 0.12 };
-export const canLean = (S) => !budget(S) && Boolean(S.free) && !S.secure && !S.low && ["climb", "cruise", "descent"].includes(S.stage);
+export const canLean = (S, s) => (!budget(S) || Boolean(s?.suite)) && Boolean(S.free) && !S.secure && !S.low && ["climb", "cruise", "descent"].includes(S.stage);
 function lean(S, p, s) {
-  if (!canLean(S) || s.fixed || (p.child && p.age < 5) || p.tray || (p.have && !p.have.trash) || !(p.k in LEAN)) { if (!(p.k in BRIEF)) p.rec = false; return; }
+  // (a suite is made into a bed, always, with the table out of the way)
+  if (s.suite && p.k == "sleep" && canLean(S, s)) { p.tray = false; p.have = null; }
+  if (!canLean(S, s) || s.fixed || (p.child && p.age < 5) || p.tray || (p.have && !p.have.trash) || !(p.k in LEAN)) { if (!(p.k in BRIEF)) p.rec = false; return; }
+  if (s.suite && p.k == "sleep") { p.rec = true; p.act = pick(S, ["Asleep in a flat bed", "Asleep under the duvet", "Fast asleep, stretched out flat"]); if (p.on) p.on.act = p.act; return; }
   const r = rnd(S);
   if (r < LEAN[p.k] * ((S.total || 95) < 90 ? 0.55 : 1)) p.rec = true;
   else if (r > 0.75) p.rec = false;
@@ -362,6 +365,8 @@ function stir(S, toilet, bin, over) {
 }
 function sitting(S, p, dt, env) {
   if (p.k == "sleep") p.asleep += dt;
+  // (asleep since before the seats could go back)
+  if (p.k == "sleep" && !p.rec && canLean(S, seatOf(S, p)) && seatOf(S, p).suite) lean(S, p, seatOf(S, p));
   if (p.on && p.k == p.on.k) p.on.left -= dt;
   if (p.stow && S.t >= p.stow) putAway(S, p);
   // (a seat takes a few seconds to go back or come up)
@@ -621,7 +626,7 @@ function services(S, dt, env) {
     if (["meal", "meal2", "snack", "snack2"].includes(v.k)) {
       loadMeals(S, v.k);
       const from = S.cfg.from ? ` from ${S.cfg.from}` : "", of = (l) => `${l[0].what}, ${l[1].what} or ${l[2].what}`;
-      if (S.trio.meal) say(S, `${S.trio.snack ? `In ${{ ba: "Club", rp747: "First and Business" }[L.id] || "business"}` : "On the menu"}${from}: ${of(S.trio.meal)}`);
+      if (S.trio.meal) say(S, `${S.trio.snack ? `In ${{ ba: "Club", rp747: "First and Business", ba77w: "First and Club", ba772: "First and Club" }[L.id] || "business"}` : "On the menu"}${from}: ${of(S.trio.meal)}`);
       if (S.trio.snack) say(S, `${S.trio.meal ? "In economy" : "On the menu"}${from}: ${of(S.trio.snack)}`);
     }
     // the lights come up for the one before landing, and most of those asleep wake

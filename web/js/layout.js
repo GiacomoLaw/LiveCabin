@@ -3,6 +3,7 @@
 // Every layout has a toilet and a galley ahead of the forward doors with a cupboard and a second galley behind them. At the back there are
 // two kinds: "flex", with the toilets and the galley all behind the aft doors, and "classic", with a toilet on each side ahead of them and a
 // galley right across behind.
+import { b777 } from "./layout777.js";
 export const LEN = 2751, W = 370, AISLE = 185;
 const SIX = { A: 337, B: 287, C: 237, D: 133, E: 83, F: 33 }, FOUR = { A: 322, C: 259, D: 111, F: 48 };
 const from = (a, b, but = []) => Array.from({ length: b - a + 1 }, (_, i) => a + i).filter((n) => !but.includes(n));
@@ -17,7 +18,10 @@ export const LAYOUTS = {
   eco: { name: "Full economy", back: "flex", exits: [11, 12], extra: 11, parts: [{ cls: "eco", rows: from(1, 30), pitch: 72.6 }] },
   // from United's seat map of its Royal Pacific Service, with the rows for smoking that it prints. It has 20 of the Business seats upstairs, in
   // rows 10 to 14; here that is the lounge and bar of First instead
-  rp747: { aircraft: "b747", name: "United Royal Pacific", front: "First" },
+  rp747: { aircraft: "b747", name: "Retro with lounge" },
+  // from British Airways' seat maps: see layout777.js
+  ba77w: { aircraft: "b77w", name: "British Airways" },
+  ba772: { aircraft: "b772", name: "British Airways" },
 };
 export const FIRST = "ba";
 
@@ -79,7 +83,7 @@ function a320(id) {
   };
   const post = (id) => [L.posts[id].x, L.posts[id].y];
   Object.assign(L, {
-    aircraft: "a320", W, LEN, view: [-336, -40, 3370, 450], wing: [905, 1000, 1140, 1500, 1520, 330], finest: 2.6, lane: 34, aisles: 1, ay: () => AY, cross: [], bounds: { x0: -334, x1: LEN + 270, y0: -30, y1: W + 30 },
+    aircraft: "a320", W, LEN, view: [-336, -40, 3370, 450], wing: [905, 1000, 1140, 1500, 1520, 330], finest: 2.6, pilots: [[-92, 117], [-92, 253]], lane: 34, aisles: 1, ay: () => AY, cross: [], bounds: { x0: -334, x1: LEN + 270, y0: -30, y1: W + 30 },
     // the doors people use, and who goes to the second when that is open too
     board: ["1L", "4L"], second: (x) => x > mid,
     banks: { fwd: { x: 60, spot: (i) => [104 + i * 46, AY], rot: 180 }, aft: { x: 2560, spot: (i) => [L.queue - i * 46, AY], rot: 0 } },
@@ -194,5 +198,6 @@ function ways(L) {
 }
 export function layout(id = FIRST, smoking = false) {
   if (!LAYOUTS[id]) id = FIRST;
-  return LAYOUTS[id].aircraft == "b747" ? b747(id, smoking) : a320(id);
+  const kind = LAYOUTS[id].aircraft || "a320";
+  return kind == "b747" ? b747(id, smoking) : kind == "a320" ? a320(id) : ways(b777(id, kind));
 }
