@@ -44,6 +44,8 @@ const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : wa
 const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip",
   podcast: "podcast", pictures: "pictures", game: "mobile", sudoku: "sudoku", journal: "journal", study: "notes", plan: "tablet", papers: "papers", ownfood: "lunchbox", shoes: "shoes", cream: "cream", stretch: "stretch", watch: "watch", rummage: "rummage", brushhair: "brushhair", makeup: "makeup", ears: "ears", wipe: "crumbs", yawn: "yawn", readaloud: "readaloud", toycar: "toycar", stickers: "stickers", giggle: "giggle" },
   CREW = { serve: "offer", galley: "prepare", demo: "demo" };
+// at an overhead bin with a bag, on the way in or out
+const atBin = (p) => p.bag && !p.path.length && (p.st == "stow" || (p.st == "stand" && p.left > 0));
 function pose(p) {
   if (p.crew) {
     if (p.pilot) return ["seat", "controls"];
@@ -57,7 +59,7 @@ function pose(p) {
     return ["stand", CREW[p.item] || (p.item == "galley" ? "work" : "none")];
   }
   if (p.st == "roam" && !p.path.length) return ["stand", /overhead bin/.test(p.act) ? "stow" : /talk|water/.test(p.act) ? "talk" : "stretch", p.rot == 90 ? 1 : -1];
-  if (p.st != "seat") return p.st == "stow" || (p.st == "stand" && /bag/.test(p.act)) ? ["stand", "stow", p.y > AISLE || p.id.charCodeAt(1) % 2 ? 1 : -1] : ["stand", p.path.length ? "walk" : "none"];
+  if (p.st != "seat") return atBin(p) ? ["stand", "stow", p.rot == 90 ? 1 : -1] : ["stand", p.path.length ? "walk" : "none"];
   if (p.sick) return ["seat", "sick"];
   if (p.child && p.k == "read") return ["seat", "draw"];
   if (p.k == "eat" && p.have?.k == "snack") return ["seat", "snack"];
@@ -92,6 +94,25 @@ function person(c, p, t, px, close) {
   c.scale(0.9, 0.9);
   if (img) put(c, img, PLACE);
   else { c.fillStyle = p.top; c.beginPath(); c.ellipse(-8, 0, 12, 21, 0, 0, TAU); c.fill(); c.fillStyle = p.hair; c.beginPath(); c.arc(-6, 0, 10, 0, TAU); c.fill(); }
+  c.restore();
+}
+// a cabin bag: pulled along behind whoever is walking, or going into the open bin beside them
+const CASE = [-20, -15, 40, 30], cabinBag = (f) => `<rect x="-15.500" y="-9" width="34" height="22" rx="4" fill="#0005"/><rect x="-17" y="-11" width="34" height="22" rx="4" fill="${f}" stroke="#12161d" stroke-width="1.2"/><path d="M-9 -10V10M9 -10V10" stroke="#fff" stroke-opacity=".25" stroke-width="1.5"/><rect x="-5" y="-2.500" width="10" height="5" rx="2.500" fill="#12161d"/>`,
+  BINS = ["#3b4a63", "#23262d", "#6b3f46", "#4d5b4a", "#7a6a52"], BIN = [-46, -4, 92, 62],
+  openBin = '<rect x="-42" y="2" width="84" height="52" rx="5" fill="#0006"/><rect x="-42" y="0" width="84" height="50" rx="5" fill="#dfe3e8" fill-opacity=".9" stroke="#12161d" stroke-width="1.2"/><rect x="-37" y="4" width="74" height="42" rx="3" fill="#59616d"/><path d="M-42 1H42" stroke="#fff" stroke-width="3" stroke-linecap="round"/>';
+function luggage(c, p, px) {
+  if (!p.bag || p.bin === null && p.st == "stow") return;
+  const at = atBin(p), carried = p.st == "in" || (p.st == "stow" && p.path.length) || p.st == "off" || (p.st == "stand" && !p.path.length && p.left <= 0);
+  if (!at && !carried) return;
+  const n = +p.id.slice(1) % BINS.length, img = picture(`case ${n}|${px}`, () => cabinBag(BINS[n]), CASE, px);
+  c.save(); c.translate(p.x, p.y);
+  if (at) {
+    if (p.rot != 90) c.scale(1, -1);
+    c.translate(0, 34);
+    const bin = picture(`bin|${px}`, () => openBin, BIN, px); if (bin) put(c, bin, BIN);
+    c.translate(0, Math.min(1, Math.max(0, 1 - p.left / 12)) * (p.st == "stow" ? 14 : -14) + (p.st == "stow" ? 8 : 22));
+  } else { c.rotate((p.rot * Math.PI) / 180); c.translate(-27, 10); }
+  if (img) put(c, img, CASE);
   c.restore();
 }
 function chosen(c, x, y, t) { c.strokeStyle = "#f0a65a"; c.lineWidth = 3.5; c.globalAlpha = 0.75 + 0.25 * Math.sin(t / 300); c.beginPath(); c.arc(x, y, 34, 0, TAU); c.stroke(); c.globalAlpha = 1; }
@@ -231,7 +252,7 @@ for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.
   for (const p of people) if (p.st == "seat") person(c, p, t, px, close);
   for (const k of S.carts) if (seen(k.x)) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, AISLE); if (img) put(c, img, CART); c.restore(); }
   if (near && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
-  for (const p of people) if (p.st != "seat") person(c, p, t, px, close);
+  for (const p of people) if (p.st != "seat") { luggage(c, p, px); person(c, p, t, px, close); }
   for (const p of S.crew) if (seen(p.x)) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   // the dark, and the light of whoever is reading or looking at a screen
   const night = { Low: 0.52, Dimmed: 0.42, Soft: 0.2 }[S.lights] || 0;

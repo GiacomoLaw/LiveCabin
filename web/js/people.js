@@ -48,7 +48,7 @@ export function passengers(S, L, count) {
         nervous = !child && rnd(S) < 0.09;
       people.push({
         id: "p" + people.length, seat: seat.id, name: `${pick(S, FIRST)} ${family || (kind == "couple" && rnd(S) < 0.6) ? surname : pick(S, LAST)}`,
-        age, child, group, kind, nervous, bag: child ? false : rnd(S) < 0.72, sleepy: rnd(S), need: between(S, 0, 75), mood: Math.round(between(S, 62, 84)), why: "",
+        age, child, group, kind, nervous, bag: child ? false : rnd(S) < 0.72, sleepy: rnd(S), need: between(S, 0, 60), mood: Math.round(between(S, 62, 84)), why: "",
         top: pick(S, TOPS), hair: age > 62 ? pick(S, ["#8b8782", "#d8d2c6"]) : pick(S, HAIR), skin: pick(S, SKIN), long: rnd(S) < 0.45,
         st: "out", x: 0, y: 0, rot: 180, path: [], act: "", k: "", left: 0, had: [], asleep: 0,
       });
