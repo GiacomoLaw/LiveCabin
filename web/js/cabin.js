@@ -66,7 +66,7 @@ export function waveName(S, w) {
   const z = zones(S, L)[w - 5]; return `group ${n}, rows ${z[0]} to ${z.at(-1)}`;
 }
 export function create(cfg, now = Date.now()) {
-  const S = { v: VERSION, seed: cfg.seed ?? (Math.random() * 2 ** 31) | 0, t: 0, now, cfg: { layout: "ba", pax: 150, quick: false, both: false, service: "full", smoking: false, ...cfg }, stage: "waiting", log: [], events: [], calls: [],
+  const S = { v: VERSION, seed: cfg.seed ?? (Math.random() * 2 ** 31) | 0, t: 0, now, cfg: { layout: "ba", pax: 150, quick: false, both: false, service: "full", smoking: false, ...cfg, ...(cfg.both && layout(cfg.layout).doors.length < 3 ? { both: false } : {}) }, stage: "waiting", log: [], events: [], calls: [],
     q: {}, lavs: {}, carts: [], done: [], svc: null, door: {}, bins: {}, told: {}, hand: null, belts: true, spawn: 0, flown: false };
   const L = L_(S);
   S.q = queues(S); S.lavs = empty(S);
@@ -596,6 +596,7 @@ export function menuOf(S, k) {
   const m = menuFrom(S.cfg.dep), early = partOf(S.hour) == "morning";
   if (k == "tea") return ["tea", "coffee", "hot chocolate"];
   if (k == "drinks") return sober(S, [...POURED[partOf(S.hour)], ...(early ? m.drink.filter((x) => !ALCOHOL.test(x)) : m.drink)]);
+  if (L_(S).packets) return L_(S).packets;
   return k == "meal" ? (early ? m.breakfast : m.meal) : early ? m.early : m.snack;
 }
 // The three to choose from at one service, and how many of each are on board: a few more than there are people, but not enough of any for all.
@@ -647,11 +648,11 @@ export function nextService(S, env) {
     if (!did("gifts") && fits("gifts")) return "gifts";
     return env.total > 150 && !did("shop2") && time < Math.max(60, env.total * 0.4) && fits("shop2") ? "shop2" : null;
   }
-  if (!last) return long && fits("drinks", "meal") ? "drinks" : fits("snack") ? "snack" : fits("drinks") ? "drinks" : null;
+  if (!last) return long && !L_(S).packets && fits("drinks", "meal") ? "drinks" : fits("snack") ? "snack" : fits("drinks") ? "drinks" : null;
   if (last == "drinks") return "meal";
   if (did("meal") && !did("tea") && fits("tea")) return "tea";
   if (!did("duty") && env.total > 100 && fits("duty")) return "duty";
-  if (env.total > 420 && !did("meal2") && time < 130 && fits("meal2")) return "meal2";
+  if (env.total > 420 && !L_(S).packets && !did("meal2") && time < 130 && fits("meal2")) return "meal2";
   if (env.total > 280 && env.total <= 420 && !did("snack2") && time < 85 && fits("snack2")) return "snack2";
   return null;
 }

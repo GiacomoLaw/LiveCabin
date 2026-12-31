@@ -491,7 +491,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   // the doors, and whether each lavatory is locked
   for (const d of L.doors) {
     const y = d.y ? d.y : -14 + (d.in || 0);
-    if (S.door[d.id] && d.y && !lod) { const img = picture(`${d.id}|${px}`, () => (L.aisles > 1 || (d.id == "1L" && L.id != "e145") ? BRIDGE : STAIRS), DOORWAY, px); if (img) { c.save(); c.translate(d.x, d.y); put(c, img, DOORWAY); c.restore(); } }
+    if (S.door[d.id] && d.y && !lod) { const img = picture(`${d.id}|${px}`, () => (L.aisles > 1 || (d.id == "1L" && !L.frame?.crewed) ? BRIDGE : STAIRS), DOORWAY, px); if (img) { c.save(); c.translate(d.x, d.y); put(c, img, DOORWAY); c.restore(); } }
     c.fillStyle = S.door[d.id] ? "#8c8f92" : "#8f97a5"; c.fillRect(d.x - d.w / 2, y + 1, d.w, 12);
     if (!S.door[d.id]) { c.fillStyle = "#0004"; c.fillRect(d.x - d.w / 2, y + 1, 2, 12); c.fillRect(d.x + d.w / 2 - 2, y + 1, 2, 12); }
   }

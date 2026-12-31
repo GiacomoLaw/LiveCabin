@@ -8,6 +8,8 @@ const from = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const SPACE = { first: 84, biz: 60, plus: 56, eco: 48 };
 // what they have in common by aircraft: how wide and long, where the cabin begins, how far the nose and the tail narrow, the wing, and the hold
 export const FRAMES = {
+  // (the 145 with 3.54 m less of it: 2.02 ahead of the wing and the rest behind)
+  e135: { name: "Embraer 135", W: 210, LEN: 1606, start: 262, nose: 430, tail: [360, 34], wing: [798, 878, 1088, 1278, 1298, 420], crewed: 1, holds: [["aft", "Baggage hold", "1", 1200, 1526, 1352, 104]], gear: 1128, finest: 2.6 },
   e145: { name: "Embraer 145", W: 210, LEN: 1960, start: 262, nose: 430, tail: [360, 34], wing: [1000, 1080, 1290, 1480, 1500, 420], crewed: 1, holds: [["aft", "Baggage hold", "1", 1540, 1880, 1700, 104]], gear: 1330, finest: 2.6 },
   e170: { name: "Embraer 170", W: 274, LEN: 2130, start: 300, nose: 500, tail: [420, 42], wing: [820, 930, 1090, 1330, 1370, 460], holds: [["fwd", "Forward hold", "1", 470, 790, 620, 110], ["aft", "Aft hold", "2", 1400, 1820, 1660, 110]], gear: 1290, finest: 2.6 },
   e175: { name: "Embraer 175", W: 274, LEN: 2308, start: 300, nose: 500, tail: [420, 42], wing: [900, 1010, 1170, 1410, 1450, 460], holds: [["fwd", "Forward hold", "1", 470, 870, 660, 110], ["aft", "Aft hold", "2", 1480, 1990, 1820, 110]], gear: 1370, finest: 2.6 },
@@ -19,9 +21,14 @@ export const FRAMES = {
   b77w: { name: "Boeing 777-300", W: 590, LEN: 6300, start: 440, nose: 800, tail: [900, 102], wing: [2500, 2680, 3280, 3760, 3975, 640], can: [160, 246, 236, "AKE"], finest: 1.8 },
 };
 const BUSINESS = { biz: "Business" };
+const SMALL = [{ m: { L: ["clo:40"], R: ["gal:62"] } }, { d: 1 }, { r: [1, 13], cls: "eco", p: 79, s: "A-BC", at: { 1: "A-" }, exit: [9] }, { m: { L: ["clo:60"], R: ["lav:96"] } }];
 // The cabins. name is what it is called in the list, cloth what the seats are covered in, runs who serves which rows: [id, first and last row,
 // the door they come from, by hand or not], for each aisle
 export const CABINS = {
+  // 37 seats: one by itself at the front, and then twelve rows with one on the left and two on the right
+  e135: { aircraft: "e135", name: "Standard", cloth: { eco: "ink" }, parts: SMALL, runs: [["all", 1, 13, 1]] },
+  // South Africa's Airlink has the same 37, with packets of things to eat and a drink instead of trays. What its seats look like is a guess
+  link135: { aircraft: "e135", name: "Airlink", cloth: { eco: "coal" }, packets: ["a bag of crisps", "a bag of nuts", "a bag of dried fruit"], parts: SMALL, runs: [["all", 1, 13, 1]] },
   // 50 seats with one on the left and two on the right, a galley at the front and the toilet at the back; and one cabin crew
   e145: { aircraft: "e145", name: "Standard", cloth: { eco: "ink" }, parts: [{ m: { L: ["clo:40"], R: ["gal:62"] } }, { d: 1 }, { r: [1, 17], cls: "eco", p: 79, s: "A-BC", at: { 1: "A-B" }, exit: [11] }, { m: { L: ["clo:60"], R: ["lav:96"] } }], runs: [["all", 1, 17, 1]] },
   // Embraer's own standard cabins: one class at 32 inches
@@ -73,6 +80,14 @@ export const CABINS = {
     parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["lav:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 2], cls: "first", p: 206, s: "A-D-K", sp: 96 }, { w: 1 }, { g: 34 }, { r: [11, 12], cls: "biz", p: 110, turn: 30, s: "A-DG-K" }, { g: 44 }, { m: { L: ["lav:104"], C: ["gal:104"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:90"], R: ["lav:104"] } }, { g: 24 }, { r: [15, 26], cls: "biz", p: 110, turn: 30, s: "A-DG-K", at: { 15: "A--" } }, { g: 44 }, { w: 1 }, { d: 3 }, { m: { R: ["lav:104"] }, over: 160 },
       { r: [30, 34], cls: "plus", p: 97, s: "AC-DEFG-HK", at: { 30: "-DEFG-", 31: "AC-DEFG-" } }, { w: 1 }, { r: [39, 46], cls: "eco", p: 81, s: "ABC-DEFG-HJK", at: { 39: "AC-DEFG-", 46: "-DEFG-HJK" } }, { m: { L: ["lav:104"], C: ["gal:70"] }, back: 74 }, { d: 4 }, { m: { C: ["gal:70"] } }, { r: [59, 68], cls: "eco", p: 81, s: "ABC-DEFG-HJK", at: { 59: "ABC--HJK" } }, { r: [69, 72], cls: "eco", p: 81, s: "ABC-DEG-HJK", at: { 72: "AC-DEG-" } }, { d: 5 }, { m: { L: ["lav:110"], C: ["lav2:104", "gal:120"], R: ["lav:110"] } }],
     runs: [["f", 1, 12, 1, "hand"], ["c", 15, 26, 2, "hand", 2], ["w", 30, 43, 5], ["e", 44, 63, 5], ["t", 64, 72, 5]],
+  },
+  // Singapore Airlines' 777-300ER, on which three maps agree seat by seat: one row of 4 in First, 48 in Business, 28 in Premium Economy and 184
+  // in Economy. There is no row 13
+  sq77w: {
+    aircraft: "b77w", name: "Singapore Airlines", names: { first: "First", biz: "Business", plus: "Premium Economy", eco: "Economy" }, cloth: { first: "umber", biz: "umber", plus: "slate", eco: "navy" }, beds: ["first", "biz"], bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:104"], C: ["gal:100"], R: ["lav:104"] } }, { d: 1 }, { w: 1 }, { r: [1, 1], cls: "first", p: 230, s: "A-CD-F", sp: 98, wide: 1.2 }, { w: 1 }, { r: [11, 12], cls: "biz", p: 140, s: "A-DF-K", sp: 84, wide: 1.3 }, { r: [14, 14], cls: "biz", p: 140, s: "A-DF-K", sp: 84, wide: 1.3 }, { m: { L: ["lav:104"], C: ["gal:110"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:100"] } }, { r: [15, 23], cls: "biz", p: 140, s: "A-DF-K", sp: 84, wide: 1.3 }, { w: 1 }, { d: 3 }, { w: 1 },
+      { r: [31, 34], cls: "plus", p: 97, s: "AC-DEFG-HK", at: { 34: "-DEFG-" } }, { m: { C: ["gal:80"] } }, { r: [41, 48], cls: "eco", p: 81, s: "ABC-DEG-HJK", at: { 48: "AC--HK" } }, { m: { L: ["lav:104"], C: ["gal:104"], R: ["lav:104"] } }, { d: 4 }, { m: { C: ["lav2:104"] } }, { r: [49, 62], cls: "eco", p: 81, s: "ABC-DEG-HJK", at: { 61: "AC-DEG-HK", 62: "--HK" } }, { d: 5 }, { m: { L: ["lav:110"], C: ["gal:130"], R: ["lav:110"] } }],
+    runs: [["f", 1, 14, 1, "hand"], ["c", 15, 23, 2, "hand", 2], ["w", 31, 45, 4], ["e", 46, 54, 5], ["t", 55, 62, 5]],
   },
   // from ANA's own description of it, row by row: 8 in First, 64 in Business where every other row faces backwards, 24 in Premium Economy and 116
   ana77w: {
@@ -143,7 +158,7 @@ export function build(id) {
         rows.push({ n, x: cx, cls: p.cls, exit: Boolean(p.exit?.includes(n)), fixed: j == p.r[1] - p.r[0] && !C.beds?.includes(p.cls) });
         for (const [l, y0, q, last] of here) {
           const left = q == 0, right = last, a = twin ? (left ? 0 : right ? 1 : y0 >= MID - 1 ? 0 : 1) : 0, y = y0 - (left ? 1 : right ? -1 : 0) * taper(cx);
-          seats.push({ id: n + l, row: n, l, x: cx + (p.turn && (left || right) ? 42 : 0), y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: p.turn ? facing[l] : back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), slim: p.stag ? 0.8 : 1, sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
+          seats.push({ id: n + l, row: n, l, x: cx + (p.turn && (left || right) ? 42 : 0), y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: p.turn ? facing[l] : back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), slim: p.stag ? 0.8 : p.wide || 1, sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
         }
       });
       x += pitch * (p.r[1] - p.r[0] + 1); path.push([x0 + 30, A.ay], [x - 20, A.ay]); near = A; return;
@@ -200,7 +215,7 @@ export function build(id) {
         board: (both) => (greet(both) ? [door, "Welcoming everyone at the door", 90] : aft && both ? [[end, W - 62], "Welcoming everyone at the aft door", 90] : i % 2 || i > 7 ? [at, "Getting the galley ready", posts[c].rot] : [[mid, ay(T.a, mid)+ (T.a ? -7 : 7)], "Helping people find their seats", 180]),
         bye: (both) => (greet(both) ? [door, "Saying goodbye at the door", "", 90] : aft && both ? [[end, W - 62], "Saying goodbye at the aft door", "", 90] : [at, i % 3 ? "Waiting for the cabin to empty" : "Tidying the galley", i % 3 ? "" : "galley", posts[c].rot]) };
     }),
-    cockpit: [F.start - 24, MID], toClean: lavs.reduce((o, l, i) => { const j = twin ? ((i * 2) % 8) + l.a : i % 4; (o[j] ||= []).push(l.id); return o; }, {}), runs, ...(runs.some((r) => r.hand) ? { hand: runs.filter((r) => r.hand).map((r) => r.id) } : {}), welcome: Boolean(C.welcome), brisk: Boolean(C.brisk), ...(C.bunk ? { bunk: [end + 20, MID] } : {}),
+    cockpit: [F.start - 24, MID], toClean: lavs.reduce((o, l, i) => { const j = twin ? ((i * 2) % 8) + l.a : i % 4; (o[j] ||= []).push(l.id); return o; }, {}), runs, ...(runs.some((r) => r.hand) ? { hand: runs.filter((r) => r.hand).map((r) => r.id) } : {}), welcome: Boolean(C.welcome), brisk: Boolean(C.brisk), packets: C.packets, ...(C.bunk ? { bunk: [end + 20, MID] } : {}),
     stretch: (v, r, q) => { const d = D.reduce((b, u) => (Math.abs(u - v) < Math.abs(b - v) ? u : b)); return twin ? { to: [d - 18 + r * 36, q < 0.5 ? 74 + r * 36 : W - 110 + r * 36], face: q < 0.5 ? 270 : 90, door: "nearest" } : { to: [d - 14 + r * 28, ay(0, d) + (q < 0.5 ? -34 : 34)], face: q < 0.5 ? 0 : 180, door: "nearest" }; },
     cater: doors.length > 1 ? [{ door: (twin ? 2 : 1) + "R", name: "forward", n: twin ? 9 : 2, few: twin ? 4 : 1, at: twin ? [two, MID - 40] : [top, 70], rot: 180 }, { door: doors.length + "R", name: "aft", n: twin ? 14 : 4, few: twin ? 6 : 2, at: twin ? [end + 20, MID - 40] : [end, 70], rot: 0 }] : [{ door: "1R", name: "forward", n: 2, few: 1, at: [top, 70], rot: 180 }],
     holds: F.holds?.map(([hid, name, no, x0, x1, door, w]) => ({ id: hid, name, no, x0, x1, door, w })), can: F.can, sides: [Math.min(48, W * 0.17), W - Math.min(48, W * 0.17)], spread: k,

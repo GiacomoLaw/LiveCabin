@@ -12,10 +12,12 @@ Every aircraft has a layout called **Standard**, which is what it opens with. Th
 | Airbus A340-600 | Iberia (346) | A published map of it, seat by seat; the colours, galleys and toilets are partly estimated |
 | Airbus A340-600 | Cathay Pacific (288) | A map kept of it from before it left in 2008; galleys, toilets and colours are partly estimated |
 | Boeing 777-300 | Cathay Pacific (294) | Two published maps that agree on every seat; galleys, toilets and colours are partly estimated |
+| Boeing 777-300 | Singapore Airlines (264) | Three published maps that agree on every seat; galleys, toilets and colours are partly estimated |
 | Boeing 767-300 | Business and Economy (236) | Typical |
 | Boeing 777-300 | ANA (212) and ANA high density (514) | ANA's own seat maps, row by row |
 | Boeing 777-300 | JAL (244) and JAL high density (500) | JAL's own seat map; for the high density one only the seats in each class, with the rows worked out |
 | Boeing 747-200 | Japan Airlines, Executive Express (270 of its 286) | The real number in each class (44, 128 and 114), with Economy behind the fourth doors; the rows are worked out, and the 16 Business seats taken to be upstairs are not shown |
+| Embraer 135 | Standard (37) and Airlink (37) | Published maps of Airlink's: one seat in row 1, then twelve rows of three. Its crisps, nuts and dried fruit with a drink are from people who have flown it; the colour of its seats is a guess |
 | Embraer 145, 170, 175, 190, 195 | 50, 72, 78 (or 76 with First), 98 and 116 | Embraer's standard cabins; 190: typical |
 
 On most of these where each toilet, galley and cupboard is, and what the holds are like, is partly estimated.

@@ -2,7 +2,7 @@
 import { divert } from "../../web/js/events.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { overtake, action, create, menuOf, nextFlight, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
+import { overtake, action, create, menuOf, nextFlight, nextService, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
 import { layout, choices, LAYOUTS } from "../../web/js/layout.js";
@@ -505,7 +505,7 @@ test("boarding is by group, and trolleys come from a galley one behind the other
 });
 
 test("every other aircraft has the seats it should, none over another or in an aisle, and flies from gate to gate and on again", () => {
-  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, a321: 184, a321eco: 220, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, a320: 150, b747: 353, jal747: 270, b772: 305, b77w: 368, ib346: 346, cx346: 288, cx77w: 294, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
+  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, a321: 184, a321eco: 220, e135: 37, link135: 37, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, a320: 150, b747: 353, jal747: 270, b772: 305, b77w: 368, ib346: 346, cx346: 288, cx77w: 294, sq77w: 264, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
   for (const [id, n] of Object.entries(SEATS)) {
     const L = layout(id), at = new Set(L.seats.map((s) => s.id)), rows = {};
     // (British Airways' middle seats kept free in Club are there, but not for sale)
@@ -513,7 +513,7 @@ test("every other aircraft has the seats it should, none over another or in an a
     assert.equal(at.size, L.seats.length, `${id} has a seat number twice`);
     for (const s of L.seats) (rows[s.row] ||= []).push(s);
     for (const r of Object.values(rows)) for (const s of r) for (const o of r) if (s.id < o.id && Math.abs(s.x - o.x) < 30) assert.ok(Math.abs(s.y - o.y) > 38, `${id}: ${s.id} is on ${o.id}`);
-    const S = create({ seed: 6, pax: L.seats.length, layout: id, both: L.aisles > 1, dep: "EGLL", from: "London", to: "Rome", cargo: id == "e145" ? 0 : 1500 }, 0), total = 80;
+    const S = create({ seed: 6, pax: L.seats.length, layout: id, both: L.aisles > 1, dep: "EGLL", from: "London", to: "Rome", cargo: layout(id).frame?.crewed ? 0 : 1500 }, 0), total = 80;
     const until = (stage, env, most) => { let i = 0; while (S.stage != stage && i++ < most) { step(S, 2, env(i)); const a = action(S); if (a?.[0] && S.stage != "empty") press(S, a[0]); } assert.equal(S.stage, stage, `${id} got as far as ${S.stage}`); };
     press(S, "board");
     until("ready", () => demoAt(0, total), 2400);
@@ -622,4 +622,11 @@ test("every aircraft opens with its standard cabin", () => {
 test("no seat in a 747, nor the table in front of it, reaches into the wall", async () => {
   const { half } = await import("../../web/js/scene747.js");
   for (const id of choices("b747")) { const L = layout(id); for (const s of L.seats) { const o = Math.abs(s.y - L.W / 2), h = s.cls == "first" ? 30 : 24.5; assert.ok(half(s.x - 20) - o - h > 16 && half(s.x - 42) - o - 17 > 16, `${id} ${s.id}`); } }
+});
+
+test("Airlink hands out packets, also on a longer flight", () => {
+  const S = create({ seed: 4, pax: 30, layout: "link135", dep: "FAOR", from: "Johannesburg", to: "Walvis Bay", cargo: 0 }, 0);
+  assert.ok(menuOf(S, "snack").includes("a bag of crisps"));
+  for (const total of [45, 150, 170]) assert.ok(["snack", "drinks", null].includes(nextService(S, { total, toGo: total - 8 })), String(total));
+  assert.equal(nextService(S, { total: 170, toGo: 160 }), "snack");
 });

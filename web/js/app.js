@@ -19,6 +19,7 @@ const AIRCRAFT = {
   a320: { name: "Airbus A320", most: [280, 5000], pax: 136, cargo: 900, icao: /^A20N$|^A320$/ },
   a319: { name: "Airbus A319", most: [240, 4000], pax: 118, cargo: 600, icao: /^A319$|^A19N$/ },
   a321: { name: "Airbus A321", most: [340, 7000], pax: 180, cargo: 1200, icao: /^A321$|^A21N$/ },
+  e135: { name: "Embraer 135", most: [50, 600], pax: 31, cargo: 0, icao: /^E135$|^E35L$/, loose: true, one: true },
   e145: { name: "Embraer 145", most: [70, 800], pax: 42, cargo: 0, icao: /^E145$|^E45X$/, loose: true, one: true },
   e170: { name: "Embraer 170", most: [110, 1500], pax: 62, cargo: 200, icao: /^E170$/, loose: true },
   e175: { name: "Embraer 175", most: [120, 1500], pax: 67, cargo: 200, icao: /^E175$|^E75/, loose: true },
