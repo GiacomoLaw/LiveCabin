@@ -4,8 +4,8 @@ A small Windows window that shows, from above, what the cabin and the hold of yo
 
 | Aircraft | Layouts | From |
 | --- | --- | --- |
-| Airbus A319 | British Airways (143 seats), two classes (124), full economy (150) | BA: published seat maps; the others: typical |
-| Airbus A321 | British Airways (218), two classes (184), full economy (220) | BA: published seat maps; the others: typical |
+| Airbus A319 | British Airways (143 seats, 127 of them for sale with Club to row 8), two classes (124), full economy (150) | BA: published seat maps; the others: typical |
+| Airbus A321 | British Airways (218, 196 of them for sale with Club to row 11), two classes (184), full economy (220) | BA: published seat maps; the others: typical |
 | Airbus A340-600 | Business and Economy (317) | The seat counts of South African Airways; the rows are worked out |
 | Boeing 767-300 | Business and Economy (236) | Typical |
 | Boeing 777-300 | ANA (212) and ANA high density (514) | ANA's own seat maps, row by row |
