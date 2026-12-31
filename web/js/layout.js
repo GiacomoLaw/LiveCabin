@@ -144,7 +144,7 @@ function a320(id) {
 const J747 = { FW: 40, FE: 98, FD: 254, FC: 316, FB: 459, FA: 521, J: 46, H: 97, G: 202, F: 253, E: 304, D: 355, C: 459, B: 510, A: 561 };
 // The Royal Pacific 747-200: 35 in First, 80 in Business on this deck and 212 in Economy
 function b747(id, smoking) {
-  const jal = id == "jal747", std = id == "b747", plain = std || jal, W = 610, LEN = 5760, rows = [], seats = [], nose = (x) => (x < 800 ? 76 * ((800 - x) / 470) ** 2 : 0),
+  const jal = id == "jal747", std = id == "b747", plain = std || jal, W = 610, LEN = 5760, rows = [], seats = [], nose = (x) => (x < 800 ? 110 * ((800 - x) / 470) ** 2.48 : 0),
     // the aisles, which are not in the same place in each cabin: they shift by the doors between them
     AT = [[1700, 445, 165], [1820, 447, 163], [jal ? 3940 : std ? 2512 : 3030, 447, 163], [jal ? 4010 : std ? 2574 : 3135, 424, 185]], ay = (a, x) => {
       const k = a ? 2 : 1; if (x <= 1700) return AT[0][k] + (a ? nose(x) : -nose(x)); if (x >= AT[3][0]) return AT[3][k];

@@ -618,3 +618,8 @@ test("what the app costs X-Plane is only called a cost when it is more than X-Pl
 test("every aircraft opens with its standard cabin", () => {
   for (const a of new Set(Object.values(LAYOUTS).map((l) => l.aircraft || "a320"))) { const [first, ...rest] = choices(a); assert.equal(LAYOUTS[first].name, "Standard", a); assert.ok(rest.every((k) => k && LAYOUTS[k].name != "Standard")); }
 });
+
+test("no seat in a 747, nor the table in front of it, reaches into the wall", async () => {
+  const { half } = await import("../../web/js/scene747.js");
+  for (const id of choices("b747")) { const L = layout(id); for (const s of L.seats) { const o = Math.abs(s.y - L.W / 2), h = s.cls == "first" ? 30 : 24.5; assert.ok(half(s.x - 20) - o - h > 16 && half(s.x - 42) - o - 17 > 16, `${id} ${s.id}`); } }
+});
