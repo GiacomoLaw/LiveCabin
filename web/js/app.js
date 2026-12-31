@@ -1,6 +1,6 @@
 // The window: setting up a flight, reading X-Plane from the app every two seconds, and the cabin on the screen.
 import { divert, tieOf, wet } from "./events.js";
-import { FIRST, layout, LAYOUTS } from "./layout.js";
+import { choices, layout, LAYOUTS } from "./layout.js";
 import { about, mind } from "./personality.js";
 import { waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts, say } from "./cabin.js";
 import { compare, demoAt, distance, flightTime, fromSim } from "./feed.js";
@@ -16,7 +16,7 @@ const shell = window.chrome?.webview, tell = (m) => shell?.postMessage(m);
 let layer = "cabin", diverting = false, S = null, flight = null, sim = null, simAt = 0, link = "off", demo = null, env = null, last = performance.now(), picked = null, airports = [];
 // each aircraft: the most bags and cargo it takes, what is filled in to begin with, and what SimBrief calls it
 const AIRCRAFT = {
-  a320: { name: "Airbus A320", most: [280, 5000], pax: 142, cargo: 900, icao: /^A20N$|^A320$/ },
+  a320: { name: "Airbus A320", most: [280, 5000], pax: 136, cargo: 900, icao: /^A20N$|^A320$/ },
   a319: { name: "Airbus A319", most: [240, 4000], pax: 118, cargo: 600, icao: /^A319$|^A19N$/ },
   a321: { name: "Airbus A321", most: [340, 7000], pax: 180, cargo: 1200, icao: /^A321$|^A21N$/ },
   e145: { name: "Embraer 145", most: [70, 800], pax: 42, cargo: 0, icao: /^E145$|^E45X$/, loose: true, one: true },
@@ -26,9 +26,9 @@ const AIRCRAFT = {
   e195: { name: "Embraer 195", most: [180, 2200], pax: 100, cargo: 300, icao: /^E195$|^E295$/, loose: true },
   b763: { name: "Boeing 767-300", most: [420, 14000], pax: 205, cargo: 5000, icao: /^B76/, wide: true },
   a346: { name: "Airbus A340-600", most: [560, 24000], pax: 275, cargo: 9000, icao: /^A34/, wide: true },
-  b747: { name: "Boeing 747-200", most: [500, 20000], pax: 280, cargo: 6000, icao: /^B74/, wide: true },
-  b772: { name: "Boeing 777-200", most: [420, 18000], pax: 205, cargo: 8000, icao: /^B77[2L]/, wide: true },
-  b77w: { name: "Boeing 777-300", most: [700, 24000], pax: 225, cargo: 10000, icao: /^B77[3W]/, wide: true },
+  b747: { name: "Boeing 747-200", most: [560, 20000], pax: 300, cargo: 6000, icao: /^B74/, wide: true },
+  b772: { name: "Boeing 777-200", most: [480, 18000], pax: 260, cargo: 8000, icao: /^B77[2L]/, wide: true },
+  b77w: { name: "Boeing 777-300", most: [700, 24000], pax: 310, cargo: 10000, icao: /^B77[3W]/, wide: true },
 };
 const bounds = () => L_(S).bounds, tall = () => L_(S).W + 60, middle = () => L_(S).W / 2;
 const view = { x: 600, y: 185, k: 0.8, follow: true };
@@ -381,7 +381,7 @@ function start(f, asDemo = false, kept = null) {
   view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, $("view").clientHeight / tall()); setFollow(true);
   panel(); updates();
 }
-let form = { layout: FIRST, pax: 142, number: "", dep: null, arr: null, quick: false, both: false, service: "full", smoking: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
+let form = { layout: "a320", pax: 136, number: "", dep: null, arr: null, quick: false, both: false, service: "full", smoking: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
 // what the place is called in a sentence: "Nice", not "Nice Cote D'Azur Airport"
 const city = (a) => (a ? (a.city || a.name).split(",")[0].replace(/\s*\b(International|Intl|Regional|Municipal|Airport|Airfield)\b.*/i, "").trim() : "");
 const place = (a) => a && { icao: a[1], name: a[2], city: a[3], lat: a[5], lon: a[6] };
@@ -524,7 +524,7 @@ function setup() {
     <label>Flight number<input id="number" value="${esc(form.number)}" maxlength="10" placeholder="Optional" /></label>
     <label>Passengers<input id="pax" type="number" min="1" max="${seats}" value="${Math.min(form.pax, seats)}" required /></label>
     <label>Aircraft<select id="craft">${Object.entries(AIRCRAFT).map(([k, { name: w }]) => `<option value="${k}"${k == craft() ? " selected" : ""}>${w}</option>`).join("")}</select></label>
-    <label>Layout<select id="layout">${Object.entries(LAYOUTS).filter(([, l]) => (l.aircraft || "a320") == (LAYOUTS[form.layout]?.aircraft || "a320")).map(([k, l]) => `<option value="${k}"${k == form.layout ? " selected" : ""}>${l.name}: ${layout(k).seats.length} seats${l.front ? `, ${l.front} to row ${layout(k).ahead}` : ""}</option>`).join("")}</select></label>
+    <label>Layout<select id="layout">${choices(LAYOUTS[form.layout]?.aircraft || "a320").map((k) => [k, LAYOUTS[k]]).map(([k, l]) => `<option value="${k}"${k == form.layout ? " selected" : ""}>${l.name}: ${layout(k).seats.length} seats${l.front ? `, ${l.front} to row ${layout(k).ahead}` : ""}</option>`).join("")}</select></label>
     <label class="all">Type of airline<select id="service">${Object.entries(AIRLINES).map(([k, w]) => `<option value="${k}"${k == form.service ? " selected" : ""}>${w}</option>`).join("")}</select></label>
     <label>Checked bags<input id="bags" type="number" min="0" max="${AIRCRAFT[craft()].most[0]}" value="${form.bags ?? ""}" placeholder="Worked out for you" /></label>
     <label>Cargo, kg<input id="cargo" type="number" min="0" max="${AIRCRAFT[craft()].most[1]}" value="${form.cargo}" /></label>
@@ -539,7 +539,7 @@ function setup() {
   suggest();
   $("craft").onchange = () => {
     const to = $("craft").value; read();
-    form.layout = Object.keys(LAYOUTS).find((k) => (LAYOUTS[k].aircraft || "a320") == to); form.pax = AIRCRAFT[to].pax; form.both = Boolean(AIRCRAFT[to].wide); form.cargo = AIRCRAFT[to].cargo;
+    form.layout = choices(to)[0]; form.pax = AIRCRAFT[to].pax; form.both = Boolean(AIRCRAFT[to].wide); form.cargo = AIRCRAFT[to].cargo;
     setup(); $("craft").focus();
   };
   // (with as many on board as before, for its size)
@@ -565,6 +565,9 @@ shell?.addEventListener("message", (e) => { if (e.data?.update) { update = e.dat
 
 // ---------- the start ----------
 Object.assign(form, prefs.form);
+// (the standard cabins came later than the choice some have saved: once, that goes to the standard one of the same aircraft)
+if (prefs.form && !prefs.standard) { const seats = (id) => layout(id).seats.length, to = choices(LAYOUTS[form.layout]?.aircraft || "a320")[0]; form.pax = Math.max(1, Math.round(Math.min(1, form.pax / seats(form.layout)) * seats(to))); form.layout = to; }
+keepPrefs({ standard: true });
 pointers();
 tell(prefs.ontop ? "ontop" : "notontop");
 // Versions up to 1.3.0 could end up at another address on this PC after an update, and what a page puts by stays with its address. Just after

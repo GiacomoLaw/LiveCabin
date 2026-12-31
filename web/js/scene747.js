@@ -20,7 +20,7 @@ const { body, hull: hullOf } = outlines(half, MID, 104, 530);
 export const CLOTH = { pale: ["#b3aba1", "#7d766d"], blue: ["#4f7590", "#304c61"], orange: ["#a06f46", "#6b4829"], brown: ["#5a4a40", "#382d26"],
   navy: ["#36415a", "#222b3e"], slate: ["#566075", "#363e4f"], ink: ["#33486e", "#1f2e4b"], royal: ["#34568c", "#203862"],
   jade: ["#2f625e", "#1c4442"], umber: ["#4b3a34", "#2e2320"], coal: ["#474b55", "#2c2f37"] };
-export const clothOf = (s) => ({ first: "pale", biz: "blue", eco: "orange" })[s.cls];
+export const clothOf = (s) => s.cloth || ({ first: "pale", biz: "blue", eco: "orange" })[s.cls];
 export const shape = (first, [a, b]) => {
   const h = first ? 30 : 24.5, i = h - 5, f = first ? 20 : 14, st = ' stroke="#0007" stroke-width="1"';
   return `<path d="M-18 ${-h}Q-35 ${-h} -37 ${-h + 11}V${h - 11}Q-35 ${h} -18 ${h}H${f}V${-h}Z" fill="${b}"${st}/>${fill(-20, -i, f + 27, 2 * i, 7, a, st)}<path d="M-14 ${-i + 3}Q${f - 4} ${-i + 2} ${f + 1} 0Q${f - 4} ${i - 2} -14 ${i - 3}M3 ${-i + 3}V${i - 3}" fill="none" stroke="#fff" stroke-opacity=".22"/>
@@ -42,6 +42,13 @@ const plate = (x, y, t) => `${fill(x - 46, y - 9, 92, 18, 3, "#12161d", ' stroke
 // (galleys, lavatories, closets and the stairs as the map has them; X is where the crew rest, by the duty free)
 const royalFit = (L) => {
   const rest = [[4130, 138], [4130, 90], [4130, 42], [4214, 138], [4214, 90], [4214, 42]].map(([x, y]) => `<g transform="translate(${x} ${y}) rotate(180)" opacity=".75">${shape(false, CLOTH.brown)}${back(false, CLOTH.brown)}</g>${line(`M${x - 22} ${y - 15}L${x + 22} ${y + 15}M${x + 22} ${y - 15}L${x - 22} ${y + 15}`, "#e8e2b0", 2.4)}`).join("");
+  // (without the lounge there is a row of seats more on the right, where those for the crew and the duty free are)
+  if (L.id == "jal747") return `${closet(214, 266, 26, 78)}${spiral(846, MID, 44)}${galley(984, 215, 112, 180)}${closet(1100, 215, 60, 180)}${closet(1158, 492, 76, 104)}${galley(984, 16, 82, 104)}${closet(1158, 16, 76, 104)}${screen(1238, MID)}
+    ${galley(1622, 210, 92, 190)}${wall(1722, 30, 128)}${wall(1722, 196, 412)}${wall(1722, 482, W - 30)}${galley(1836, 200, 100, 212)}${wall(1950, 24, 134)}${wall(1950, 200, 408)}${wall(1950, 476, W - 24)}${wall(3036, 24, 126)}${wall(3036, 482, W - 24)}${screen(3238, MID)}
+    ${galley(3905, 212, 76, 186)}${wall(3988, 24, 134)}${wall(3988, 476, W - 24)}${galley(4096, 212, 210, 186)}${closet(5512, 424, 120, 74)}${closet(5512, 112, 120, 74)}${closet(5712, 240, 26, 130)}`;
+  if (L.id == "b747") return `${closet(214, 266, 26, 78)}${screen(250, MID)}${spiral(846, MID, 44)}${galley(984, 215, 112, 180)}${closet(1100, 215, 60, 180)}${closet(1158, 492, 76, 104)}${galley(984, 16, 82, 104)}${closet(1158, 16, 76, 104)}${wall(1246, 24, 134)}${wall(1246, 196, 414)}${wall(1246, 476, W - 24)}
+    ${galley(1622, 210, 92, 190)}${wall(1722, 30, 128)}${wall(1722, 196, 412)}${wall(1722, 482, W - 30)}${galley(1836, 200, 124, 212)}${wall(2540, 24, 134)}${wall(2540, 200, 408)}${wall(2540, 476, W - 24)}${wall(3036, 24, 126)}${wall(3036, 482, W - 24)}
+    ${galley(3905, 212, 76, 186)}${galley(4096, 212, 210, 186)}${closet(5512, 424, 120, 74)}${closet(5512, 112, 120, 74)}${closet(5712, 240, 26, 130)}`;
   return `${closet(214, 266, 26, 78)}${screen(250, MID)}${spiral(846, MID, 44)}${galley(984, 215, 112, 180)}${closet(1100, 215, 60, 180)}${closet(1158, 492, 76, 104)}${galley(984, 16, 82, 104)}${closet(1158, 16, 76, 104)}${screen(1238, MID)}
     ${galley(1622, 210, 92, 190)}${wall(1722, 30, 128)}${wall(1722, 196, 412)}${wall(1722, 482, W - 30)}${galley(1836, 200, 124, 212)}${screen(2020, MID)}${wall(3036, 24, 126)}${wall(3036, 482, W - 24)}${screen(3300, MID)}
     ${galley(3905, 212, 76, 186)}${galley(4096, 212, 210, 186)}${closet(4312, 212, 110, 186)}${rest}${under(4262, 14, 160, 148, 4)}${box(4262, 14, 160, 148, 4, "cv-wood")}${Array.from({ length: 8 }, (_, i) => fill(4272 + (i % 4) * 37, 24 + Math.floor(i / 4) * 66, 30, 54, 2, ["#6b3f46", "#3b4a63", "#7a6a52", "#4d5b4a"][(i * 3) % 4], ' stroke="#0006"')).join("")}${word(4342, 178, "Duty free", "dim")}

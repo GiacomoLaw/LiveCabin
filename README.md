@@ -1,11 +1,13 @@
 # Live Cabin
 
-A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. There is also the **Boeing 747-200**, laid out from United's seat map of its Royal Pacific Service: 35 seats in First, 80 in Business, 212 in Economy and eleven toilets. The map has 20 more of Business upstairs; here that is a lounge and bar for First Class only. **Upper deck** shows it, with the flight deck. It is called Retro with lounge in the list of layouts. And there are the **Boeing 777-300** and **777-200** from British Airways' seat maps: First and Club Suites that turn into beds, World Traveller Plus and World Traveller, 256 and 237 seats.
+A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with four layouts so far: Standard (business in rows 1 to 3), British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. There is also the **Boeing 747-200**, laid out from United's seat map of its Royal Pacific Service: 35 seats in First, 80 in Business, 212 in Economy and eleven toilets. The map has 20 more of Business upstairs; here that is a lounge and bar for First Class only. **Upper deck** shows it, with the flight deck. It is called Retro with lounge in the list of layouts. And there are the **Boeing 777-300** and **777-200** from British Airways' seat maps: First and Club Suites that turn into beds, World Traveller Plus and World Traveller, 256 and 237 seats.
+
+Every aircraft has a layout called **Standard**, which is what it opens with. The A320's is the usual 12 in Business and 138 in Economy; the 777s have as many in each class as Boeing gives (305 and 368 in all), and the 747-200 has 353 in three classes, without the seats upstairs. Their rows, galleys and toilets are worked out.
 
 | Aircraft | Layouts | From |
 | --- | --- | --- |
-| Airbus A319 | British Airways (143 seats, 127 of them for sale with Club to row 8), two classes (124), full economy (150) | BA: published seat maps; the others: typical |
-| Airbus A321 | British Airways (218, 196 of them for sale with Club to row 11), two classes (184), full economy (220) | BA: published seat maps; the others: typical |
+| Airbus A319 | British Airways (143 seats, 127 of them for sale with Club to row 8), standard (124), full economy (150) | BA: published seat maps; the others: typical |
+| Airbus A321 | British Airways (218, 196 of them for sale with Club to row 11), standard (184), full economy (220) | BA: published seat maps; the others: typical |
 | Airbus A340-600 | Business and Economy (317) | The seat counts of South African Airways; the rows are worked out |
 | Airbus A340-600 | Iberia (346) | A published map of it, seat by seat; the colours, galleys and toilets are partly estimated |
 | Airbus A340-600 | Cathay Pacific (288) | A map kept of it from before it left in 2008; galleys, toilets and colours are partly estimated |
@@ -13,6 +15,7 @@ A small Windows window that shows, from above, what the cabin and the hold of yo
 | Boeing 767-300 | Business and Economy (236) | Typical |
 | Boeing 777-300 | ANA (212) and ANA high density (514) | ANA's own seat maps, row by row |
 | Boeing 777-300 | JAL (244) and JAL high density (500) | JAL's own seat map; for the high density one only the seats in each class, with the rows worked out |
+| Boeing 747-200 | Japan Airlines, Executive Express (270 of its 286) | The real number in each class (44, 128 and 114), with Economy behind the fourth doors; the rows are worked out, and the 16 Business seats taken to be upstairs are not shown |
 | Embraer 145, 170, 175, 190, 195 | 50, 72, 78 (or 76 with First), 98 and 116 | Embraer's standard cabins; 190: typical |
 
 On most of these where each toilet, galley and cupboard is, and what the holds are like, is partly estimated.

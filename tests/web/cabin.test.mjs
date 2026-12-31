@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { overtake, action, create, menuOf, nextFlight, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
-import { layout } from "../../web/js/layout.js";
+import { layout, choices, LAYOUTS } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
 import { compare, demoAt, distance, fromSim, sunHeight } from "../../web/js/feed.js";
 
@@ -505,7 +505,7 @@ test("boarding is by group, and trolleys come from a galley one behind the other
 });
 
 test("every other aircraft has the seats it should, none over another or in an aisle, and flies from gate to gate and on again", () => {
-  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, a321: 184, a321eco: 220, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, ib346: 346, cx346: 288, cx77w: 294, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
+  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, a321: 184, a321eco: 220, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, a320: 150, b747: 353, jal747: 270, b772: 305, b77w: 368, ib346: 346, cx346: 288, cx77w: 294, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
   for (const [id, n] of Object.entries(SEATS)) {
     const L = layout(id), at = new Set(L.seats.map((s) => s.id)), rows = {};
     // (British Airways' middle seats kept free in Club are there, but not for sale)
@@ -613,4 +613,8 @@ test("what the app costs X-Plane is only called a cost when it is more than X-Pl
   let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, turns = (ms, drift = 0) => Array.from({ length: 6 }, (_, i) => Array.from({ length: 11 }, () => ms + drift * i + (rnd() - 0.5) * 2));
   let wrong = 0, found = 0; for (let i = 0; i < 100; i++) { if (compare(turns(25, 0.3), turns(25, 0.3)).clear) wrong++; if (compare(turns(26.5), turns(25)).clear) found++; }
   assert.ok(wrong < 12 && found > 88, `${wrong} ${found}`);
+});
+
+test("every aircraft opens with its standard cabin", () => {
+  for (const a of new Set(Object.values(LAYOUTS).map((l) => l.aircraft || "a320"))) { const [first, ...rest] = choices(a); assert.equal(LAYOUTS[first].name, "Standard", a); assert.ok(rest.every((k) => k && LAYOUTS[k].name != "Standard")); }
 });

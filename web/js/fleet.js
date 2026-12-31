@@ -15,6 +15,7 @@ export const FRAMES = {
   e195: { name: "Embraer 195", W: 274, LEN: 3011, start: 300, nose: 500, tail: [440, 42], wing: [1200, 1320, 1520, 1800, 1840, 500], holds: [["fwd", "Forward hold", "1", 470, 1170, 780, 110], ["aft", "Aft hold", "2", 1880, 2680, 2440, 110]], gear: 1760, finest: 2.6 },
   b763: { name: "Boeing 767-300", W: 472, LEN: 4560, start: 420, nose: 700, tail: [760, 84], wing: [1720, 1900, 2350, 2760, 2900, 600], can: [160, 186, 176, "DPE"], holds: [["fwd", "Forward hold", "1 and 2", 860, 1660, 1040, 178], ["aft", "Aft hold", "3 and 4", 2960, 3780, 3620, 178], ["bulk", "Bulk hold", "5", 3810, 4120, 3980, 100]], gear: 2690, finest: 1.8 },
   a346: { name: "Airbus A340-600", W: 528, LEN: 6420, start: 430, nose: 760, tail: [900, 96], wing: [2560, 2740, 3300, 3780, 3940, 640], can: [160, 210, 202, "AKE"], holds: [["fwd", "Forward hold", "1 and 2", 900, 2500, 1080, 270], ["aft", "Aft hold", "3 and 4", 4020, 5360, 5200, 270], ["bulk", "Bulk hold", "5", 5400, 5800, 5560, 112]], gear: 3680, finest: 1.8 },
+  b772: { name: "Boeing 777-200", W: 590, LEN: 5300, start: 440, nose: 800, tail: [900, 102], wing: [2060, 2240, 2800, 3260, 3430, 640], can: [160, 246, 236, "AKE"], finest: 1.8 },
   b77w: { name: "Boeing 777-300", W: 590, LEN: 6300, start: 440, nose: 800, tail: [900, 102], wing: [2500, 2680, 3280, 3760, 3975, 640], can: [160, 246, 236, "AKE"], finest: 1.8 },
 };
 const BUSINESS = { biz: "Business" };
@@ -46,6 +47,17 @@ export const CABINS = {
     aircraft: "a346", name: "Iberia", names: { biz: "Business Plus", eco: "Turista" }, cloth: { biz: "slate", eco: "coal" }, beds: ["biz"], bunk: true, welcome: true,
     parts: [{ m: { L: ["lav:100"], C: ["gal:100"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { g: 56 }, { r: [1, 12], cls: "biz", p: 100, stag: true, s: "AC-EDHG-JL", at: { 1: "A--L" } }, { m: { L: ["lav:104"], C: ["gal:120"], R: ["lav:104"] } }, { d: 2 }, { r: [14, 24], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 14: "AC--JL" } }, { d: 3 }, { r: [25, 39], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 39: "-DEGH-" } }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 4 }, { m: { C: ["gal:90"] } }, { r: [40, 53], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 40: "AC--JL", 51: "AC-DH-JL", 52: "AC-DEH-JL", 53: "-DEH-" } }, { d: 5 }, { m: { L: ["lav:104"], C: ["gal:110", "gal:104"], R: ["lav:104"] } }],
     runs: [["biz", 1, 12, 2, "hand", 2], ["mid", 14, 26, 5], ["ctr", 27, 39, 5], ["aft", 40, 53, 5]],
+  },
+  // Boeing's own three classes, with as many in each as it gives: 24, 54 and 227 in the 777-200, and 30, 84 and 254 in the 777-300
+  b772: {
+    aircraft: "b772", name: "Standard", names: { first: "First", biz: "Business", eco: "Economy" }, cloth: { first: "umber", biz: "slate", eco: "ink" }, bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:104"] } }, { d: 1 }, { w: 1 }, { r: [1, 4], cls: "first", p: 152, s: "AC-DG-HK", sp: 72 }, { w: 1 }, { r: [10, 11], cls: "biz", p: 97, s: "AC-DEG-HK" }, { m: { L: ["lav:104"], C: ["gal:110"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:80"] } }, { r: [12, 17], cls: "biz", p: 97, s: "AC-DEG-HK", at: { 17: "AC-DEG-" } }, { w: 1 }, { r: [20, 33], cls: "eco", p: 81, s: "ABC-DEG-HJK" }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 3 }, { m: { C: ["gal:70"] } }, { r: [34, 45], cls: "eco", p: 81, s: "ABC-DEG-HJK", at: { 34: "ABC--HJK", 44: "AC-DEG-HK", 45: "AC-DEG-HK" } }, { d: 4 }, { m: { L: ["lav:110"], C: ["gal:130"], R: ["lav:110"] } }],
+    runs: [["f", 1, 11, 1, "hand"], ["c", 12, 17, 2, "hand"], ["w", 20, 31, 4], ["t", 32, 45, 4]],
+  },
+  b77w: {
+    aircraft: "b77w", name: "Standard", names: { first: "First", biz: "Business", eco: "Economy" }, cloth: { first: "umber", biz: "slate", eco: "ink" }, bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:104"] } }, { d: 1 }, { w: 1 }, { r: [1, 5], cls: "first", p: 152, s: "AC-DG-HK", sp: 72 }, { w: 1 }, { r: [10, 11], cls: "biz", p: 97, s: "AC-DEG-HK" }, { m: { L: ["lav:104"], C: ["gal:110"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:90"] } }, { r: [12, 21], cls: "biz", p: 97, s: "AC-DEG-HK" }, { w: 1 }, { r: [25, 28], cls: "eco", p: 81, s: "ABC-DEG-HJK" }, { d: 3 }, { m: { L: ["lav:104"], C: ["clo:60"], R: ["lav:104"] } }, { r: [29, 41], cls: "eco", p: 81, s: "ABC-DEG-HJK" }, { m: { C: ["lav2:104"] } }, { d: 4 }, { m: { C: ["gal:70"] } }, { r: [42, 53], cls: "eco", p: 81, s: "ABC-DEG-HJK", at: { 42: "ABC--HJK", 52: "AC-DEG-HK", 53: "AC-DEG-HK" } }, { d: 5 }, { m: { L: ["lav:110"], C: ["gal:130"], R: ["lav:110"] } }],
+    runs: [["f", 1, 11, 1, "hand"], ["c", 12, 21, 2, "hand", 2], ["w", 25, 34, 5], ["e", 35, 43, 5], ["t", 44, 53, 5]],
   },
   // Cathay Pacific's three-class A340-600, flown from 2002 to 2008, from a map kept of it: 8 in First, 60 in Business and 220 in Economy. Only First
   // lay flat: Business sloped
