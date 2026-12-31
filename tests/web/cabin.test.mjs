@@ -723,3 +723,14 @@ test("in every cabin the crew stand at a counter, facing it, and not in one anot
     if (gal) for (const [c, p] of list) if (p.x < 6500) { const ahead = p.x + (p.rot == 180 ? -40 : 40), over = (v) => gal.some(([x, y, w, h]) => v > x && v < x + w && p.y > y && p.y < y + h); assert.ok(!over(p.x) && over(ahead), `${id} ${c} at ${Math.round(p.x)}, ${Math.round(p.y)}`); }
   }
 });
+
+test("after an update the crew go to where they stand in the galleys now", () => {
+  for (const id of ["cx77w", "b747"]) {
+    const S = create({ seed: 4, pax: 200, layout: id, dep: "EGLL" }, 0), L = layout(id); press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 400));
+    for (let m = 0; m < 90; m += 1 / 20) { step(S, 3, demoAt(m, 400)); const a = action(S); if (a?.[0]) press(S, a[0]); }
+    // (as an older version had them, facing the wrong way in the wrong place)
+    S.v = 11; for (const c of S.crew) if (!c.cart) Object.assign(c, { job: "idle", path: [], x: L.posts[c.id].x, y: L.posts[c.id].y, item: "galley", ops: [{ wait: 200, act: "Tidying the galley", item: "galley", rot: L.posts[c.id].rot ? 0 : 180 }] });
+    const T = resume(JSON.parse(JSON.stringify(S))); assert.ok(T); step(T, 1, demoAt(90, 400)); step(T, 1, demoAt(90, 400)); step(T, 1, demoAt(90, 400));
+    for (const c of T.crew) if (c.act == "Tidying the galley" && !c.cart && !c.path.length) assert.equal(c.rot, L.posts[c.id].rot, `${id} ${c.id}`);
+  }
+});

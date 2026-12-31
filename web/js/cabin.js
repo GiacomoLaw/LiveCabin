@@ -14,7 +14,7 @@ import { beginTurn, endTurn, turnDone, turnStep } from "./turnaround.js";
 import { armed, closeNow, disarm, eventStep, goneAround, holdBack, mayStand, missingStep, tieOf, whoElse } from "./events.js";
 import { between, crewOf, passengers, pick, rnd } from "./people.js";
 
-export const VERSION = 11;
+export const VERSION = 12;
 export const STAGES = {
   waiting: "Before boarding", boarding: "Boarding", ready: "Boarding complete", taxi: "Taxiing out", takeoff: "Taking off", climb: "Climbing",
   cruise: "Cruising", descent: "Descending", approach: "On approach", taxiin: "Taxiing in", parked: "Parked", leaving: "Disembarking", empty: "Everyone is off", turn: "Turnaround",
@@ -92,6 +92,16 @@ export function create(cfg, now = Date.now()) {
 
 // A flight kept by another version of the app, made fit for this one, so an update in the middle of it changes nothing for those on board:
 // whatever is new since then is filled in, and all that was there stays. Nothing if it cannot be carried on.
+// (what one of the crew was doing in a galley is done where they stand in it now: that may be somewhere else than it was)
+function replaced(S, c) {
+  const post = L_(S).posts[c.id], late = (o) => o?.wait != null && o.item == "galley" && !/\bbed\b/.test(o.act);
+  if (!post || c.cart || !c.ops) return;
+  const spot = (o) => (post.deep && !post.idle && /oading the trolley|trolley ready/.test(o.act) ? standsBack(post) : go(post.x, post.y)), out = [];
+  if (!c.path.length && late(c.ops[0])) out.push(spot(c.ops[0]));
+  else if (c.path.length && late(c.ops[0])) { c.path = []; out.push(spot(c.ops[0])); }
+  c.ops.forEach((o, i) => { out.push(o.go && late(c.ops[i + 1]) ? { ...o, ...spot(c.ops[i + 1]), act: o.act } : late(o) ? { ...o, rot: post.rot } : o); });
+  c.ops = out;
+}
 export function resume(kept) {
   try {
     const S = structuredClone(kept);
@@ -104,6 +114,7 @@ export function resume(kept) {
     // (already being made ready for landing: not told again, and not sent round again)
     if (S.secure && UP.includes(S.stage)) { S.told[40] ||= S.t; S.told[20] ||= S.t; if (S.checking) S.lastBag ||= S.t; }
     if (S.sat && S.secure && UP.includes(S.stage)) S.told[10] ||= S.t;
+    for (const c of S.crew) replaced(S, c);
     S.v = VERSION;
     // (tried out on a copy first)
     const R = structuredClone(S);
