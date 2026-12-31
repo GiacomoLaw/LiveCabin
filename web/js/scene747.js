@@ -19,7 +19,7 @@ const { body, hull: hullOf } = outlines(half, MID, 104, 530);
 // what the seats are covered in, light and dark: a colour for each class, and brown for where the crew rest
 export const CLOTH = { pale: ["#b3aba1", "#7d766d"], blue: ["#4f7590", "#304c61"], orange: ["#a06f46", "#6b4829"], brown: ["#5a4a40", "#382d26"],
   navy: ["#36415a", "#222b3e"], slate: ["#566075", "#363e4f"], ink: ["#33486e", "#1f2e4b"], royal: ["#34568c", "#203862"],
-  umber: ["#4b3a34", "#2e2320"], coal: ["#474b55", "#2c2f37"] };
+  jade: ["#2f625e", "#1c4442"], umber: ["#4b3a34", "#2e2320"], coal: ["#474b55", "#2c2f37"] };
 export const clothOf = (s) => ({ first: "pale", biz: "blue", eco: "orange" })[s.cls];
 export const shape = (first, [a, b]) => {
   const h = first ? 30 : 24.5, i = h - 5, f = first ? 20 : 14, st = ' stroke="#0007" stroke-width="1"';

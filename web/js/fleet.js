@@ -47,6 +47,21 @@ export const CABINS = {
     parts: [{ m: { L: ["lav:100"], C: ["gal:100"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { g: 56 }, { r: [1, 12], cls: "biz", p: 100, stag: true, s: "AC-EDHG-JL", at: { 1: "A--L" } }, { m: { L: ["lav:104"], C: ["gal:120"], R: ["lav:104"] } }, { d: 2 }, { r: [14, 24], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 14: "AC--JL" } }, { d: 3 }, { r: [25, 39], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 39: "-DEGH-" } }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 4 }, { m: { C: ["gal:90"] } }, { r: [40, 53], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 40: "AC--JL", 51: "AC-DH-JL", 52: "AC-DEH-JL", 53: "-DEH-" } }, { d: 5 }, { m: { L: ["lav:104"], C: ["gal:110", "gal:104"], R: ["lav:104"] } }],
     runs: [["biz", 1, 12, 2, "hand", 2], ["mid", 14, 26, 5], ["ctr", 27, 39, 5], ["aft", 40, 53, 5]],
   },
+  // Cathay Pacific's three-class A340-600, flown from 2002 to 2008, from a map kept of it: 8 in First, 60 in Business and 220 in Economy. Only First
+  // lay flat: Business sloped
+  cx346: {
+    aircraft: "a346", name: "Cathay Pacific", names: { first: "First", biz: "Business", eco: "Economy" }, cloth: { first: "umber", biz: "slate", eco: "jade" }, beds: ["first"], bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["clo:50"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 2], cls: "first", p: 201, s: "A-DG-K", sp: 84 }, { w: 1 }, { r: [11, 12], cls: "biz", p: 152, s: "AC-DG-HK", sp: 64 }, { r: [14, 17], cls: "biz", p: 152, s: "AC-DG-HK", sp: 64 }, { m: { L: ["lav:104"], C: ["gal:120"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:90"] } }, { r: [18, 21], cls: "biz", p: 152, s: "AC-DG-HK", sp: 64 }, { w: 1 }, { d: 3 }, { r: [30, 44], cls: "eco", p: 81, s: "AC-DEFG-HK", at: { 44: "AC--HK" } }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 4 }, { m: { C: ["gal:70"] } }, { r: [54, 63], cls: "eco", p: 81, s: "AC-DEFG-HK", at: { 54: "AC--HK" } }, { r: [64, 67], cls: "eco", p: 81, s: "AC-DFG-HK" }, { d: 5 }, { m: { L: ["lav:104"], C: ["gal:110", "gal:104"], R: ["lav:104"] } }],
+    runs: [["f", 1, 12, 1, "hand"], ["c", 14, 21, 2, "hand", 2], ["mid", 30, 44, 5], ["aft", 54, 67, 5]],
+  },
+  // and its 777-300ER with First, on which two maps agree seat by seat: 6 in First, 53 in Business at an angle, each by an aisle, 34 in Premium
+  // Economy and 201 in Economy
+  cx77w: {
+    aircraft: "b77w", name: "Cathay Pacific", names: { first: "First", biz: "Business", plus: "Premium Economy", eco: "Economy" }, cloth: { first: "umber", biz: "jade", plus: "coal", eco: "jade" }, beds: ["first", "biz"], bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["lav:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 2], cls: "first", p: 206, s: "A-D-K", sp: 96 }, { w: 1 }, { g: 34 }, { r: [11, 12], cls: "biz", p: 110, turn: 30, s: "A-DG-K" }, { g: 44 }, { m: { L: ["lav:104"], C: ["gal:104"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:90"], R: ["lav:104"] } }, { g: 24 }, { r: [15, 26], cls: "biz", p: 110, turn: 30, s: "A-DG-K", at: { 15: "A--" } }, { g: 44 }, { w: 1 }, { d: 3 }, { m: { R: ["lav:104"] }, over: 160 },
+      { r: [30, 34], cls: "plus", p: 97, s: "AC-DEFG-HK", at: { 30: "-DEFG-", 31: "AC-DEFG-" } }, { w: 1 }, { r: [39, 46], cls: "eco", p: 81, s: "ABC-DEFG-HJK", at: { 39: "AC-DEFG-", 46: "-DEFG-HJK" } }, { m: { L: ["lav:104"], C: ["gal:70"] }, back: 74 }, { d: 4 }, { m: { C: ["gal:70"] } }, { r: [59, 68], cls: "eco", p: 81, s: "ABC-DEFG-HJK", at: { 59: "ABC--HJK" } }, { r: [69, 72], cls: "eco", p: 81, s: "ABC-DEG-HJK", at: { 72: "AC-DEG-" } }, { d: 5 }, { m: { L: ["lav:110"], C: ["lav2:104", "gal:120"], R: ["lav:110"] } }],
+    runs: [["f", 1, 12, 1, "hand"], ["c", 15, 26, 2, "hand", 2], ["w", 30, 43, 5], ["e", 44, 63, 5], ["t", 64, 72, 5]],
+  },
   // from ANA's own description of it, row by row: 8 in First, 64 in Business where every other row faces backwards, 24 in Premium Economy and 116
   ana77w: {
     aircraft: "b77w", name: "ANA, standard", names: { first: "First", biz: "Business", plus: "Premium Economy", eco: "Economy" }, cloth: { first: "slate", biz: "navy", plus: "royal", eco: "royal" }, beds: ["first", "biz"], bunk: true, welcome: true,
@@ -87,6 +102,8 @@ export function build(id) {
   // across: where each seat of a row is, from the left; and the middle of the aisles
   const across = (p) => {
     const sp = p.sp || (twin ? SPACE[p.cls] : { biz: 58, eco: 48 }[p.cls]), B = p.s.split("-"), at = {}, side = (list, left) => { const n = list.length; [...list].forEach((l, i) => { at[l] = left ? W - EDGE - sp * (i + 0.5) : EDGE + sp * (n - i - 0.5); }); return EDGE + sp * n; };
+    // (half sideways: to the window along the sides, and towards each other in the middle)
+    if (p.turn) return { sp, at: { A: 508, D: 358, G: 232, K: 82 }, ay: [435, 155] };
     if (p.stag) { const e = W - 33, c = W - 76; Object.assign(at, { A: e, C: c, E: MID + 69, D: MID + 27, H: MID - 27, G: MID - 69, J: W - c, L: W - e }); const y = (c + MID + 69) / 2; return { sp, at, ay: [y, W - y] }; }
     if (p.room) { Object.assign(at, { A: 548, C: 498, D: 377, E: 327, F: 263, G: 213, H: 92, K: 42 }); return { sp, at, ay: [437, 153] }; }
     const a = side(B[0], true), z = side(B.at(-1), false);
@@ -107,14 +124,14 @@ export function build(id) {
       from(...p.r).forEach((n, j) => {
         const s = p.at?.[n] || p.s, B = s.split("-"), base = p.s.split("-"), cx = x + (j + 1) * pitch - 42, list = [];
         B.forEach((b, q) => {
-          const letters = [...b].filter((l) => l != ":"), last = q == B.length - 1, short = !p.stag && (q == 0 || last) && letters.length < base[q]?.length && !b.includes(":");
+          const letters = [...b].filter((l) => l != ":"), last = q == B.length - 1, short = !p.stag && !p.turn && (q == 0 || last) && letters.length < base[q]?.length && !b.includes(":");
           letters.forEach((l, i2) => { let y = A.at[l]; if (short) y = q == 0 ? W - EDGE - 4 - A.sp * (i2 + 0.5) : EDGE + 4 + A.sp * (letters.length - i2 - 0.5); list.push([l, y, q, last]); });
         });
-        const back = p.room && n % 2 == 1, here = p.stag ? list.filter(([l]) => (n % 2 ? "ADHL" : "CEGJ").includes(l)) : p.room ? list.filter(([l]) => (back ? "AEFK" : "CDGH").includes(l)) : list;
+        const facing = { A: 180 - p.turn, D: 180 + p.turn, G: 180 - p.turn, K: 180 + p.turn }, back = p.room && n % 2 == 1, here = p.stag ? list.filter(([l]) => (n % 2 ? "ADHL" : "CEGJ").includes(l)) : p.room ? list.filter(([l]) => (back ? "AEFK" : "CDGH").includes(l)) : list;
         rows.push({ n, x: cx, cls: p.cls, exit: Boolean(p.exit?.includes(n)), fixed: j == p.r[1] - p.r[0] && !C.beds?.includes(p.cls) });
         for (const [l, y0, q, last] of here) {
           const left = q == 0, right = last, a = twin ? (left ? 0 : right ? 1 : y0 >= MID - 1 ? 0 : 1) : 0, y = y0 - (left ? 1 : right ? -1 : 0) * taper(cx);
-          seats.push({ id: n + l, row: n, l, x: cx, y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), slim: p.stag ? 0.8 : 1, sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
+          seats.push({ id: n + l, row: n, l, x: cx + (p.turn && (left || right) ? 42 : 0), y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: p.turn ? facing[l] : back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), slim: p.stag ? 0.8 : 1, sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
         }
       });
       x += pitch * (p.r[1] - p.r[0] + 1); path.push([x0 + 30, A.ay], [x - 20, A.ay]); near = A; return;

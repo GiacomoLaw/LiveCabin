@@ -25,7 +25,7 @@ export function deckBuilt(L) {
   const { LEN, W } = L, { half, twin, MID, body, hull } = shapeOf(L), inside = insideBuilt(L), kinds = {}, thin = taperOf(L.frame),
     lane = (a) => Array.from({ length: 160 }, (_, i) => { const x = L.frame.start + 60 + ((L.lastX + 40 - L.frame.start - 60) * i) / 159; return `${x.toFixed(0)} ${L.ay(a, x).toFixed(0)}`; }).join("L"),
     of = (s) => { const k = `s${s.cls}`; kinds[k] ||= s.suite ? `<g transform="scale(1 ${s.slim || 1})">${suite(s.cls == "first", cloth(L, s.cls))}</g>` : `<g transform="scale(${big(s) ? 1 : 0.98} ${scale(s).toFixed(3)})">${shape(big(s), cloth(L, s.cls))}${back(big(s), cloth(L, s.cls))}</g>`; return k; };
-  const seats = L.seats.map((s) => (s.suite ? "" : under(s.x - 18, s.y - 22, 52, 44, 8))).join("") + L.seats.map((s) => { const flip = (s.side > 0) == (s.rot == 180); return `<use href="#${of(s)}" transform="translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${s.rot})${s.suite && !flip ? " scale(1 -1)" : ""}"/>`; }).join("");
+  const seats = L.seats.map((s) => (s.suite ? "" : under(s.x - 18, s.y - 22, 52, 44, 8))).join("") + L.seats.map((s) => { const flip = s.rot % 180 ? s.rot < 180 : (s.side > 0) == (s.rot == 180); return `<use href="#${of(s)}" transform="translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${s.rot})${s.suite && !flip ? " scale(1 -1)" : ""}"/>`; }).join("");
   const win = windowsBuilt(L).map(({ x, y, tilt }) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})">${box(-12, -3.5, 24, 7, 3, "cv-win")}</g>`).join(""), vinyl = "#8c8f92", aisle = twin ? 40 : 38;
   return `${hull(LEN)}<defs>${Object.entries(kinds).map(([k, v]) => `<g id="${k}">${v}</g>`).join("")}<clipPath id="in"><path d="${inside}"/></clipPath></defs>
     <g clip-path="url(#in)">${box(0, 0, LEN, W, 3, "cv-floor")}${fill(0, 0, L.frame.start, W, 0, "#3b4048")}
@@ -35,7 +35,7 @@ export function deckBuilt(L) {
     ${seats}
     ${L.rows.map((r) => Array.from({ length: L.aisles }, (_, a) => a).filter((a) => L.seats.some((s) => s.row == r.n && s.a == a)).map((a) => `<text x="${(r.x + 2).toFixed(0)}" y="${(L.ay(a, r.x) + 1).toFixed(0)}" style="font:600 13px Archivo,system-ui,sans-serif;fill:#ffffff5c;text-anchor:middle;dominant-baseline:middle">${r.n}</text>`).join("") + (r.exit ? [-1, 1].map((q) => { const y = MID + q * (half(r.x) - 6); return fill(r.x - 62, y - 3, 44, 6, 1, "#2f9e55"); }).join("") : "")).join("")}
     ${L.walls.map((x) => { const h = half(x) - 16, gaps = Array.from({ length: L.aisles }, (_, a) => L.ay(a, x)).sort((a, b) => a - b); let y = MID - h; const out = []; for (const g of gaps) { out.push(wall(x, y, g - 27)); y = g + 27; } return out.join("") + wall(x, y, MID + h); }).join("")}
-    ${L.boxes.map(([what, x, y, w, h]) => (what == "gal" && w > 55 ? galley(x, y, w, h) : closet(x, y, w, h))).join("")}${L.lavs.map(lavatory).join("")}${Object.values(L.jumps).map(crewSeat).join("")}`;
+    ${L.boxes.map(([what, x, y, w, h]) => (what == "gal" && w > 55 && h > 92 ? galley(x, y, w, h) : closet(x, y, w, h))).join("")}${L.lavs.map(lavatory).join("")}${Object.values(L.jumps).map(crewSeat).join("")}`;
 }
 
 export function holdBuilt(L) {
