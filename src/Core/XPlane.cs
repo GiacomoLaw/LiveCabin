@@ -52,7 +52,14 @@ namespace LiveCabin.Core
         // the weather and the APU, looked at twice a minute
         public static readonly string[] Outside = { "sim/weather/aircraft/temperature_ambient_deg_c", "sim/weather/aircraft/precipitation_on_aircraft_ratio", "sim/weather/aircraft/snow_on_aircraft_ratio", "sim/cockpit2/electrical/APU_running" };
         readonly double?[] outside = new double?[4];
-        DateTime outsideLooked;
+        DateTime outsideLooked, slowLooked;
+        Sample before;
+        // how long X-Plane takes over a frame, in seconds: only asked for while the page measures what the app costs
+        public static readonly string[] FramePeriods = { "sim/time/framerate_period", "sim/operation/misc/frame_rate_period" };
+        // What changes slowly, or need not be known at once, is asked for every six seconds: where it is, how high, whether the engines run, and the
+        // rate of time. X-Plane answers each of these between two of its own frames, so the fewer the better.
+        static readonly TimeSpan Slowly = TimeSpan.FromSeconds(5.5);
+        static readonly int[] Slow = { 0, 1, 2, 7 };
         // The seatbelt sign: the ToLiss Airbuses are taken to say whether theirs is lit under a name of their own; others
         // use X-Plane's switch (1 on, 0 off, 2 automatic). Looked for again now and then, as an aircraft may be changed.
         public const string ToLissBelts = "AirbusFBW/SeatBeltSignsOn", PlainBelts = "sim/cockpit2/switches/fasten_seat_belts";
@@ -118,7 +125,8 @@ namespace LiveCabin.Core
             if (Names.Any(n => !map.ContainsKey(n))) return false;
             extra.Clear();
             foreach (var n in Extras.Concat(Outside)) extra[n] = await Find(n).ConfigureAwait(false);
-            beltsLooked = outsideLooked = DateTime.MinValue;
+            beltsLooked = outsideLooked = slowLooked = DateTime.MinValue;
+            before = null;
             ids = map;
             return true;
         }
@@ -161,6 +169,16 @@ namespace LiveCabin.Core
             }
         }
 
+        public async Task<double?> FramePeriod()
+        {
+            foreach (var n in FramePeriods)
+            {
+                if (!extra.ContainsKey(n)) extra[n] = await Find(n).ConfigureAwait(false);
+                if (await Extra(n).ConfigureAwait(false) is double p && p > 0.0005 && p < 2) return p;
+            }
+            return null;
+        }
+
         // One sample, or null while X-Plane has no flight loaded. Throws when X-Plane cannot be reached. Given the last one (level in the
         // cruise, where little changes), only the g-force and whether it is paused are asked for, and the rest is as it was.
         public async Task<Sample> Read(DateTime now, Sample last = null)
@@ -176,18 +194,30 @@ namespace LiveCabin.Core
                 }
                 if (!await Lookup().ConfigureAwait(false)) return null;
                 var v = new object[Names.Length];
-                for (int i = 0; i < v.Length; i++) v[i] = await Value(ids[Names[i]]).ConfigureAwait(false);
+                // (every time when time goes by faster, as it is soon somewhere else)
+                bool every = before == null || before.Rate > 1 || now - slowLooked >= Slowly || now < slowLooked;
+                for (int i = 0; i < v.Length; i++) if (every || Array.IndexOf(Slow, i) < 0) v[i] = await Value(ids[Names[i]]).ConfigureAwait(false);
                 var s = new Sample
                 {
                     Time = now, Lat = Num(v[0]), Lon = Num(v[1]), AltFt = Num(v[2]) * FtPerM, AglFt = Num(v[3]) * FtPerM, GroundSpeedKt = Num(v[4]) * KtPerMs,
                     VerticalSpeedFpm = Num(v[5]), OnGround = Num(v[6]) != 0, EnginesRunning = v[7] is List<object> e ? e.Any(x => Num(x) != 0) : Num(v[7]) != 0, Paused = Num(v[8]) != 0,
                 };
                 s.G = await Extra(Extras[0]).ConfigureAwait(false) ?? 1;
-                s.Rate = (int)Math.Max(1, Math.Min(16, await Extra(Extras[1]).ConfigureAwait(false) ?? 1));
+                if (!every)
+                {
+                    var b = before.At(now);
+                    s.Lat = b.Lat; s.Lon = b.Lon; s.AltFt = b.AltFt + s.VerticalSpeedFpm * (now - slowLooked).TotalMinutes; s.EnginesRunning = b.EnginesRunning; s.Rate = b.Rate; s.Clock = b.Clock;
+                }
+                else
+                {
+                    slowLooked = now;
+                    s.Rate = (int)Math.Max(1, Math.Min(16, await Extra(Extras[1]).ConfigureAwait(false) ?? 1));
                 double? secs = await Extra(Extras[2]).ConfigureAwait(false), days = await Extra(Extras[3]).ConfigureAwait(false);
                 // X-Plane has no year, so it is this one
                 if (secs >= 0 && secs <= 86400 && days >= 0 && days <= 366)
                     s.Clock = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(Math.Floor(days.Value)).AddSeconds(Math.Floor(secs.Value));
+                before = s;
+                }
                 s.Belts = await Belts(s.AltFt, now).ConfigureAwait(false);
                 if (now - outsideLooked >= TimeSpan.FromSeconds(30))
                 {

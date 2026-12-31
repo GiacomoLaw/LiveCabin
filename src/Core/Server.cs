@@ -18,6 +18,7 @@ namespace LiveCabin.Core
         readonly TcpListener listener;
         readonly Func<string, byte[]> file;
         readonly Func<string> state;
+        readonly Func<bool, Task<string>> frame;
         volatile bool closed;
         public int Port { get; }
         public string Url => "http://127.0.0.1:" + Port + "/";
@@ -44,8 +45,9 @@ namespace LiveCabin.Core
             Task.Run(Accept);
         }
 
-        public Server(Func<string, byte[]> file, Func<string> state)
+        public Server(Func<string, byte[]> file, Func<string> state, Func<bool, Task<string>> frame = null)
         {
+            this.frame = frame;
             this.file = file;
             this.state = state;
             // The same port each time, as what the page keeps goes by it: tried for a few seconds, in case the last one is still closing,
@@ -126,6 +128,7 @@ namespace LiveCabin.Core
             if (first.Length < 2 || first[0] != "GET") return ("405 Method Not Allowed", "text/plain", none);
             var path = first[1].Split('?')[0].TrimStart('/');
             if (path == "state") return ("200 OK", "application/json", Encoding.UTF8.GetBytes(state()));
+            if (path == "frame" && frame != null) return ("200 OK", "application/json", Encoding.UTF8.GetBytes(frame(first[1].EndsWith("?quiet")).GetAwaiter().GetResult()));
             if (path == "") path = "index.html";
             var body = file(path);
             return body == null || !Types.TryGetValue(Path.GetExtension(path), out var type) ? ("404 Not Found", "text/plain", none) : ("200 OK", type, body);

@@ -92,7 +92,7 @@ namespace LiveCabin
                 // X-Plane always comes first for the processor
                 Performance.StayOutOfTheWay(Process.GetCurrentProcess());
                 using (var link = new Link())
-                using (var server = new Server(Page, () => link.ToJson(DateTime.UtcNow)))
+                using (var server = new Server(Page, () => link.ToJson(DateTime.UtcNow), link.Frame))
                 {
                     // (for looking at it in a browser, or testing: no window, only the page)
                     if (serve)

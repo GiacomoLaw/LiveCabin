@@ -2,15 +2,15 @@
 import { divert, tieOf, wet } from "./events.js";
 import { FIRST, layout, LAYOUTS } from "./layout.js";
 import { about, mind } from "./personality.js";
-import { waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts } from "./cabin.js";
-import { demoAt, distance, flightTime, fromSim } from "./feed.js";
+import { waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts, say } from "./cabin.js";
+import { compare, demoAt, distance, flightTime, fromSim } from "./feed.js";
 import { catered, trolleysOf, turnBusy } from "./turnaround.js";
 import { draw, memory } from "./draw.js";
 import { compsOf, LOADS, weights, whereIs } from "./hold.js";
 
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-const KEPT = "livecabin", PREFS = "livecabin-prefs", prefs = { sound: false, ontop: true, ...store.get(PREFS) }, keepPrefs = (x) => store.set(PREFS, Object.assign(prefs, x));
+const KEPT = "livecabin", PREFS = "livecabin-prefs", prefs = { sound: false, ontop: true, smooth: false, ...store.get(PREFS) }, keepPrefs = (x) => store.set(PREFS, Object.assign(prefs, x));
 const shell = window.chrome?.webview, tell = (m) => shell?.postMessage(m);
 
 let layer = "cabin", diverting = false, S = null, flight = null, sim = null, simAt = 0, link = "off", demo = null, env = null, last = performance.now(), picked = null, airports = [];
@@ -35,6 +35,7 @@ const view = { x: 600, y: 185, k: 0.8, follow: true };
 
 // ---------- X-Plane ----------
 async function pull() {
+  if (still) return;
   try {
     const r = await fetch("/state", { cache: "no-store", signal: AbortSignal.timeout(4000) }), v = await r.json();
     link = v.link;
@@ -109,17 +110,17 @@ function keep(update = false) {
 addEventListener("pagehide", () => keep());
 // Drawn as smoothly as it can be for a small, steady share of one processor core: what a frame takes on this PC, beside whatever else it is
 // doing, says how long to wait for the next. A frame that would look the same is not drawn again (draw.js). While X-Plane or anything else is
-// in front, half as often; and not at all while the window is minimised, hidden or covered.
-let touched = 0, away = false, front = null, idle = 0, stripAt = 0;
+// in front, about 15 times a second (or 30, with Smooth on); and not at all while the window is minimised, hidden or covered.
+let touched = 0, away = false, still = false, front = null, idle = 0, stripAt = 0;
 for (const e of ["pointerdown", "pointermove", "wheel", "keydown", "resize"]) addEventListener(e, () => { touched = performance.now(); if (nap) { clearTimeout(nap); nap = 0; turn(); } }, { passive: true });
 shell?.addEventListener("message", (e) => { if (e.data && "front" in e.data) front = e.data.front; if (e.data && "away" in e.data) { away = e.data.away; turn(); } });
 const behind = () => !(front ?? document.hasFocus()) && performance.now() - touched > 1500;
 let loop = 0, nap = 0, slept = false, cost = 5, drawn = 0, before = 0, beat = 16.7;
-function turn() { if (!loop && !nap && !away && !document.hidden) loop = requestAnimationFrame(round); }
+function turn() { if (!loop && !nap && !away && !still && !document.hidden) loop = requestAnimationFrame(round); }
 // In step with the screen: every one of its beats, or every second or third, and so on, but evenly
 function round(t) {
   loop = 0;
-  if (away || document.hidden) return;
+  if (away || still || document.hidden) return;
   if (!S) return void setTimeout(turn, 300);
   const gap = t - before; before = t;
   // (only from one straight to the next says how long a beat is)
@@ -144,16 +145,51 @@ function pause() {
   if (performance.now() - touched < 1500) return Math.max(16, cost * 1.6);
   const half = $("view").clientWidth / 2 / view.k, moves = layer == "hold" ? Object.values(S.hold.doors).some(Boolean) : S.turn?.truck || S.turn?.staff.length || S.carts.length || [...S.people, ...S.crew].some((p) => p.path.length && Math.abs(p.x - view.x) < half);
   // (about a fifth of a processor core at most while somebody walks in view, and a sixth while they only sit there)
-  const least = behind() ? 32 : 16;
+  const least = !behind() ? 16 : prefs.smooth ? 32 : 65;
   // (and when the last few would all have looked the same it only looks now and then whether there is something new)
-  return Math.max(idle > 3 ? (behind() ? 100 : 50) : least, cost * (moves || view.settling ? 5 : 6));
+  return Math.max(idle > 3 ? (behind() ? 130 : 50) : least, cost * (moves || view.settling ? 5 : 6));
 }
+let every = false;
 setInterval(() => {
   if (!S) return;
+  if (still) return;
   if (document.hidden || away) advance();
   if (renewing || Date.now() - keptAt > 10e3) keep();
-  if (!away) panel();
+  if (!away && !(behind() && (every = !every))) panel();
 }, 500);
+
+// ---------- what it costs X-Plane ----------
+// X-Plane's own frame time with the app at work, and with it wholly at rest: nothing drawn and nothing asked for but that. In turns, so that
+// what changes outside meanwhile weighs on both alike
+let testing = null;
+async function measure() {
+  const mine = (testing = {}), work = [], rest = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), tellThem = (title) => { if (S) say(S, title, "mark"); };
+  tellThem("Checking X-Plane's frame rate for about two minutes. Click on X-Plane now, and leave the view as it is");
+  panel(); await wait(8000);
+  try {
+    for (let i = 0; i < 12 && testing == mine; i++) {
+      // (work, rest, rest, work…)
+      const quiet = [1, 2].includes(i % 4), list = [];
+      still = quiet; if (!quiet) turn();
+      for (let k = 0; k < 16 && testing == mine; k++) {
+        const v = await fetch("/frame" + (quiet ? "?quiet" : ""), { cache: "no-store", signal: AbortSignal.timeout(4000) }).then((r) => r.json()).catch(() => ({}));
+        if (k > 4 && v.ms) list.push(v.ms);
+        await wait(500);
+      }
+      if (list.length) (quiet ? rest : work).push(list);
+    }
+  } finally { still = false; }
+  const whole = testing == mine;
+  if (whole) testing = null;
+  turn();
+  if (!whole) return void panel();
+  if (work.length < 6 || rest.length < 6) tellThem("X-Plane did not say what its frame rate is, so it could not be checked");
+  else {
+    const c = compare(work, rest), f = (x) => x.toFixed(1);
+    tellThem(`X-Plane's frame rate: ${f(c.work)} with Live Cabin at work, ${f(c.rest)} with it at rest. ${c.clear ? (c.by > 0 ? `Live Cabin costs ${c.by.toFixed(2)} ms a frame` : "It was no slower with Live Cabin at work") : "That is no more than it varies by itself"}`);
+  }
+  panel();
+}
 
 // ---------- sound ----------
 let audio = null;
@@ -261,7 +297,7 @@ function linkWords() {
 }
 function header() {
   const f = flight, name = S ? esc([f.number, [f.dep?.icao, f.arr?.icao].filter(Boolean).join(" to ")].filter(Boolean).join(", ")) || L_(S).name : "Live Cabin";
-  put("top", `<h1>${name}</h1>${S ? `<span class="st">${STAGES[S.stage]}</span>` : ""}${linkWords()}<span class="r">${demo ? [1, 10, 30].map((r) => `<button type="button" data-do="rate${r}" aria-pressed="${demo.rate == r}">${r}×</button>`).join("") : ""}<button type="button" data-do="sound" aria-pressed="${prefs.sound}" title="Read the crew's announcements aloud">Sound</button>${shell ? `<button type="button" data-do="ontop" aria-pressed="${prefs.ontop}" title="Keep this window above X-Plane">On top</button>` : ""}${shell && S ? '<button type="button" data-do="updates" title="Look for a new version. Your flight carries on through it">Updates</button>' : ""}${S ? '<button type="button" data-do="new">New flight</button>' : ""}</span>`);
+  put("top", `<h1>${name}</h1>${S ? `<span class="st">${STAGES[S.stage]}</span>` : ""}${linkWords()}<span class="r">${demo ? [1, 10, 30].map((r) => `<button type="button" data-do="rate${r}" aria-pressed="${demo.rate == r}">${r}×</button>`).join("") : ""}<button type="button" data-do="sound" aria-pressed="${prefs.sound}" title="Read the crew's announcements aloud">Sound</button>${shell ? `<button type="button" data-do="ontop" aria-pressed="${prefs.ontop}" title="Keep this window above X-Plane">On top</button><button type="button" data-do="smooth" aria-pressed="${prefs.smooth}" title="Draw 30 times a second rather than 15 while X-Plane is in front">Smooth</button>${fresh() && S ? `<button type="button" data-do="measure" title="Compares X-Plane's frame rate with this app at work and at rest">${testing ? "Stop the check" : "Check fps"}</button>` : ""}` : ""}${shell && S ? '<button type="button" data-do="updates" title="Look for a new version. Your flight carries on through it">Updates</button>' : ""}${S ? '<button type="button" data-do="new">New flight</button>' : ""}</span>`);
 }
 // what to say on the way in: the one that is due stands out, and those said are ticked
 const landing = (a) => (!calls(S).length || calls(S).every((n) => S.told[n]) ? "" : `<span class="calls"><span class="mute">Minutes to landing</span>${calls(S).map((n) => `<button type="button" data-do="m${n}" title="${callText(n).join(". ")}"${a?.[0] == "m" + n ? ' class="pri"' : ""}${S.told[n] ? " disabled" : ""}>${S.told[n] ? "✓ " : ""}${n}</button>`).join("")}</span>`);
@@ -306,6 +342,8 @@ document.addEventListener("click", (e) => {
   const k = e.target.closest?.("[data-do]")?.dataset.do;
   if (!k) return;
   if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) speechSynthesis?.cancel(); }
+  else if (k == "smooth") keepPrefs({ smooth: !prefs.smooth });
+  else if (k == "measure") { if (testing) { testing = null; say(S, "The check was stopped"); } else measure(); }
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell(prefs.ontop ? "ontop" : "notontop"); }
   else if (["check", "install"].includes(k)) { if (k == "install") keep(true); return tell(k); }
   else if (k == "updates") { asked = true; updates(); if (!["found", "installing", "checking"].includes(update?.state)) tell("check"); return; }

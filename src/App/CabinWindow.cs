@@ -97,6 +97,7 @@ namespace LiveCabin
             string now = "{\"front\":" + (front ? "true" : "false") + ",\"away\":" + (away ? "true" : "false") + "}";
             if (now == seen) return;
             seen = now;
+            Performance.Behind(!front);
             web.CoreWebView2.PostWebMessageAsJson(now);
         }
 

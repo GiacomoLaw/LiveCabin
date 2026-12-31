@@ -7,7 +7,7 @@ import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../.
 import { about, mind } from "../../web/js/personality.js";
 import { layout } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
-import { demoAt, distance, fromSim, sunHeight } from "../../web/js/feed.js";
+import { compare, demoAt, distance, fromSim, sunHeight } from "../../web/js/feed.js";
 
 const UP = ["climb", "cruise", "descent", "approach"];
 export function fly(cfg, total, look = () => {}, calls = true) {
@@ -607,4 +607,10 @@ test("a go-around frightens some, is explained, and is followed by a landing; a 
   const U = doorsShut(booked({ seed: 8 })); m = 1; while (U.stage != "taxiin") { m += 1 / 30; step(U, 2, demoAt(m, T)); const a = action(U); if (a?.[0]) press(U, a[0]); }
   for (let i = 0; i < 60; i++) step(U, 1, { ...e, phase: "approach", agl: 200 + i * 30, alt: 200, vs: 1700, toGo: 5 }); assert.equal(U.arounds, 1); assert.equal(U.stage, "approach");
   for (let i = 0; i < 60; i++) step(U, 1, { ...e, phase: "landed", agl: 0, vs: 0, touch: -120, toGo: 0 }); assert.equal(U.touch, 120);
+});
+
+test("what the app costs X-Plane is only called a cost when it is more than X-Plane varies by itself", () => {
+  let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, turns = (ms, drift = 0) => Array.from({ length: 6 }, (_, i) => Array.from({ length: 11 }, () => ms + drift * i + (rnd() - 0.5) * 2));
+  let wrong = 0, found = 0; for (let i = 0; i < 100; i++) { if (compare(turns(25, 0.3), turns(25, 0.3)).clear) wrong++; if (compare(turns(26.5), turns(25)).clear) found++; }
+  assert.ok(wrong < 12 && found > 88, `${wrong} ${found}`);
 });

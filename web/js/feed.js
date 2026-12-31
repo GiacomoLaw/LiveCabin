@@ -38,3 +38,11 @@ export function demoAt(min, total = 95, at = 0) {
   return { phase: a[1], alt, agl: alt, gs: a[3] + (b[0] > 1e8 ? 0 : (b[3] - a[3]) * k), vs: 0, engines: min > 1.5 && min < t0 + total + 6, belts: a[1] == "parked" ? min < t0 + total + 6.6 : up ? alt < 10000 || rough : true,
     bump: rough ? 0.24 : up && alt < 9000 ? 0.05 : 0.01, touch: 138, dark: false, out: up ? Math.max(-50, 12 - alt / 500) : 12, rain: min < t0 + 3 ? 0.4 : 0, snow: 0, apu: true, toGo: up ? t0 + total - min : total, total, hour: 11, now: at + min * 6e4, over: min > t0 + total + 6 };
 }
+
+// What the app costs X-Plane: its frame times, in turns with the app at work and at rest
+export function compare(work, rest) {
+  // (each turn's middle value, and then how each pair differs)
+  const mid = (l) => { const s = [...l].sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; }, w = work.map(mid), r = rest.map(mid), d = w.map((x, i) => x - r[i]), mean = (l) => l.reduce((a, b) => a + b, 0) / l.length, by = mean(d),
+    err = Math.sqrt(d.reduce((a, x) => a + (x - by) ** 2, 0) / (d.length - 1) / d.length);
+  return { work: 1000 / mean(w), rest: 1000 / mean(r), by, err, clear: Math.abs(by) > 2.6 * err && Math.abs(by) > 0.05 };
+}

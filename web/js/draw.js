@@ -335,7 +335,7 @@ function outline(c, view, f, W) { c.strokeStyle = "#f0a65a"; c.lineWidth = 2.5 /
 // frame, so that a full cabin costs no more than an empty one
 function seats(still, S, L, t, seen, calm) {
   // (a few times a second, all at once: touching the picture is what costs)
-  if (t - (still.seated || 0) < (calm ? 210 : 105) && still.men.size) return;
+  if (t - (still.seated || 0) < (calm ? 400 : 105) && still.men.size) return;
   still.seated = t;
   const { men, px, close } = still, again = [];
   let few = 24;
