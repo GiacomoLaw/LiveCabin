@@ -2,6 +2,11 @@
 // screen. It is in strips side by side: changing one person touches one strip, and only those in view are drawn.
 const STRIP = 384, MOST = 5.5e6;
 
+const highOf = (s, h) => Math.ceil((2 * (h / 2 / s) + 140) * s);
+// whether a still picture at this size has all of the aircraft; else only what is around the view, and no more of the aircraft
+// than that need be made for it (web/js/draw.js)
+export const whole = (s, h, x0, x1) => (x1 - x0) * s * highOf(s, h) <= MOST;
+
 export class Still {
   constructor(bg) { this.bg = bg; this.strips = []; this.key = null; this.s = 0; this.last = 0; this.since = 0; }
   // whether it has to be made again to show this
@@ -15,10 +20,10 @@ export class Still {
   fit(key, s, view, w, h, x0, x1, t, bare) {
     if (!this.stale(key, s, view, w, h, x0, x1, t)) return false;
     const hw = w / 2 / s, hh = h / 2 / s;
-    const y0 = Math.floor((view.y - hh - 70) * s) / s, high = Math.ceil((2 * hh + 140) * s);
+    const y0 = Math.floor((view.y - hh - 70) * s) / s, high = highOf(s, h);
     let a = x0, b = x1;
     // (close up it would be very long: then only what is around the view)
-    if ((b - a) * s * high > MOST) { a = Math.max(x0, view.x - hw * 1.8); b = Math.min(x1, view.x + hw * 1.8); }
+    if (!whole(s, h, x0, x1)) { a = Math.max(x0, view.x - hw * 1.8); b = Math.min(x1, view.x + hw * 1.8); }
     a = Math.floor(a * s) / s;
     const long = Math.ceil((b - a) * s), n = Math.ceil(long / STRIP);
     this.strips.length = Math.min(this.strips.length, n);

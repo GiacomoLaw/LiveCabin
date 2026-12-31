@@ -1,6 +1,6 @@
 // What makes a long flight long: First and Club served by hand from the galley, course by course, and beds made up for them; the lights and the
 // blinds down once everyone has eaten, half of the crew at a time off to rest, and the lights slowly up again before the last meal.
-import { cheer, free, go, L_, menuOf, nextService, partOf, pa, say, sober, task, wait } from "./cabin.js";
+import { cheer, free, go, inRow, L_, menuOf, nextService, partOf, pa, say, sober, task, wait } from "./cabin.js";
 import { fineMenu } from "./menus.js";
 import { between, pick, rnd } from "./people.js";
 
@@ -14,7 +14,7 @@ const WELCOME = ["a glass of champagne", "a glass of champagne", "orange juice",
 // each round: what it is called, its courses, and how long each takes to eat, in minutes
 const COURSES = { drinks: ["drinks and canapés", [10, 20]], starter: ["the starters", [7, 11]], main: ["the main courses", [13, 21]], pudding: ["the desserts and cheese", [6, 11]], tray: ["the trays", [16, 26]], after: ["coffee", [7, 14]], brunch: ["the last meal", [14, 22]], welcome: ["welcome drinks", [5, 9]], clear: ["a tray", [1, 1]] };
 const ROUNDS = { drinks: ["Drinks and canapés in", ["drinks"]], dinner: ["Dinner by courses in", ["starter", "main", "pudding"]], tray: ["A meal on one tray in", ["tray", "clear"]], after: ["Coffee and liqueurs in", ["after", "clear"]], brunch: ["The meal before landing in", ["brunch", "clear"]] };
-const where = (S) => ({ ba: "Club", saa: "Business", rp747: "First" })[L_(S).id] || "First and Club";
+const where = (S) => L_(S).frontName || (L_(S).suites ? "First and Club" : "First");
 
 function nextRound(S, env) {
   const F = S.fine, time = env.toGo - 24, long = env.total >= 150, last = F.done.at(-1);
@@ -52,7 +52,7 @@ export function fineStep(S, env) {
   const L = L_(S), courses = ROUNDS[F.k][1], late = S.told[40] || S.t - F.at > 80 * MIN;
   let left = 0;
   for (const r of byHand(S)) {
-    const mine = S.people.filter((p) => { const s = seatOf(S, p); return s.a == r.a && r.rows.includes(s.row) && (F.had[p.id] || 0) < courses.length; });
+    const mine = r.rows.flatMap((n) => inRow(S, r.a, n)).filter((p) => (F.had[p.id] || 0) < courses.length);
     // (whoever sleeps is left to sleep)
     const ready = [];
     for (const p of mine) {

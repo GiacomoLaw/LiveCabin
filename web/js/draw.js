@@ -6,7 +6,8 @@ import { compsOf, DOLLY, sides } from "./hold.js";
 import { clothOf, deck747, hold747, inside747, seatBack747, upper747, windows747 } from "./scene747.js";
 import { BED, bed, cloth777, deck777, duvet, hold777, inside777, seatBack777, windows777 } from "./scene777.js";
 import { blinds } from "./longhaul.js";
-import { Still } from "./still.js";
+import { backBuilt, deckBuilt, holdBuilt, insideBuilt, windowsBuilt } from "./scenefleet.js";
+import { Still, whole } from "./still.js";
 import { cabinScene, holdScene, windows320, wrap, seatBack } from "./scene.js";
 
 const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
@@ -324,7 +325,7 @@ function seats(still, S, L, t, seen) {
   const { men, px, close } = still, again = [];
   let few = 24;
   // (beds are only there once their pictures are)
-  const made = L.suites && Boolean(picture(`bed|${px}`, bed, BED, px) && picture(`duvet|${px}`, duvet, BED, px)), flat = (p) => made && p.k == "sleep" && p.tilt > 0;
+  const made = (L.suites || L.beds) && Boolean(picture(`bed|${px}`, bed, BED, px) && picture(`duvet|${px}`, duvet, BED, px)), flat = (p) => made && p.k == "sleep" && p.tilt > 0;
   for (const p of S.people) {
     const was = men.get(p.id), on = p.st == "seat" && !p.hidden && p.x > still.x0 - 60 && p.x < still.x1 + 60 && t - facing(p, t).since > SETTLE;
     if (!on) { if (was) { men.delete(p.id); again.push(was); } continue; }
@@ -342,7 +343,7 @@ function seats(still, S, L, t, seen) {
     for (const { p, tilt } of list) if (tilt > 0) { const o = L.byId[p.seat], biz = o.cls == "biz";
       // a suite's seat goes flat
       if (o.suite) { if (p.k == "sleep") turned(c, p, picture(`bed|${px}`, bed, BED, px), BED); continue; }
-      const img = picture(`back ${L.aircraft} ${o.cls}|${px}`, () => (L.suites ? seatBack777(o.cls) : L.aircraft == "b747" ? seatBack747(o.cls != "eco", clothOf(o)) : seatBack(biz)), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
+      const img = picture(`back ${L.built ? L.id : L.kin || L.aircraft} ${o.cls}|${px}`, () => (L.built ? backBuilt(L, o) : L.suites ? seatBack777(o.cls) : L.aircraft == "b747" ? seatBack747(o.cls != "eco", clothOf(o)) : seatBack(biz)), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
     for (const { p, f, tilt } of list) { person(c, p, t, px, close, f, p.rot); if (tilt > 0 && p.k == "sleep" && L.byId[p.seat].suite) turned(c, p, picture(`duvet|${px}`, duvet, BED, px), BED); }
   };
   if (again.length > 40) return still.redo([still.x0, still.y0, still.x1, still.y1], (c) => those(c, all));
@@ -393,7 +394,7 @@ function dark(c, S, L) {
   const night = S.dim > 0.015 ? S.dim : 0;
   if (!night) return 0;
   c.fillStyle = `rgba(${S.wake && S.lights == "Coming up" ? "58,28,34" : "10,20,40"},${night})`;
-  if (L.aircraft == "a320") c.fillRect(0, 0, L.LEN, L.W); else c.fill((L.inside ||= new Path2D(L.suites ? inside777(L) : inside747(L))));
+  if (L.kin) c.fillRect(0, 0, L.LEN, L.W); else c.fill((L.inside ||= new Path2D(L.built ? insideBuilt(L) : L.suites ? inside777(L) : inside747(L))));
   return night;
 }
 export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin" } = {}) {
@@ -402,10 +403,10 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   let still = stills.get(canvas); if (!still) { stills.set(canvas, (still = new Still(lod ? "#0e141d" : "#19212e"))); shown.add(still); }
   const x0 = view.x - wide / 2 / s - 60, x1 = view.x + wide / 2 / s + 60, seen = (x) => x > x0 && x < x1;
   // the finest there is of the aircraft while a finer one is made
-  const big = L.aircraft != "a320", { W, LEN, view: VIEW } = L, name = layer == "hold" ? `hold ${big ? L.id : L.aircraft}` : `${layer} ${L.id}${L.smoking ? " smoking" : ""}`, level = Math.min(L.finest, px),
-    draws = () => (layer == "hold" ? (L.suites ? hold777(L) : big ? hold747(L) : holdScene()) : layer == "upper" ? upper747(L) : L.suites ? deck777(L) : big ? deck747(L) : cabinScene(L));
+  const big = !L.kin, { W, LEN, view: VIEW } = L, name = layer == "hold" ? `hold ${big ? L.id : L.aircraft}` : `${layer} ${L.id}${L.smoking ? " smoking" : ""}`, level = Math.min(L.finest, px),
+    draws = () => (layer == "hold" ? (L.built ? holdBuilt(L) : L.suites ? hold777(L) : big ? hold747(L) : holdScene(L)) : layer == "upper" ? upper747(L) : L.built ? deckBuilt(L) : L.suites ? deck777(L) : big ? deck747(L) : cabinScene(L));
   // Close up only the part of the aircraft around the view is made, as the still picture has no more than that either
-  const hw = wide / 2 / s, tight = level >= 1.4 && LEN > 3 * hw, cut = tight ? [Math.max(VIEW[0], Math.floor((view.x - hw * 2.1) / 400) * 400), Math.min(VIEW[0] + VIEW[2], Math.ceil((view.x + hw * 2.1) / 400) * 400)] : null, BOX = cut ? [cut[0], VIEW[1], cut[1] - cut[0], VIEW[3]] : VIEW, sceneOf = (x) => `scene ${name} ${x}${cut && x == level ? ` ${cut}` : ""}`;
+  const hw = wide / 2 / s, tight = level >= 1.4 && LEN > 3 * hw && !whole(s, tall, L.bounds.x0 - 40, L.bounds.x1 + 40), cut = tight ? [Math.max(VIEW[0], Math.floor((view.x - hw * 2.1) / 400) * 400), Math.min(VIEW[0] + VIEW[2], Math.ceil((view.x + hw * 2.1) / 400) * 400)] : null, BOX = cut ? [cut[0], VIEW[1], cut[1] - cut[0], VIEW[3]] : VIEW, sceneOf = (x) => `scene ${name} ${x}${cut && x == level ? ` ${cut}` : ""}`;
   still.now = px;
   const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (making || queue.length ? Math.floor(t / 400) : "") : "", keyOf = (at) => [name, at, S.turn && !lod ? S.turn.litter.length + (making ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
   // The aircraft itself is only wanted while the still picture is made: once that has all of it, it is let go of
@@ -442,13 +443,13 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   // the doors, and whether each lavatory is locked
   for (const d of L.doors) {
     const y = d.y ? d.y : -14 + (d.in || 0);
-    if (S.door[d.id] && d.y && !lod) { const img = picture(`${d.id}|${px}`, () => (d.id == "1L" || big ? BRIDGE : STAIRS), DOORWAY, px); if (img) { c.save(); c.translate(d.x, d.y); put(c, img, DOORWAY); c.restore(); } }
+    if (S.door[d.id] && d.y && !lod) { const img = picture(`${d.id}|${px}`, () => (L.aisles > 1 || (d.id == "1L" && L.id != "e145") ? BRIDGE : STAIRS), DOORWAY, px); if (img) { c.save(); c.translate(d.x, d.y); put(c, img, DOORWAY); c.restore(); } }
     c.fillStyle = S.door[d.id] ? "#8c8f92" : "#8f97a5"; c.fillRect(d.x - d.w / 2, y + 1, d.w, 12);
     if (!S.door[d.id]) { c.fillStyle = "#0004"; c.fillRect(d.x - d.w / 2, y + 1, 2, 12); c.fillRect(d.x + d.w / 2 - 2, y + 1, 2, 12); }
   }
   // the windows: dark outside, or with the blind down
   if (!lod && (S.dark || S.hush)) {
-    const down = blinds(S), list = (L.windows ||= (L.suites ? windows777 : big ? windows747 : windows320)(L)), w2 = big ? 12 : 13.5;
+    const down = blinds(S), list = (L.windows ||= (L.built ? windowsBuilt : L.suites ? windows777 : big ? windows747 : windows320)(L)), w2 = big ? 12 : 13.5;
     for (let i = 0; i < list.length; i++) { const w = list[i], shut = ((i * 61) % 97) / 97 < down * 0.94; if ((!shut && !S.dark) || !seen(w.x)) continue; c.save(); c.translate(w.x, w.y); c.rotate((w.tilt * Math.PI) / 180); c.fillStyle = shut ? "#e6e3dc" : "#141d2e"; rr(c, -w2, -3.7, 2 * w2, 7.4, 3); c.fill(); if (shut) { c.strokeStyle = "#0005"; c.lineWidth = 1; c.stroke(); } c.restore(); }
   }
   for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }

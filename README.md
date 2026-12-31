@@ -2,6 +2,18 @@
 
 A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with three layouts so far: British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. There is also the **Boeing 747-200**, laid out from United's seat map of its Royal Pacific Service: 35 seats in First, 80 in Business, 212 in Economy and eleven toilets. The map has 20 more of Business upstairs; here that is a lounge and bar for First Class only. **Upper deck** shows it, with the flight deck. It is called Retro with lounge in the list of layouts. And there are the **Boeing 777-300** and **777-200** from British Airways' seat maps: First and Club Suites that turn into beds, World Traveller Plus and World Traveller, 256 and 237 seats.
 
+| Aircraft | Layouts | From |
+| --- | --- | --- |
+| Airbus A319 | British Airways (143 seats), two classes (124), full economy (150) | BA: published seat maps; the others: typical |
+| Airbus A321 | British Airways (218), two classes (184), full economy (220) | BA: published seat maps; the others: typical |
+| Airbus A340-600 | Business and Economy (317) | The seat counts of South African Airways; the rows are worked out |
+| Boeing 767-300 | Business and Economy (236) | Typical |
+| Boeing 777-300 | ANA (212) and ANA high density (514) | ANA's own seat maps, row by row |
+| Boeing 777-300 | JAL (244) and JAL high density (500) | JAL's own seat map; for the high density one only the seats in each class, with the rows worked out |
+| Embraer 145, 170, 175, 190, 195 | 50, 72, 78 (or 76 with First), 98 and 116 | Embraer's standard cabins; 190: typical |
+
+On most of these where each toilet, galley and cupboard is, and what the holds are like, is partly estimated.
+
 On the 747 **smoking permitted** can be ticked. About three in ten of the grown-ups smoke, and nearly all sit in the rows the map gives them: 6 and 7 in First, 23 to 25 in Business, 47 to 53 in Economy. They smoke in their seats or in the lounge only, never with the no smoking sign on, and nobody on board has a phone or a laptop.
  The airline can be full service, with food and drinks included, or budget, where they are for sale and most people go without or bring their own. What is served depends on the airport it leaves from and the time of day. Each meal has three to choose from, one of them without meat, and the favourite can run out.
 
@@ -52,6 +64,7 @@ It is made to leave X-Plane's frame rate alone:
 - It runs in Windows' efficiency mode, which on a processor with two kinds of core leaves the fast ones to X-Plane.
 - The cabin is kept as a finished picture and only who or what changes is drawn again, by the graphics card, as X-Plane is mostly held up by the processor.
 - It draws as smoothly as it can for a small share of one processor core, and not at all while minimised.
+- The fullest cabin, 514 seats, costs no more than the A320. Beside a program that works as hard as it can on the same two cores, as a simulator does, that program made as many frames with the window open as without it.
 - It asks X-Plane for a few numbers every two seconds, and for much less in the cruise or while parked. Nothing is loaded into X-Plane.
 
 ## How it works
@@ -62,7 +75,7 @@ It is made to leave X-Plane's frame rate alone:
 - `src/App`: the window, on .NET Framework 4.8 with WebView2. The page and the WebView2 files are inside the one `.exe`.
 - The only thing it asks of the internet is your SimBrief plan, when you press the button. The flight open is kept on the PC and carries on when the window is opened again.
 
-To add an airline's layout of the A320: add it to `LAYOUTS` in `layout.js`. To add an aircraft: give `layout.js` its rows, toilets, doors, crew posts and crew seats, `scene.js` its drawing, and `hold.js` its compartments. Some positions in `cabin.js` are still the A320's own and need to move to the layout first.
+To add an airline's layout of the A320: add it to `LAYOUTS` in `layout.js`. To add an aircraft: describe its body and its cabin, part by part, in `fleet.js`, which works out the seats, aisles, crew posts and trolleys; `scenefleet.js` draws any of them. The A320, 747 and BA 777s are done by hand instead: give `layout.js` its rows, toilets, doors, crew posts and crew seats, `scene.js` its drawing, and `hold.js` its compartments. Some positions in `cabin.js` are still the A320's own and need to move to the layout first.
 
 ## Developing
 

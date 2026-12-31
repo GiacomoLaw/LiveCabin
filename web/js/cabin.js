@@ -17,7 +17,9 @@ export const STAGES = {
 };
 const UP = ["climb", "cruise", "descent", "approach"], MIN = 60;
 const layouts = {};
-export const L_ = (S) => (layouts[S.cfg.layout + (S.cfg.smoking ? "+" : "")] ||= layout(S.cfg.layout, S.cfg.smoking));
+// (looked up thousands of times a second, so by the flight itself first)
+const mine_ = new WeakMap();
+export const L_ = (S) => { let L = mine_.get(S.cfg); if (!L) mine_.set(S.cfg, (L = layouts[S.cfg.layout + (S.cfg.smoking ? "+" : "")] ||= layout(S.cfg.layout, S.cfg.smoking))); return L; };
 const seatOf = (S, p) => L_(S).byId[p.seat];
 const legs = (s) => s.x - 29;
 export const say = (S, text, k = "") => { S.log.unshift({ t: S.now, text, k }); if (S.log.length > 400) S.log.length = 400; };
@@ -35,6 +37,13 @@ const beside = (S, p, s = seatOf(S, p)) => {
   if (!m) { blocks.set(S.people, (m = new Map())); for (const q of S.people) { const o = seatOf(S, q), k = o.row + o.blk[0]; m.set(k, [...(m.get(k) || []), q]); } }
   return m.get(s.row + s.blk[0]).filter((q) => q != p && seated(q));
 };
+// who has a seat in a row, on the side of one of the aisles
+const byRow = new WeakMap(), NOBODY = [];
+export function inRow(S, a, n) {
+  let m = byRow.get(S.people);
+  if (!m) { byRow.set(S.people, (m = new Map())); for (const p of S.people) { const s = seatOf(S, p), k = s.a * 1000 + s.row; m.has(k) ? m.get(k).push(p) : m.set(k, [p]); } }
+  return m.get(a * 1000 + n) || NOBODY;
+}
 const past = (S, p, s = seatOf(S, p)) => { const m = L_(S).ay(s.a, s.x); return beside(S, p, s).filter((q) => Math.abs(q.y - m) < Math.abs(s.y - m)); };
 const queues = (S) => Object.fromEntries(Object.keys(L_(S).banks).map((k) => [k, []])), empty = (S) => Object.fromEntries(L_(S).lavs.map((l) => [l.id, null]));
 const zones = (S, L) => { const eco = L.rows.filter((r) => r.cls == "eco").map((r) => r.n), n = eco.length > 24 || L.aisles > 1 ? 3 : 2, each = Math.ceil(eco.length / n); return Array.from({ length: n }, (_, i) => eco.slice(i * each, (i + 1) * each)).filter((x) => x.length).reverse(); };
@@ -51,7 +60,7 @@ export function waveName(S, w) {
   if (budget(S)) return w == 1 ? "those with priority boarding" : "everybody else";
   if (!w) return "families with small children, and anyone who needs more time";
   const there = [1, 2, 3, 4].filter((i) => L.rows.some((r) => r.cls == ["first", "club", "biz", "plus"][i - 1])), n = w < 5 ? there.indexOf(w) + 1 : there.length + w - 4;
-  if (w < 5) return `group ${n}, ${w == 3 && L.suites ? "Club" : PART[["first", "club", "biz", "plus"][w - 1]]}`;
+  if (w < 5) return `group ${n}, ${L.names?.[["first", "club", "biz", "plus"][w - 1]] || (w == 3 && L.suites ? "Club" : PART[["first", "club", "biz", "plus"][w - 1]])}`;
   const z = zones(S, L)[w - 5]; return `group ${n}, rows ${z[0]} to ${z.at(-1)}`;
 }
 export function create(cfg, now = Date.now()) {
@@ -188,14 +197,15 @@ function boarding(S, dt) {
     if (i < 0) continue;
     const p = S.people[+S.order.splice(i, 1)[0].slice(1)], s = seatOf(S, p);
     Object.assign(p, { st: "in", x, y: L.W + 60, act: p.wave == 0 && p.age > 75 ? "Coming on board, with time to spare" : "Coming on board", path: [[x, in0], ...L.go(0, x, s.a, legs(s))] });
-    S.next[k] = between(S, 4.5, 9);
+    // (within Japan people are used to it: they come close together, with little to put away)
+    S.next[k] = L.brisk ? between(S, 2.2, 3.8) : between(S, 4.5, 9);
   }
   for (const p of S.people) {
     if (p.st == "in") {
       if (walk(p, dt, p.age > 75 ? 46 : p.child || p.age > 70 ? 58 : 76, room(aisle, p))) {
         const s = seatOf(S, p), over = past(S, p, s).length;
         p.st = "stow";
-        p.left = (p.bag ? between(S, 8, 24) : 3) + over * between(S, 3, 6);
+        p.left = (p.bag ? between(S, 8, 24) * (L.brisk ? 0.5 : 1) : 3) + over * between(S, 3, 6);
         p.act = "Finding the seat";
         if (p.bag) {
           const n = binFor(S, s);
@@ -661,8 +671,9 @@ function services(S, dt, env) {
     if (["meal", "meal2", "snack", "snack2"].includes(v.k)) {
       loadMeals(S, v.k);
       const from = S.cfg.from ? ` from ${S.cfg.from}` : "", of = (l) => `${l[0].what}, ${l[1].what} or ${l[2].what}`;
-      if (S.trio.meal) say(S, `${S.trio.snack ? `In ${{ ba: "Club", rp747: handed(S) ? "Business" : "First and Business", ba77w: "World Traveller Plus", ba772: "World Traveller Plus" }[L.id] || "business"}` : handed(S) ? ({ rp747: "In Business and Economy", ba77w: "In World Traveller Plus and World Traveller", ba772: "In World Traveller Plus and World Traveller" }[L.id] || "In economy") : "On the menu"}${from}: ${of(S.trio.meal)}`);
-      if (S.trio.snack) say(S, `${S.trio.meal ? (L.suites ? "In World Traveller" : "In economy") : "On the menu"}${from}: ${of(S.trio.snack)}`);
+      const front = { ba: "Club", ba319: "Club", ba321: "Club", rp747: handed(S) ? "Business" : "First and Business" }[L.id] || (L.suites ? (handed(S) ? "World Traveller Plus" : "First and Club") : L.names?.biz || "business"), rest = L.backName || (L.suites ? "World Traveller Plus and World Traveller" : "Business and Economy");
+      if (S.trio.meal) say(S, `${S.trio.snack ? `In ${L.built && handed(S) ? L.names.plus || rest : front}` : handed(S) ? `In ${rest}` : "On the menu"}${from}: ${of(S.trio.meal)}`);
+      if (S.trio.snack) say(S, `${S.trio.meal ? (L.suites ? "In World Traveller" : L.names?.eco ? `In ${L.names.eco}` : "In economy") : "On the menu"}${from}: ${of(S.trio.snack)}`);
     }
     // the lights come up for the one before landing, and most of those asleep wake
     if (["meal2", "snack2"].includes(v.k)) for (const p of S.people) if (seated(p) && p.k == "sleep" && rnd(S) < 0.75) { p.on = null; p.left = Math.min(p.left, between(S, 5, 300)); }
@@ -703,10 +714,10 @@ function cart(S, c, dt) {
     if (far) p.act = "Taking the trolley to the first row";
   });
   // tables come down as a trolley with something on it gets close
-  if (!away && given(c.k) && !c.k.startsWith("shop")) for (const n of c.rows.slice(c.i, c.i + 3)) for (const p of S.people) if (seated(p) && !p.tray && p.k != "sleep" && !(p.scared > 0) && seatOf(S, p).row == n && seatOf(S, p).a == c.a) { p.tray = true; p.rec = false; }
+  if (!away && given(c.k) && !c.k.startsWith("shop")) for (const n of c.rows.slice(c.i, c.i + 3)) for (const p of inRow(S, c.a, n)) if (seated(p) && !p.tray && p.k != "sleep" && !(p.scared > 0)) { p.tray = true; p.rec = false; }
   if (away || c.x != to) return;
   c.left += dt;
-  const here = S.people.filter((p) => seated(p) && seatOf(S, p).row == row.n && seatOf(S, p).a == c.a), each = (per / 6) * (c.k == "snack" && row.cls != "eco" ? 1.4 : 1);
+  const here = inRow(S, c.a, row.n).filter(seated), each = (per / 6) * (c.k == "snack" && row.cls != "eco" ? 1.4 : 1);
   while (c.n < here.length && c.left >= (c.n + 1) * each) serve(S, here[c.n++], c.k, mins);
   if (c.left >= Math.max(3, here.length * each + 1)) { c.i++; c.n = 0; c.left = 0; }
 }

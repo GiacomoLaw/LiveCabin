@@ -1,8 +1,8 @@
 // What does not move: the A320 cut open, cabin or hold, in the manner of a maker's floor plan, as SVG in the same shaded leather, stone and
 // carpet as PilotCentre's jets. web/js/draw.js makes a picture of it once and puts the people on top.
 import { CSS, DEFS, GALLEY } from "./art.js";
-import { AISLE, LEN, W } from "./layout.js";
-import { BOTTOM, COMPS, TOP } from "./hold.js";
+import { AISLE, W } from "./layout.js";
+import { BOTTOM, HOLDS, TOP } from "./hold.js";
 
 export const VIEW = [-336, -40, 3370, 450]; // x, y, wide and high
 const VARS = ":root{--cv-hull:#eceef1;--cv-floor:#4c4e54;--cv-runner:#5d6068;--cv-wood:#8b8f96;--cv-leather:#50628a;--cv-leather2:#303f60;--cv-table:#c4c1bd;--cv-win:#bfe0fb;--vfr:#3ecf6e;--bad:#ff7a7a}";
@@ -53,13 +53,13 @@ function flightDeck() {
     ${box(-138, m - 17, 92, 34, 4, "cv-console")}${box(-133, m - 13, 15, 26, 1.5, "cv-screen")}<path class="cv-lever" d="M-108 ${m - 6}h10M-108 ${m + 6}h10"/>${[-88, -78, -68].map((x) => fill(x, m - 11, 6, 22, 1, "#3c444f")).join("")}
     ${chair(m - 68)}${chair(m + 68)}${round(-124, 42, 4.5, "cv-well")}${round(-124, W - 42, 4.5, "cv-well")}`;
 }
-const hull = `<path class="cv-hull" d="M${LEN + 18} -14H-66C-170 -14 -322 84 -322 ${AISLE}C-322 ${W - 84} -170 ${W + 14} -66 ${W + 14}H${LEN + 18}C${LEN + 118} ${W + 10} ${LEN + 205} ${W - 40} ${LEN + 262} ${AISLE + 74}V${AISLE - 74}C${LEN + 205} 40 ${LEN + 118} -10 ${LEN + 18} -14Z"/>
+const hullOf = (LEN) => `<path class="cv-hull" d="M${LEN + 18} -14H-66C-170 -14 -322 84 -322 ${AISLE}C-322 ${W - 84} -170 ${W + 14} -66 ${W + 14}H${LEN + 18}C${LEN + 118} ${W + 10} ${LEN + 205} ${W - 40} ${LEN + 262} ${AISLE + 74}V${AISLE - 74}C${LEN + 205} 40 ${LEN + 118} -10 ${LEN + 18} -14Z"/>
   <path class="cv-joint" d="M${LEN + 28} -10V${W + 10}M${LEN + 128} 14V${W - 14}M${LEN + 214} 58V${W - 58}"/><path d="M${LEN + 40} ${AISLE}H${LEN + 256}" stroke="#0002" stroke-width="3"/>`;
 
 // where the windows are along both sides, by their middles
 export function windows320(L) { const out = []; for (let x = 252; x < L.end - 30; x += 53.3) out.push({ x: x + 13.5, y: -7.75, tilt: 0 }, { x: x + 13.5, y: W + 7.75, tilt: 0 }); return out; }
 export function cabinScene(L) {
-  const start = 238, { end } = L, wall = (x, a, b) => box(x - 7, a, 14, b - a, 1, "cv-under") + box(x - 4.5, a, 9, b - a, 1.5, "cv-cut"), vinyl = "#8c8f92";
+  const start = 238, { end, LEN, more } = L, hull = hullOf(LEN), wall = (x, a, b) => box(x - 7, a, 14, b - a, 1, "cv-under") + box(x - 4.5, a, 9, b - a, 1.5, "cv-cut"), vinyl = "#8c8f92";
   const windows = []; for (let x = start + 14; x < end - 30; x += 53.3) windows.push(box(x, -11.5, 27, 7.5, 3.4, "cv-win"), box(x, W + 4, 27, 7.5, 3.4, "cv-win"));
   const all = [...L.seats, ...L.blocked], shade = L.rows.flatMap((r) => (r.cls == "biz" ? [[17, 125], [228, 125]] : [[9, 148], [213, 148]]).map(([y, h]) => under(r.x - (r.cls == "biz" ? 26 : 20), y, r.cls == "biz" ? 63 : 57, h, 9))).join("");
   // the middle seat of Club, kept free, with a table over it
@@ -71,28 +71,31 @@ export function cabinScene(L) {
     ${box(start, 0, end - start, 6, 0, "cv-cut")}${box(start, W - 6, end - start, 6, 0, "cv-cut")}${windows.join("")}
     ${shade}${all.map(seat).join("")}${free}
     ${L.rows.map((r) => `<text x="${r.x + 2}" y="${AISLE + 1}" style="font:600 13px Archivo,system-ui,sans-serif;fill:#ffffff52;text-anchor:middle;dominant-baseline:middle">${r.n}</text>${r.exit ? [-13.5, W + 8.5].map((y) => fill(r.x - 58, y, 42, 5, 1, "#2f9e55")).join("") + [-11, W - 0.5].map((y) => fill(r.x - 60, y, 46, 11, 2, "none", ' stroke="#0005" stroke-width="1.2"')).join("") : ""}`).join("")}
+    ${L.mids.map((x) => fill(x - 48, 2, 96, W - 4, 0, vinyl) + Array.from({ length: 5 }, (_, i) => line(`M${x - 38 + i * 19} 8V${W - 8}`, "#0000000f", 1)).join("")).join("")}
+    ${L.id == "ba319" ? `${under(end - 142, 5, 134, 128, 3)}${box(end - 142, 5, 134, 128, 3, "cv-cut")}${[0, 1, 2].map((i) => box(end - 137, 10 + i * 41, 124, 37, 2, "cv-cut2")).join("")}` : ""}
     ${L.curtain ? fold(L.curtain, 7, AISLE - 28) + fold(L.curtain, AISLE + 28, W - 7) : ""}
     ${L.lavs.map(lavatory).join("")}
     ${under(4, 2, 92, 98, 3)}${box(4, 2, 92, 98, 3, "cv-wood")}${box(5.5, 2, 89, 43, 2, "cv-stone")}<g transform="translate(5.500 2) scale(.593 .68)">${GALLEY.short}</g>${[0, 1, 2].map((i) => stowed(6.5 + i * 29.5, 48, 28, 50)).join("")}
     ${under(190, 4, 44, 132, 3)}${box(190, 4, 44, 132, 3, "cv-wood")}${box(191.5, 6, 41, 128, 2, "cv-stone")}<g transform="translate(191.500 134) rotate(-90) scale(.85 .66)">${GALLEY.short}</g>
     ${under(190, 236, 44, W - 240, 3)}${box(190, 236, 44, W - 240, 3, "cv-cut")}${[0, 1, 2].map((i) => box(195, 241 + i * 41, 34, 37, 2, "cv-cut2") + line(`M193 ${252 + i * 41}v12`, "#6d7781", 2)).join("")}
-    ${L.back == "flex" ? `${under(2610, 4, 137, 126, 3)}${box(2610, 4, 137, 126, 3, "cv-wood")}${box(2699, 6, 48, 122, 2, "cv-stone")}<g transform="translate(2747 7) rotate(90) scale(.8 .76)">${GALLEY.short}</g>${[0, 1, 2, 3].map((i) => `<g transform="translate(2697 ${7 + i * 30.5}) rotate(90)">${stowed(0, 0, 29, 83)}</g>`).join("")}` : `${under(2630, 4, 117, W - 8, 3)}${box(2630, 4, 117, W - 8, 3, "cv-wood")}${box(2699, 6, 48, W - 12, 2, "cv-stone")}<g transform="translate(2747 8) rotate(90) scale(1.52 .76)">${GALLEY.long}</g>${Array.from({ length: 11 }, (_, i) => `<g transform="translate(2697 ${8 + i * 32.3}) rotate(90)">${stowed(0, 0, 30.5, 64)}</g>`).join("")}`}
+    <g transform="translate(${more} 0)">${L.back == "flex" ? `${under(2610, 4, 137, 126, 3)}${box(2610, 4, 137, 126, 3, "cv-wood")}${box(2699, 6, 48, 122, 2, "cv-stone")}<g transform="translate(2747 7) rotate(90) scale(.8 .76)">${GALLEY.short}</g>${[0, 1, 2, 3].map((i) => `<g transform="translate(2697 ${7 + i * 30.5}) rotate(90)">${stowed(0, 0, 29, 83)}</g>`).join("")}` : `${under(2630, 4, 117, W - 8, 3)}${box(2630, 4, 117, W - 8, 3, "cv-wood")}${box(2699, 6, 48, W - 12, 2, "cv-stone")}<g transform="translate(2747 8) rotate(90) scale(1.52 .76)">${GALLEY.long}</g>${Array.from({ length: 11 }, (_, i) => `<g transform="translate(2697 ${8 + i * 32.3}) rotate(90)">${stowed(0, 0, 30.5, 64)}</g>`).join("")}`}</g>
     ${wall(0, 0, 150)}${wall(0, 220, W)}${L.back == "flex" ? wall(end - 2, 4, 108) + wall(end - 2, 262, W - 4) : ""}
     ${Object.values(L.jumps).map((j) => `<g class="cv-crewseat" transform="translate(${j.x} ${j.y}) rotate(${j.rot})">${under(-22, -17, 30, 34, 5)}${box(-16, -17, 28, 34, 6, "cv-cush")}${box(-24, -18, 11, 36, 4, "cv-back")}</g>`).join("")}`;
 }
 
 // the hold: frames and floor panels, with the wing box, the main gear and the avionics between the compartments
-export function holdScene() {
+export function holdScene(L) {
+  const { LEN, more, shift } = L, hull = hullOf(LEN), COMPS = L.holds || HOLDS.a320;
   const wheel = (x, y) => `${under(x - 34, y - 13, 68, 26, 8)}${fill(x - 34, y - 13, 68, 26, 9, "#1c1f25", ' stroke="#000"')}${[-6, 0, 6].map((d) => line(`M${x - 28} ${y + d}H${x + 28}`, "#3a3f49", 1.4)).join("")}${fill(x - 9, y - 13, 18, 26, 2, "#8b949e")}`;
   const bay = (x, w, inner, name) => `${under(x, 34, w, W - 68, 8)}${fill(x, 34, w, W - 68, 8, "#3a414c", ' stroke="#12161d"')}${inner}${name ? word(x + w / 2, W - 52, name, "dim") : ""}`;
   // (under the flight deck: the radar in the nose, and the nose gear in its bay)
   const nose = `<path d="M-4 6H-66C-160 6 -262 96 -268 ${AISLE}C-262 ${W - 96} -160 ${W - 6} -66 ${W - 6}H-4Z" fill="#59616d" stroke="#0007"/>${line(`M-276 ${AISLE - 58}Q-290 ${AISLE} -276 ${AISLE + 58}`, "#8b949e", 7)}${line(`M-272 ${AISLE}H-232`, "#8b949e", 6)}
     ${under(-190, AISLE - 62, 150, 124, 8)}${fill(-190, AISLE - 62, 150, 124, 8, "#3a414c", ' stroke="#12161d"')}${line(`M-116 ${AISLE - 30}V${AISLE + 30}`, "#aab2bd", 9)}${line(`M-116 ${AISLE}H-54`, "#aab2bd", 9)}${[-28, 28].map((d) => `${fill(-142, AISLE + d - 10, 52, 20, 8, "#1c1f25", ' stroke="#000"')}${fill(-123, AISLE + d - 10, 14, 20, 2, "#8b949e")}`).join("")}${word(-115, AISLE + 78, "Nose gear", "dim")}`;
-  return `${hull}${nose}${fill(0, 0, LEN, W, 4, "#59616d", ' stroke="#0007"')}${Array.from({ length: 50 }, (_, i) => line(`M${30 + i * 54} 2V${W - 2}`, "#0000002e", 5) + line(`M${33 + i * 54} 2V${W - 2}`, "#ffffff1c", 1.5)).join("")}
+  return `${hull}${nose}${fill(0, 0, LEN, W, 4, "#59616d", ' stroke="#0007"')}${Array.from({ length: Math.floor((LEN - 40) / 54) }, (_, i) => line(`M${30 + i * 54} 2V${W - 2}`, "#0000002e", 5) + line(`M${33 + i * 54} 2V${W - 2}`, "#ffffff1c", 1.5)).join("")}
     ${box(-4.5, 0, 9, W, 1.5, "cv-cut")}
     ${bay(96, 250, [0, 1, 2, 3].flatMap((i) => [58, 176].map((y) => `${under(116 + i * 55, y, 44, 100, 2)}${fill(116 + i * 55, y, 44, 100, 2, "#20252d", ' stroke="#59616e"')}${[0, 1, 2, 3, 4, 5].map((j) => fill(120 + i * 55, y + 6 + j * 15.5, 36, 11, 1, "#4a525e") + fill(150 + i * 55, y + 9 + j * 15.5, 3, 3, 1.5, (i * 3 + j * 5) % 7 ? "#3ecf6e" : "#f0a65a")).join("")}`)).join(""), "Avionics")}
-    ${bay(908, 268, `${fill(928, 56, 228, 222, 10, "#7d8793", ' stroke="#20262f"')}${[1, 2, 3].map((i) => line(`M${928 + i * 57} 60V274`, "#0004", 2)).join("")}${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => round(944 + i * 28.5, 68, 2, "cv-well") + round(944 + i * 28.5, 266, 2, "cv-well")).join("")}`, "Centre tank")}
-    ${bay(1200, 208, `${line("M1304 60V270", "#aab2bd", 12)}${line("M1304 60V270", "#e2e6eb", 4)}${wheel(1304, 82)}${wheel(1304, 122)}${wheel(1304, 208)}${wheel(1304, 248)}`, "Main gear")}
+    <g transform="translate(${shift} 0)">${bay(908, 268, `${fill(928, 56, 228, 222, 10, "#7d8793", ' stroke="#20262f"')}${[1, 2, 3].map((i) => line(`M${928 + i * 57} 60V274`, "#0004", 2)).join("")}${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => round(944 + i * 28.5, 68, 2, "cv-well") + round(944 + i * 28.5, 266, 2, "cv-well")).join("")}`, "Centre tank")}
+    ${bay(1200, 208, `${line("M1304 60V270", "#aab2bd", 12)}${line("M1304 60V270", "#e2e6eb", 4)}${wheel(1304, 82)}${wheel(1304, 122)}${wheel(1304, 208)}${wheel(1304, 248)}`, "Main gear")}</g>
     ${COMPS.map((c) => { const w = c.x1 - c.x0, h = BOTTOM - TOP; return `${under(c.x0 - 8, TOP - 10, w + 16, h + 20, 6)}${fill(c.x0 - 8, TOP - 10, w + 16, h + 20, 6, "#c9ced5", ' stroke="#0006"')}${fill(c.x0 - 3, TOP - 5, w + 6, h + 10, 3, "#9aa3ae", ' stroke="#0003"')}${Array.from({ length: Math.floor(w / 61) }, (_, i) => line(`M${c.x0 + (i + 1) * 61} ${TOP - 4}V${BOTTOM + 4}`, "#0003", 1.2) + Array.from({ length: 5 }, (_, j) => `<circle cx="${c.x0 + 30 + i * 61}" cy="${TOP + 25 + j * 51}" r="3" fill="#dfe4ea" stroke="#59616d" stroke-width=".8"/>`).join("")).join("")}${word(c.x0 + w / 2, BOTTOM + 34, `${c.name}, ${c.no.includes("and") ? "compartments" : "compartment"} ${c.no}`, "dim")}`; }).join("")}
-    ${fill(2500, 60, 190, 250, 10, "#3a414c", ' stroke="#12161d"')}${fill(2524, 90, 60, 190, 26, "#dfe5ea", ' stroke="#6d7781"')}${fill(2604, 90, 60, 190, 26, "#dfe5ea", ' stroke="#6d7781"')}${word(2595, 296, "Water and waste", "dim")}`;
+    <g transform="translate(${more} 0)">${fill(2500, 60, 190, 250, 10, "#3a414c", ' stroke="#12161d"')}${fill(2524, 90, 60, 190, 26, "#dfe5ea", ' stroke="#6d7781"')}${fill(2604, 90, 60, 190, 26, "#dfe5ea", ' stroke="#6d7781"')}${word(2595, 296, "Water and waste", "dim")}</g>`;
 }

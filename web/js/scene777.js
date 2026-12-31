@@ -15,8 +15,8 @@ export const seatBack777 = (cls) => { const c = CLOTH[cloth777[cls]], k = SIZE[c
 
 // A suite, facing right, with the aisle below: its shell with the door in the side, the seat, the place for the feet under the screen, and the
 // table beside it
-function suite(first) {
-  const c = CLOTH[first ? "navy" : "slate"], w = first ? 38 : 32, f = first ? 128 : 101, n = first ? 27 : 18, dark = "#2a3140";
+export function suite(first, c = CLOTH[first ? "navy" : "slate"]) {
+  const w = first ? 38 : 32, f = first ? 128 : 101, n = first ? 27 : 18, dark = "#2a3140";
   return `${fill(-46, -w - 1, 40, 2 * w + 2, 16, "#0003")}<path d="M-28 ${-w}H34Q52 ${-w} 62 ${-n - 3}L${f} ${-n}V${n}L62 ${n + 3}Q52 ${w} 34 ${w}H-28Q-46 ${w} -46 ${w - 18}V${-w + 18}Q-46 ${-w} -28 ${-w}Z" fill="#8f949c" stroke="${dark}" stroke-width="3.500"/>
     <path d="M58 ${-n + 1}L${f - 5} ${-n + 4}V${n - 4}L58 ${n - 1}Z" fill="${c[1]}" stroke="#0005"/>${fill(66, -n + 7, f - 78, 2 * n - 14, 5, c[0], ' stroke="#0004"')}${fill(f - 5, -n + 3, 4, 2 * n - 6, 1.5, "#0c1118", ' stroke="#0007"')}
     ${fill(8, -w + 2, 42, first ? 11 : 8, 3, first ? "#8a6a4a" : "#c9c4ba", ' stroke="#0005"')}${round(16, -w + (first ? 7.5 : 6), 2.6, "cv-glassware")}

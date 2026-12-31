@@ -10,14 +10,16 @@ export const outlines = (half, MID, nose, tail) => {
   const edge = (side, from, to, less = 0, n = 90) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, k = from < to ? u ** 1.7 : 1 - (1 - u) ** 1.7, x = from + (to - from) * k; return `${x.toFixed(0)} ${(MID + side * Math.max(0, half(x) - less)).toFixed(0)}`; }).join("L");
   return {
     body: (a, b, less) => `M${edge(-1, a, b, less)}L${edge(1, b, a, less)}Z`,
-    hull: (LEN) => { const a = LEN - 20, T = LEN + tail, h = half(a); return `<path class="cv-hull" d="M${edge(-1, nose, a)}C${a + 180} ${MID - h * 0.56} ${a + 380} ${MID - h * 0.3} ${T} ${MID - 34}V${MID + 34}C${a + 380} ${MID + h * 0.3} ${a + 180} ${MID + h * 0.56} ${a} ${(MID + h).toFixed(0)}L${edge(1, a, nose)}Z"/><path class="cv-joint" d="M${a + 80} ${MID - h * 0.76}V${MID + h * 0.76}M${a + 260} ${MID - h * 0.44}V${MID + h * 0.44}"/><path d="M${LEN + 20} ${MID}H${T - 6}" stroke="#0002" stroke-width="3"/>`; },
+    // (a short tail cone is drawn in proportion)
+    hull: (LEN) => { const a = LEN - 20, T = LEN + tail, h = half(a), f = tail < 450 ? tail / 570 : 1, q = Math.min(34, h * 0.3); return `<path class="cv-hull" d="M${edge(-1, nose, a)}C${a + 180 * f} ${MID - h * 0.56} ${a + 380 * f} ${MID - h * 0.3} ${T} ${MID - q}V${MID + q}C${a + 380 * f} ${MID + h * 0.3} ${a + 180 * f} ${MID + h * 0.56} ${a} ${(MID + h).toFixed(0)}L${edge(1, a, nose)}Z"/><path class="cv-joint" d="M${a + 80 * f} ${MID - h * 0.76}V${MID + h * 0.76}M${a + 260 * f} ${MID - h * 0.44}V${MID + h * 0.44}"/><path d="M${LEN + 20} ${MID}H${T - 6}" stroke="#0002" stroke-width="3"/>`; },
   };
 };
 const { body, hull: hullOf } = outlines(half, MID, 104, 530);
 
 // what the seats are covered in, light and dark: a colour for each class, and brown for where the crew rest
 export const CLOTH = { pale: ["#b3aba1", "#7d766d"], blue: ["#4f7590", "#304c61"], orange: ["#a06f46", "#6b4829"], brown: ["#5a4a40", "#382d26"],
-  navy: ["#36415a", "#222b3e"], slate: ["#566075", "#363e4f"], ink: ["#33486e", "#1f2e4b"], royal: ["#34568c", "#203862"] };
+  navy: ["#36415a", "#222b3e"], slate: ["#566075", "#363e4f"], ink: ["#33486e", "#1f2e4b"], royal: ["#34568c", "#203862"],
+  umber: ["#4b3a34", "#2e2320"], coal: ["#474b55", "#2c2f37"] };
 export const clothOf = (s) => ({ first: "pale", biz: "blue", eco: "orange" })[s.cls];
 export const shape = (first, [a, b]) => {
   const h = first ? 30 : 24.5, i = h - 5, f = first ? 20 : 14, st = ' stroke="#0007" stroke-width="1"';

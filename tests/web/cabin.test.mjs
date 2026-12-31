@@ -502,3 +502,44 @@ test("boarding is by group, and trolleys come from a galley one behind the other
     const front = S.people.filter((p) => L.byId[p.seat].cls != "eco" && L.byId[p.seat].cls != "plus"); if (service == "full") { assert.ok(S.fine.done.length >= 2, String(S.fine.done)); assert.ok(front.filter((p) => p.had.length).length > front.length * 0.8); } else assert.ok(!S.fine);
   }
 });
+
+test("every other aircraft has the seats it should, none over another or in an aisle, and flies from gate to gate and on again", () => {
+  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, a321: 184, a321eco: 220, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
+  for (const [id, n] of Object.entries(SEATS)) {
+    const L = layout(id), at = new Set(L.seats.map((s) => s.id)), rows = {};
+    // (British Airways' middle seats kept free in Club are there, but not for sale)
+    assert.ok(L.seats.length <= n && L.seats.length >= n - 22, `${id} has ${L.seats.length}`);
+    assert.equal(at.size, L.seats.length, `${id} has a seat number twice`);
+    for (const s of L.seats) (rows[s.row] ||= []).push(s);
+    for (const r of Object.values(rows)) for (const s of r) for (const o of r) if (s.id < o.id && Math.abs(s.x - o.x) < 30) assert.ok(Math.abs(s.y - o.y) > 38, `${id}: ${s.id} is on ${o.id}`);
+    const S = create({ seed: 6, pax: L.seats.length, layout: id, both: L.aisles > 1, dep: "EGLL", from: "London", to: "Rome", cargo: id == "e145" ? 0 : 1500 }, 0), total = 80;
+    const until = (stage, env, most) => { let i = 0; while (S.stage != stage && i++ < most) { step(S, 2, env(i)); const a = action(S); if (a?.[0] && S.stage != "empty") press(S, a[0]); } assert.equal(S.stage, stage, `${id} got as far as ${S.stage}`); };
+    press(S, "board");
+    until("ready", () => demoAt(0, total), 2400);
+    assert.equal(S.people.filter((p) => p.st == "seat").length, L.seats.length, `${id}: all in their seats`);
+    assert.ok(S.hold.items.every((x) => x.st == "in"), `${id}: all in the hold`);
+    let line = 0, k = 0;
+    until("empty", (i) => { if (i % 15 == 0) line = Math.max(line, S.people.filter((p) => p.st == "queue" || p.st == "wait").length); if (S.svc) k++; return demoAt(i / 30, total); }, 5400);
+    assert.ok(k > 0, `${id}: something was served`);
+    assert.ok(line < 14, `${id}: ${line} in line for the toilet`);
+    press(S, "turn"); nextFlight(S, { pax: 40, to: "Paris", from: "Rome", dep: "LIRF" });
+    let i = 0; while (S.stage == "turn" && !S.turn.ready && i++ < 3600) step(S, 2, demoAt(total + 30, total));
+    assert.ok(S.stage != "turn" || S.turn.ready, `${id}: made ready for the next flight`);
+  }
+});
+
+test("a full cabin of 514 costs next to nothing to work out, even with every trolley out", () => {
+  const L = layout("ana773"), S = create({ seed: 4, pax: 514, layout: "ana773", both: true, dep: "RJTT", from: "Tokyo", to: "Sapporo", cargo: 0 }, 0);
+  press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 200));
+  let m = 0; while (!S.carts.some((c) => c.i > 2) && m < 120) { m += 1 / 30; step(S, 2, demoAt(m, 200)); const a = action(S); if (a?.[0]) press(S, a[0]); }
+  const a = performance.now(); for (let i = 0; i < 2000; i++) step(S, 1 / 60, demoAt(m, 200));
+  // (about a tenth of a millisecond; it was fifteen times that when every seat was looked through for every trolley)
+  assert.ok((performance.now() - a) / 2000 < 0.6, "too slow");
+});
+
+test("the picture of the aircraft and the still picture made from it agree on how much of it there is", async () => {
+  const { whole } = await import("../../web/js/still.js");
+  assert.equal(whole(1, 700, 0, 3000), true);
+  assert.equal(whole(2.4, 1000, 0, 6000), false);
+  assert.match((await import("node:fs")).readFileSync(new URL("../../web/js/draw.js", import.meta.url), "utf8"), /tight = [^,]*!whole\(/);
+});

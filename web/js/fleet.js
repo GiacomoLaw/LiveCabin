@@ -1,0 +1,174 @@
+// The aircraft that are built from a short description of their cabin, from the front to the back: doors, what stands between the rows, and
+// the rows themselves. Everything else follows from it: where the aisles run, who works where, where one queues, and how it is drawn.
+//   { d: 1 }                a pair of doors, with the way across between them
+//   { m: { L, C, R } }      what stands on the left, in the centre and on the right: "lav", "lav2" (two, back to back), "gal" and "clo", with its length
+//   { w: 1 }                a partition
+//   { r: [from, to], cls, p, s }   rows, how far apart in cm, and the seats across, with a dash for each aisle; at has the rows that differ
+const from = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const SPACE = { first: 84, biz: 60, plus: 56, eco: 48 };
+// what they have in common by aircraft: how wide and long, where the cabin begins, how far the nose and the tail narrow, the wing, and the hold
+export const FRAMES = {
+  e145: { name: "Embraer 145", W: 210, LEN: 1960, start: 262, nose: 430, tail: [360, 34], wing: [1000, 1080, 1290, 1480, 1500, 420], crewed: 1, holds: [["aft", "Baggage hold", "1", 1540, 1880, 1700, 104]], gear: 1330, finest: 2.6 },
+  e170: { name: "Embraer 170", W: 274, LEN: 2130, start: 300, nose: 500, tail: [420, 42], wing: [820, 930, 1090, 1330, 1370, 460], holds: [["fwd", "Forward hold", "1", 470, 790, 620, 110], ["aft", "Aft hold", "2", 1400, 1820, 1660, 110]], gear: 1290, finest: 2.6 },
+  e175: { name: "Embraer 175", W: 274, LEN: 2308, start: 300, nose: 500, tail: [420, 42], wing: [900, 1010, 1170, 1410, 1450, 460], holds: [["fwd", "Forward hold", "1", 470, 870, 660, 110], ["aft", "Aft hold", "2", 1480, 1990, 1820, 110]], gear: 1370, finest: 2.6 },
+  e190: { name: "Embraer 190", W: 274, LEN: 2770, start: 300, nose: 500, tail: [440, 42], wing: [1080, 1200, 1400, 1680, 1720, 500], holds: [["fwd", "Forward hold", "1", 470, 1050, 720, 110], ["aft", "Aft hold", "2", 1760, 2440, 2230, 110]], gear: 1640, finest: 2.6 },
+  e195: { name: "Embraer 195", W: 274, LEN: 3011, start: 300, nose: 500, tail: [440, 42], wing: [1200, 1320, 1520, 1800, 1840, 500], holds: [["fwd", "Forward hold", "1", 470, 1170, 780, 110], ["aft", "Aft hold", "2", 1880, 2680, 2440, 110]], gear: 1760, finest: 2.6 },
+  b763: { name: "Boeing 767-300", W: 472, LEN: 4560, start: 420, nose: 700, tail: [760, 84], wing: [1720, 1900, 2350, 2760, 2900, 600], can: [160, 186, 176, "DPE"], holds: [["fwd", "Forward hold", "1 and 2", 860, 1660, 1040, 178], ["aft", "Aft hold", "3 and 4", 2960, 3780, 3620, 178], ["bulk", "Bulk hold", "5", 3810, 4120, 3980, 100]], gear: 2690, finest: 1.8 },
+  a346: { name: "Airbus A340-600", W: 528, LEN: 6420, start: 430, nose: 760, tail: [900, 96], wing: [2560, 2740, 3300, 3780, 3940, 640], can: [160, 210, 202, "AKE"], holds: [["fwd", "Forward hold", "1 and 2", 900, 2500, 1080, 270], ["aft", "Aft hold", "3 and 4", 4020, 5360, 5200, 270], ["bulk", "Bulk hold", "5", 5400, 5800, 5560, 112]], gear: 3680, finest: 1.8 },
+  b77w: { name: "Boeing 777-300", W: 590, LEN: 6300, start: 440, nose: 800, tail: [900, 102], wing: [2500, 2680, 3280, 3760, 3975, 640], can: [160, 246, 236, "AKE"], finest: 1.8 },
+};
+const BUSINESS = { biz: "Business" };
+// The cabins. name is what it is called in the list, cloth what the seats are covered in, runs who serves which rows: [id, first and last row,
+// the door they come from, by hand or not], for each aisle
+export const CABINS = {
+  // 50 seats with one on the left and two on the right, a galley at the front and the toilet at the back; and one cabin crew
+  e145: { aircraft: "e145", name: "Standard", cloth: { eco: "ink" }, parts: [{ m: { L: ["clo:40"], R: ["gal:62"] } }, { d: 1 }, { r: [1, 17], cls: "eco", p: 79, s: "A-BC", at: { 1: "A-B" }, exit: [11] }, { m: { L: ["clo:60"], R: ["lav:96"] } }], runs: [["all", 1, 17, 1]] },
+  // Embraer's own standard cabins: one class at 32 inches
+  e170: { aircraft: "e170", name: "Standard", cloth: { eco: "ink" }, parts: [{ m: { L: ["lav:88"], R: ["gal:88"] } }, { d: 1 }, { r: [1, 18], cls: "eco", p: 81, s: "AB-CD" }, { m: { L: ["lav:92"], R: [] } }, { d: 2 }, { m: { L: ["gal:86"], R: ["gal:86"] } }], runs: [["fwd", 1, 9, 1], ["aft", 10, 18, 2]] },
+  e175: { aircraft: "e175", name: "Standard", cloth: { eco: "ink" }, parts: [{ m: { L: ["lav:88"], R: ["gal:88"] } }, { d: 1 }, { r: [1, 20], cls: "eco", p: 81, s: "AB-CD", at: { 20: "-CD" } }, { m: { L: ["lav:92"], R: [] }, back: 60 }, { d: 2 }, { m: { L: ["gal:86"], R: ["gal:86"] } }], runs: [["fwd", 1, 10, 1], ["aft", 11, 20, 2]] },
+  e175two: { aircraft: "e175", name: "Two classes", names: { biz: "First" }, cloth: { biz: "pale", eco: "ink" }, parts: [{ m: { L: ["lav:88"], R: ["gal:88"] } }, { d: 1 }, { r: [1, 4], cls: "biz", p: 92, s: "A-CD" }, { r: [6, 21], cls: "eco", p: 79, s: "AB-CD" }, { m: { L: ["lav:92"], R: [] } }, { d: 2 }, { m: { L: ["gal:86"], R: ["gal:86"] } }], runs: [["fwd", 1, 4, 1, "hand"], ["aft", 6, 21, 2]] },
+  e190: { aircraft: "e190", name: "Standard", cloth: { eco: "ink" }, parts: [{ m: { L: ["lav:88"], R: ["gal:88"] } }, { d: 1 }, { r: [1, 25], cls: "eco", p: 81, s: "AB-CD", at: { 25: "-CD" }, exit: [12] }, { m: { L: ["lav:92"], R: [] }, back: 60 }, { d: 2 }, { m: { L: ["gal:86"], R: ["gal:86"] } }], runs: [["fwd", 1, 12, 1], ["aft", 13, 25, 2]] },
+  e195: { aircraft: "e195", name: "Standard", cloth: { eco: "ink" }, parts: [{ m: { L: ["lav:88"], R: ["gal:88"] } }, { d: 1 }, { r: [1, 29], cls: "eco", p: 80, s: "AB-CD", exit: [13] }, { m: { L: ["lav:92"], R: [] } }, { d: 2 }, { m: { L: ["gal:86"], R: ["gal:86"] } }], runs: [["fwd", 1, 14, 1], ["aft", 15, 29, 2], ["aft2", 0, 0, 2]] },
+  b763: {
+    aircraft: "b763", name: "Standard", names: BUSINESS, cloth: { biz: "slate", eco: "ink" }, crew: 10, bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 5], cls: "biz", p: 150, s: "AC-DG-HK", sp: 62 }, { m: { L: ["lav:100"], C: ["gal:100"], R: ["lav:100"] } }, { d: 2 }, { r: [15, 28], cls: "eco", p: 81, s: "AC-DEG-HK" }, { m: { L: ["lav:100"], C: ["clo:60"], R: ["lav:100"] } }, { r: [30, 45], cls: "eco", p: 81, s: "AC-DEG-HK", at: { 45: "-DEG-" } }, { d: 3 }, { m: { L: ["lav:100"], C: ["gal:150"], R: ["lav:100"] } }],
+    runs: [["biz", 1, 5, 1, "hand"], ["mid", 15, 28, 3], ["aft", 30, 45, 3]],
+  },
+  // 42 in Business and 275 in Economy, as South African Airways had it
+  a346: {
+    aircraft: "a346", name: "Standard", names: BUSINESS, cloth: { biz: "slate", eco: "ink" }, beds: ["biz"], bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:100"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 7], cls: "biz", p: 185, s: "AC-DG-HK", sp: 66 }, { m: { L: ["lav:104"], C: ["gal:120"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:100"] } }, { r: [15, 28], cls: "eco", p: 84, s: "AC-DEFG-HK" }, { m: { C: ["gal:90"] } }, { d: 3 }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { r: [30, 40], cls: "eco", p: 84, s: "AC-DEFG-HK" }, { m: { C: ["gal:90"] } }, { d: 4 }, { r: [41, 50], cls: "eco", p: 84, s: "AC-DEFG-HK", at: { 50: "-DEF-" } }, { d: 5 }, { m: { L: ["lav:104"], C: ["gal:110", "gal:104"], R: ["lav:104"] } }],
+    runs: [["biz", 1, 7, 2, "hand", 2], ["mid", 15, 28, 5], ["ctr", 30, 40, 5], ["aft", 41, 50, 5]],
+  },
+  // from ANA's own description of it, row by row: 8 in First, 64 in Business where every other row faces backwards, 24 in Premium Economy and 116
+  ana77w: {
+    aircraft: "b77w", name: "ANA, standard", names: { first: "First", biz: "Business", plus: "Premium Economy", eco: "Economy" }, cloth: { first: "slate", biz: "navy", plus: "royal", eco: "royal" }, beds: ["first", "biz"], bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["clo:40"], R: ["gal:104"] } }, { d: 1 }, { m: { C: ["gal:70"] } }, { r: [1, 2], cls: "first", p: 225, s: "A-DG-K", sp: 92 }, { w: 1 }, { r: [5, 6], cls: "biz", p: 150, room: true, s: "AC-DEFG-HK" }, { m: { L: ["lav:104"], R: ["lav:104"], C: ["gal:104"] } }, { d: 2 }, { m: { C: ["gal:100"] } }, { r: [7, 16], cls: "biz", p: 150, room: true, s: "AC-DEFG-HK" }, { m: { C: ["gal:80"] } }, { d: 3 }, { m: { L: ["lav:104"], R: ["lav:104"], C: ["clo:104"] } }, { r: [17, 20], cls: "biz", p: 150, room: true, s: "AC-DEFG-HK" }, { w: 1 },
+      { r: [25, 27], cls: "plus", p: 97, s: "AC-DEFG-HK" }, { m: { C: ["gal:100"], L: ["lav:104"] } }, { d: 4 }, { r: [30, 42], cls: "eco", p: 86, s: "ABC-DEFG-HJK", at: { 30: "ABC--HJK", 39: "AC-DEFG-HK", 40: "AC-DEFG-HK", 41: "AC-DEFG-HK", 42: "AC-DEFG-" } }, { m: { C: ["lav2:104"] } }, { d: 5 }, { m: { L: ["lav:110"], C: ["gal:130"], R: ["lav:110"] } }],
+    runs: [["f", 1, 6, 1, "hand"], ["c", 7, 20, 2, "hand", 2], ["w", 25, 30, 5], ["e", 31, 36, 5], ["t", 37, 42, 5]],
+  },
+  // ANA's for flights within Japan: 21 in Premium Class and 493 in Economy
+  ana773: {
+    aircraft: "b77w", name: "ANA, high density", brisk: true, names: { biz: "Premium Class", eco: "Economy" }, cloth: { biz: "slate", eco: "royal" },
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:104"] } }, { d: 1 }, { r: [1, 3], cls: "biz", p: 122, s: "AC-DFG-HK", sp: 62 }, { r: [5, 10], cls: "eco", p: 78, s: "ABC-DEFG-HJK", at: { 10: "-DEFG-" } }, { d: 2 }, { m: { C: ["gal:80"], R: ["lav:104"] }, over: 160 }, { r: [11, 28], cls: "eco", p: 78, s: "ABC-DEFG-HJK", at: { 11: "ABC--", 12: "ABC--", 13: "ABC-DEFG-" } }, { d: 3 }, { r: [29, 42], cls: "eco", p: 78, s: "ABC-DEFG-HJK", at: { 29: "ABC-::-HJK" } }, { m: { C: ["gal:90"] } }, { d: 4 }, { r: [43, 58], cls: "eco", p: 78, s: "ABC-DEFG-HJK", at: { 43: "ABC--HJK", 53: "AC-DEFG-HK", 54: "AC-DEFG-HK", 55: "AC-DEFG-HK", 56: "AC-DEFG-HK", 57: "AC-DEFG-HK", 58: "-DEFG-" } }, { d: 5 }, { m: { L: ["lav:110"], C: ["gal:120"], R: ["lav:110"] } }],
+    runs: [["f", 1, 3, 1, "hand"], ["a", 5, 19, 5], ["b", 20, 32, 5], ["c", 33, 45, 5], ["d", 46, 58, 5]],
+  },
+  // JAL's: 8 in First, 49 in Business, 40 in Premium Economy and 147 in Economy, three by three by three
+  jal77w: {
+    aircraft: "b77w", name: "JAL, standard", names: { first: "First", biz: "Business", plus: "Premium Economy", eco: "Economy" }, cloth: { first: "umber", biz: "umber", plus: "coal", eco: "coal" }, beds: ["first", "biz"], bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["clo:40"], R: ["gal:104"] } }, { d: 1 }, { m: { C: ["gal:70"] } }, { r: [1, 2], cls: "first", p: 225, s: "A-DG-K", sp: 92 }, { w: 1 }, { r: [5, 5], cls: "biz", p: 205, s: "AC-DEG-HK", sp: 66 }, { m: { L: ["lav:104"], R: ["lav:104"], C: ["gal:104"] } }, { d: 2 }, { m: { C: ["gal:100"] } }, { r: [7, 12], cls: "biz", p: 205, s: "AC-DEG-HK", sp: 66 }, { m: { C: ["gal:80"] } }, { d: 3 }, { m: { L: ["lav:104"], R: ["lav:104"], C: ["clo:60"] } }, { r: [17, 21], cls: "plus", p: 105, s: "AC-DEFG-HK" }, { w: 1 },
+      { r: [23, 27], cls: "eco", p: 87, s: "ABC-DEG-HJK", at: { 23: "ABC-:EG-HJK", 27: "ABC--HJK" }, sp: 50 }, { m: { C: ["lav2:104"] } }, { d: 4 }, { r: [45, 57], cls: "eco", p: 87, s: "ABC-DEG-HJK", at: { 45: "ABC--HJK", 56: "AC-DEG-HK", 57: "-DEG-" }, sp: 50 }, { d: 5 }, { m: { L: ["lav:110"], C: ["gal:130"], R: ["lav:110"] } }],
+    runs: [["f", 1, 5, 1, "hand"], ["c", 7, 12, 2, "hand", 2], ["w", 17, 21, 5], ["e", 23, 49, 5], ["t", 50, 57, 5]],
+  },
+  // and JAL's for flights within Japan: 78 in Class J and 422 in Economy. Its rows are not published seat by seat: these add up to the same
+  jal773: {
+    aircraft: "b77w", name: "JAL, high density", brisk: true, names: { biz: "Class J", eco: "Economy" }, cloth: { biz: "umber", eco: "coal" },
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:104"] } }, { d: 1 }, { r: [1, 8], cls: "biz", p: 96, s: "AC-DEFG-HK", sp: 55 }, { m: { L: ["lav:104"], R: ["lav:104"], C: ["gal:104"] } }, { d: 2 }, { r: [11, 12], cls: "biz", p: 96, s: "AC-DEFG-HK", sp: 55, at: { 11: "AC-:EF:-HK" } }, { r: [16, 31], cls: "eco", p: 78, s: "ABC-DEFG-HJK" }, { d: 3 }, { r: [32, 44], cls: "eco", p: 78, s: "ABC-DEFG-HJK", at: { 32: "ABC--HJK" } }, { m: { C: ["lav2:100"] } }, { d: 4 }, { r: [45, 60], cls: "eco", p: 78, s: "ABC-DEFG-HJK", at: { 45: "ABC--HJK", 53: "AC-DEFG-HK", 54: "AC-DEFG-HK", 55: "AC-DEFG-HK", 56: "AC-DEFG-HK", 57: "AC-DEFG-HK", 58: "AC-DEFG-HK", 59: "AC-DEFG-HK", 60: "-DEFG-" } }, { d: 5 }, { m: { L: ["lav:110"], C: ["gal:120"], R: ["lav:110"] } }],
+    runs: [["j", 1, 12, 1, "hand"], ["a", 16, 28, 5], ["b", 29, 41, 5], ["c", 42, 50, 5], ["d", 51, 60, 5]],
+  },
+};
+// how far the sides have come in towards the tail, and half as wide as the aircraft is at x, from the middle to its skin
+export const taperOf = (F) => (x) => { const [long, much] = F.tail, u = (x - F.LEN + long) / long; return u > 0 ? much * u ** 2.6 : 0; };
+export const halfOf = (F) => { const t = taperOf(F), h = F.W / 2 + 14, N = F.nose; return (x) => h * (x < N ? Math.max(0, 1 - ((N - x) / (N + 20)) ** 1.9) ** 0.75 : 1) - t(x); };
+
+export function build(id) {
+  const C = CABINS[id], F = FRAMES[C.aircraft], { W, LEN } = F, twin = C.parts.some((p) => p.s?.split("-").length == 3), MID = W / 2, taper = taperOf(F), DOOR = twin ? 112 : 92;
+  const long = (list) => (list || []).reduce((a, t) => a + +t.split(":")[1], 0), size = (p) => (p.d ? DOOR : p.w ? 16 : p.m ? p.over != null ? long(p.m.C) - 0 : Math.max(long(p.m.L), long(p.m.C), long(p.m.R)) - (p.back || 0) : 0);
+  // the rows are spread so that it all comes out at the length of the aircraft
+  const fixed = C.parts.reduce((a, p) => a + size(p), 0), rowsLong = C.parts.reduce((a, p) => a + (p.r ? (p.r[1] - p.r[0] + 1) * p.p : 0), 0), k = (LEN - 16 - F.start - fixed) / rowsLong;
+  const rows = [], seats = [], doors = [], boxes = [], walls = [], floor = [], zones = [], path = [], EDGE = twin ? 8 : 6;
+  // across: where each seat of a row is, from the left; and the middle of the aisles
+  const across = (p) => {
+    const sp = p.sp || (twin ? SPACE[p.cls] : { biz: 58, eco: 48 }[p.cls]), B = p.s.split("-"), at = {}, side = (list, left) => { const n = list.length; [...list].forEach((l, i) => { at[l] = left ? W - EDGE - sp * (i + 0.5) : EDGE + sp * (n - i - 0.5); }); return EDGE + sp * n; };
+    if (p.room) { Object.assign(at, { A: 548, C: 498, D: 377, E: 327, F: 263, G: 213, H: 92, K: 42 }); return { sp, at, ay: [437, 153] }; }
+    const a = side(B[0], true), z = side(B.at(-1), false);
+    if (!twin) { const y = (W - a + z) / 2; return { sp, at, ay: [y] }; }
+    const n = B[1].length; [...B[1]].forEach((l, i) => { at[l] = MID + sp * ((n - 1) / 2 - i); });
+    const half = (sp * n) / 2; return { sp, at, ay: [(W - a + MID + half) / 2, (z + MID - half) / 2] };
+  };
+  let x = F.start, near = null;
+  const cabinOf = C.parts.filter((p) => p.r), first = across(cabinOf[0]);
+  C.parts.forEach((p, i) => {
+    const long_ = size(p), next = C.parts.slice(i).find((q) => q.r) || [...C.parts.slice(0, i)].reverse().find((q) => q.r), ay = across(next).ay;
+    if (p.d) { doors.push({ n: p.d, x: x + DOOR / 2 }); floor.push([x, DOOR]); path.push([x, ay], [x + DOOR, ay]); }
+    else if (p.w) walls.push(x + 8);
+    else if (p.m) { zones.push({ x, w: long_, m: p.m, ay, i, back: p.back || 0 }); floor.push([x, long_]); path.push([x, ay], [x + long_, ay]); }
+    else {
+      const A = across(p), pitch = p.p * k, x0 = x;
+      from(...p.r).forEach((n, j) => {
+        const s = p.at?.[n] || p.s, B = s.split("-"), base = p.s.split("-"), cx = x + (j + 1) * pitch - 42, list = [];
+        B.forEach((b, q) => {
+          const letters = [...b].filter((l) => l != ":"), last = q == B.length - 1, short = (q == 0 || last) && letters.length < base[q]?.length && !b.includes(":");
+          letters.forEach((l, i2) => { let y = A.at[l]; if (short) y = q == 0 ? W - EDGE - 4 - A.sp * (i2 + 0.5) : EDGE + 4 + A.sp * (letters.length - i2 - 0.5); list.push([l, y, q, last]); });
+        });
+        const back = p.room && n % 2 == 1, here = p.room ? list.filter(([l]) => (back ? "AEFK" : "CDGH").includes(l)) : list;
+        rows.push({ n, x: cx, cls: p.cls, exit: Boolean(p.exit?.includes(n)), fixed: j == p.r[1] - p.r[0] && !C.beds?.includes(p.cls) });
+        for (const [l, y0, q, last] of here) {
+          const left = q == 0, right = last, a = twin ? (left ? 0 : right ? 1 : y0 >= MID - 1 ? 0 : 1) : 0, y = y0 - (left ? 1 : right ? -1 : 0) * taper(cx);
+          seats.push({ id: n + l, row: n, l, x: cx, y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
+        }
+      });
+      x += pitch * (p.r[1] - p.r[0] + 1); path.push([x0 + 30, A.ay], [x - 20, A.ay]); near = A; return;
+    }
+    x += long_;
+  });
+  const ay = (a, v) => { if (v <= path[0][0]) return path[0][1][a] ?? path[0][1][0]; for (let i = 1; i < path.length; i++) if (v <= path[i][0]) { const p = path[i - 1], q = path[i], w = q[0] - p[0]; return w < 1 ? q[1][a] : p[1][a] + ((q[1][a] - p[1][a]) * (v - p[0])) / w; } return path.at(-1)[1][a]; };
+  for (const s of seats) s.aisle = !seats.some((o) => o.row == s.row && o.blk == s.blk && Math.abs(o.y - ay(o.a, o.x)) < Math.abs(s.y - ay(s.a, s.x)));
+
+  // what stands between the rows
+  const lavs = [], clear = twin ? 31 : 28, skin = halfOf(F);
+  for (const z of zones) for (const side of ["L", "C", "R"]) {
+    let v = side == "L" && z.back ? z.x - z.back : z.x;
+    for (const t of z.m[side] || []) {
+      // (as far as the side of the aircraft, which comes in at the nose and the tail; and behind the last door the aisles are over)
+      const [what, len] = t.split(":"), w = +len, thin = Math.max(0, W / 2 + 14 - Math.min(skin(v), skin(v + w))), over = v > doors.at(-1).x ? 24 : 0, y0 = z.ay[0] - over, y1 = (z.ay[1] ?? z.ay[0]) + over, [a, b] = side == "L" ? [y0 + clear, W - 6 - thin] : side == "R" ? [6 + thin, y1 - clear] : [y1 + clear + 4, y0 - clear - 4];
+      const lav = (left, a, b) => { const h = Math.min(b - a, 112), y = side == "R" ? b - h : side == "L" ? a : left ? b - h : a, open = left && side == "C" ? y + h : side == "L" ? y : side == "C" && !left ? y : y + h, lane = side == "L" || (side == "C" && left) ? 0 : twin ? 1 : 0; lavs.push({ id: "", x: v, y, w, h, up: open > y, a: lane, z, way: [[v + w / 2, ay(lane, v + w / 2)], [v + w / 2, y + h / 2]], gap: [v + w / 2 - 24, open - 2.5, 48, 5], mark: [v + w - 10, open] }); };
+      if (what == "lav") lav(true, a, b); else if (what == "lav2") { lav(true, MID + 1, b); lav(false, a, MID - 1); } else boxes.push([what, v, a, w - 4, b - a]);
+      v += w;
+    }
+  }
+  const bankIds = [...new Set(lavs.map((l) => l.z))], banks = {}; bankIds.forEach((z, i) => {
+    const id = "b" + i, mine = lavs.filter((l) => l.z == z), ahead = z.x < doors[0].x, tail = z.x > doors.at(-1).x || i == bankIds.length - 1, x0 = Math.min(...mine.map((l) => l.x)), x1 = Math.max(...mine.map((l) => l.x + l.w));
+    mine.forEach((l, j) => Object.assign(l, { id: `${id}${"abcdef"[j]}`, bank: id, name: `${ahead ? "forward" : tail ? "aft" : "centre"}${mine.length > 1 ? (l.y + l.h / 2 > MID ? " left" : " right") : ""}` }));
+    const back = tail && !ahead; banks[id] = { x: (x0 + x1) / 2, spot: (n) => { const v = back ? x0 - 24 - n * 46 : x1 + 26 + n * 46; return [v, ay(0, v)]; }, rot: back ? 0 : 180, ahead };
+  });
+  for (const l of lavs) delete l.z;
+
+  // who works where: each run has one of the crew for an aisle, or more
+  const D = doors.map((d) => d.x), top = D[0], end = D.at(-1), runs = [], team = [], named = (cls) => C.names?.[cls] || { eco: "Economy" }[cls] || cls;
+  const X = (n) => (rows.find((r) => r.n >= n) || rows.at(-1)).x - 29, rowsAt = (a, r0, r1) => rows.filter((r) => r.n >= r0 && r.n <= r1 && seats.some((s) => s.row == r.n && s.a == a)).map((r) => r.n);
+  for (const [name, r0, r1, door, hand, more = 1] of C.runs) for (const a of twin ? [0, 1] : [0]) {
+    if (!r1) { team.push({ a, r0: C.runs[1][1], r1: C.runs[1][2], door, spare: true }); runs.find((r) => r.id == "aft0").crew.push("cc" + team.length); continue; }
+    const crew = []; for (let i = 0; i < more; i++) { team.push({ a, r0, r1, door, hand }); crew.push("cc" + team.length); }
+    const list = rowsAt(a, r0, r1), home = D[door - 1] ?? end; if (list.length) runs.push({ id: name + a, a, home: door == doors.length && doors.length > 1 ? home + (twin ? 14 : 0) : home, rows: !twin && home > X(r1) ? list : list, crew, hand: Boolean(hand) });
+  }
+  const posts = {}, jumps = {}, count = {};
+  const names = team.map((T, i) => {
+    const d = D[T.door - 1] ?? end, n = (count[T.door] = (count[T.door] ?? -1) + 1), c = "cc" + (i + 1), all = team.filter((q) => q.door == T.door).length;
+    const y0 = twin ? ay(1, d) + 40 : 0, y1 = twin ? ay(0, d) - 40 : 0; posts[c] = twin ? { x: d + (T.door == 1 ? -30 : 30), y: all < 2 ? MID : y0 + ((y1 - y0) * n) / (all - 1), rot: T.door == 1 || T.door == 2 ? 180 : 0 } : { x: d + (T.door == 1 ? -26 : 26), y: ay(0, d) + (n % 2 ? 50 : -50), rot: T.door == 1 ? 180 : 0 };
+    const left = n % 2 == 0, deep = Math.floor(n / 2); jumps[c] = twin ? { x: d + (T.door == 1 ? 36 : -36), y: left ? W - 34 - deep * 37 - taper(d) : 34 + deep * 37 + taper(d), rot: T.door == 1 ? 180 : 0 } : { x: d + (T.door == 1 ? 26 : -24), y: left ? W - 30 : 30, rot: T.door == 1 ? 180 : 0 };
+    return named(rows.find((r) => r.n >= T.r0)?.cls || "eco");
+  });
+  const two = twin ? D[1] : D.at(-1), half = rows[Math.floor(rows.length / 2)].x, board = doors.length > 1 ? ["1L", (twin ? 2 : doors.length) + "L"] : ["1L"];
+  const span = (T) => { const same = team.filter((q) => q.a == T.a), i = same.findIndex((q) => q.r0 == T.r0), lo = i ? X(T.r0) - 60 : -1e9, after = same.find((q) => q.r0 > T.r1); return [lo, after ? X(after.r0) - 60 : 1e9]; };
+  const L = {
+    id, aircraft: C.aircraft, name: F.name, built: true, names: C.names || {}, cloth: C.cloth, frame: F, W, LEN, lane: 22, aisles: twin ? 2 : 1, ay: (a, v) => ay(twin ? a : 0, v), turns: path.filter((p, i) => i && Math.abs(p[1][0] - path[i - 1][1][0]) > 2).flatMap((p) => { const i = path.indexOf(p); return [path[i - 1][0], p[0]]; }).filter((v, i, l) => l.indexOf(v) == i).sort((a, b) => a - b), cross: twin ? D : [], bounds: { x0: -30, x1: LEN + (twin ? 640 : 330), y0: -34, y1: W + 34 }, smoking: false, view: [-60, -34, LEN + (twin ? 740 : 420), W + 68], wing: F.wing, finest: F.finest, suites: false, beds: Boolean(C.beds),
+    pilots: twin ? [[285, MID + Math.min(57, W * 0.11)], [285, MID - Math.min(57, W * 0.11)]] : [[F.start - 108, MID + Math.min(46, W * 0.2)], [F.start - 108, MID - Math.min(46, W * 0.2)]], end: Math.max(end - 60, rows.at(-1).x + 42), rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: Math.max(0, ...rows.filter((r) => ["first", "biz"].includes(r.cls)).map((r) => r.n)), front: 1, lavs, boxes, walls, floor,
+    doors: doors.flatMap(({ n, x: v }) => { const k2 = taper(v); return [{ id: n + "L", x: v, y: W - k2, w: twin ? 107 : 78, in: k2 }, { id: n + "R", x: v, y: 0, w: twin ? 107 : 78, in: k2 }]; }), posts, jumps, firstX: rows[0].x, lastX: rows.at(-1).x, board, second: (v) => v > (twin ? two : half), banks,
+    bankOf: (s) => { const ids = Object.keys(banks).sort((p, q) => Math.abs(banks[p].x - s.x) - Math.abs(banks[q].x - s.x)), ahead = ids.find((b) => banks[b].ahead), only = twin && ahead && ids.length > 2; if (only && s.cls == "first") return [ahead]; const open = only && s.cls != "biz" ? ids.filter((b) => b != ahead) : ids; return open.slice(0, 2); },
+    team: team.map((T, i) => {
+      const c = "cc" + (i + 1), at = [posts[c].x, posts[c].y], hello = i == 0 ? top : twin && i == 2 ? two : 0, low = X(T.r0), high = X(T.r1), mid = X(Math.round((T.r0 + T.r1) / 2)), greet = (both) => hello && (i == 0 || both), door = [hello, W - (twin ? 74 : 62)], aft = !twin && T.door == doors.length && doors.length > 1 && !T.spare;
+      return { id: c, role: i ? "Cabin crew" : twin ? "Cabin manager" : "Purser", zone: names[i] + (T.door == doors.length && doors.length > 1 && names[i] == "Economy" ? ", aft" : ""), a: T.a, start: [mid, ay(T.a, mid)], area: [low, high], calls: span(T), lav: i < lavs.length ? lavs[lavs.length - 1 - i].id : null, lavRot: 270, demo: [mid, null], announce: null,
+        board: (both) => (greet(both) ? [door, "Welcoming everyone at the door", 90] : aft && both ? [[end, W - 62], "Welcoming everyone at the aft door", 90] : i % 2 || i > 7 ? [at, "Getting the galley ready", posts[c].rot] : [[mid, ay(T.a, mid)+ (T.a ? -7 : 7)], "Helping people find their seats", 180]),
+        bye: (both) => (greet(both) ? [door, "Saying goodbye at the door", "", 90] : aft && both ? [[end, W - 62], "Saying goodbye at the aft door", "", 90] : [at, i % 3 ? "Waiting for the cabin to empty" : "Tidying the galley", i % 3 ? "" : "galley", posts[c].rot]) };
+    }),
+    cockpit: [F.start - 24, MID], toClean: lavs.reduce((o, l, i) => { const j = twin ? ((i * 2) % 8) + l.a : i % 4; (o[j] ||= []).push(l.id); return o; }, {}), runs, ...(runs.some((r) => r.hand) ? { hand: runs.filter((r) => r.hand).map((r) => r.id) } : {}), welcome: Boolean(C.welcome), brisk: Boolean(C.brisk), ...(C.bunk ? { bunk: [end + 20, MID] } : {}),
+    stretch: (v, r, q) => { const d = D.reduce((b, u) => (Math.abs(u - v) < Math.abs(b - v) ? u : b)); return twin ? { to: [d - 18 + r * 36, q < 0.5 ? 74 + r * 36 : W - 110 + r * 36], face: q < 0.5 ? 270 : 90, door: "nearest" } : { to: [d - 14 + r * 28, ay(0, d) + (q < 0.5 ? -34 : 34)], face: q < 0.5 ? 0 : 180, door: "nearest" }; },
+    cater: doors.length > 1 ? [{ door: (twin ? 2 : 1) + "R", name: "forward", n: twin ? 9 : 2, few: twin ? 4 : 1, at: twin ? [two, MID - 40] : [top, 70], rot: 180 }, { door: doors.length + "R", name: "aft", n: twin ? 14 : 4, few: twin ? 6 : 2, at: twin ? [end + 20, MID - 40] : [end, 70], rot: 0 }] : [{ door: "1R", name: "forward", n: 2, few: 1, at: [top, 70], rot: 180 }],
+    holds: F.holds?.map(([hid, name, no, x0, x1, door, w]) => ({ id: hid, name, no, x0, x1, door, w })), can: F.can, sides: [Math.min(48, W * 0.17), W - Math.min(48, W * 0.17)], spread: k,
+  };
+  L.windows = null;
+  const hands = L.hand ? [...new Set(rows.filter((r) => runs.some((q) => q.hand && q.rows.includes(r.n))).map((r) => named(r.cls)))] : [], carts = [...new Set(rows.filter((r) => !runs.some((q) => q.hand && q.rows.includes(r.n))).map((r) => named(r.cls)))];
+  L.frontName = hands.join(" and "); L.backName = carts.join(" and ");
+  return L;
+}
