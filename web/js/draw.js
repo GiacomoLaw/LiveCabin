@@ -319,7 +319,7 @@ function hold(c, S, { picked, t, seen, px, lod }) {
   }
 }
 
-const BACK = [-42, -36, 84, 72], turned = (c, p, img, box) => { if (img) { c.save(); c.translate(p.x, p.y); c.rotate((p.rot * Math.PI) / 180); put(c, img, box); c.restore(); } };
+const BACK = [-42, -36, 84, 72], turned = (c, p, img, box, slim = 1) => { if (img) { c.save(); c.translate(p.x, p.y); c.rotate((p.rot * Math.PI) / 180); c.scale(1, slim); put(c, img, box); c.restore(); } };
 // ---------- the whole of it ----------
 // the light of whoever is reading, or looking at a screen
 const WARM = "rgba(255,226,172,.42)", COOL = "rgba(150,196,255,.32)", GLOWS = { ...Object.fromEntries(["read", "mag", "puzzle", "sudoku", "journal", "study", "papers"].map((k) => [k, WARM])), ...Object.fromEntries(["laptop", "film", "phone", "game", "pictures", "plan"].map((k) => [k, COOL])) }, glows = {};
@@ -357,9 +357,9 @@ function seats(still, S, L, t, seen, calm) {
     // the backs of seats that are reclined, a little further aft, with whoever is in them
     for (const { p, tilt } of list) if (tilt > 0) { const o = L.byId[p.seat], biz = o.cls == "biz";
       // a suite's seat goes flat
-      if (o.suite) { if (p.k == "sleep") turned(c, p, picture(`bed|${px}`, bed, BED, px), BED); continue; }
+      if (o.suite) { if (p.k == "sleep") turned(c, p, picture(`bed|${px}`, bed, BED, px), BED, o.slim); continue; }
       const img = picture(`back ${L.built ? L.id : L.kin || L.aircraft} ${o.cls}|${px}`, () => (L.built ? backBuilt(L, o) : L.suites ? seatBack777(o.cls) : L.aircraft == "b747" ? seatBack747(o.cls != "eco", clothOf(o)) : seatBack(biz)), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
-    for (const { p, f, tilt } of list) { person(c, p, t, px, close, f, p.rot); if (tilt > 0 && p.k == "sleep" && L.byId[p.seat].suite) turned(c, p, picture(`duvet|${px}`, duvet, BED, px), BED); }
+    for (const { p, f, tilt } of list) { person(c, p, t, px, close, f, p.rot); if (tilt > 0 && p.k == "sleep" && L.byId[p.seat].suite) turned(c, p, picture(`duvet|${px}`, duvet, BED, px), BED, L.byId[p.seat].slim); }
   };
   if (again.length > 40) return still.redo([still.x0, still.y0, still.x1, still.y1], (c) => those(c, all));
   for (const a of again) { const around = a.flat ? WIDE : AROUND, list = all.filter((b) => near(a, b)); still.redo([a.x - around[0], a.y - around[1], a.x + around[2], a.y + around[3]], (c) => those(c, list)); }

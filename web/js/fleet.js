@@ -2,7 +2,7 @@
 // the rows themselves. Everything else follows from it: where the aisles run, who works where, where one queues, and how it is drawn.
 //   { d: 1 }                a pair of doors, with the way across between them
 //   { m: { L, C, R } }      what stands on the left, in the centre and on the right: "lav", "lav2" (two, back to back), "gal" and "clo", with its length
-//   { w: 1 }                a partition
+//   { w: 1 }                a partition, and { g: 56 } room to stretch out behind it
 //   { r: [from, to], cls, p, s }   rows, how far apart in cm, and the seats across, with a dash for each aisle; at has the rows that differ
 const from = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const SPACE = { first: 84, biz: 60, plus: 56, eco: 48 };
@@ -40,6 +40,13 @@ export const CABINS = {
     parts: [{ m: { L: ["lav:100"], C: ["gal:100"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 7], cls: "biz", p: 185, s: "AC-DG-HK", sp: 66 }, { m: { L: ["lav:104"], C: ["gal:120"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:100"] } }, { r: [15, 28], cls: "eco", p: 84, s: "AC-DEFG-HK" }, { m: { C: ["gal:90"] } }, { d: 3 }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { r: [30, 40], cls: "eco", p: 84, s: "AC-DEFG-HK" }, { m: { C: ["gal:90"] } }, { d: 4 }, { r: [41, 50], cls: "eco", p: 84, s: "AC-DEFG-HK", at: { 50: "-DEF-" } }, { d: 5 }, { m: { L: ["lav:104"], C: ["gal:110", "gal:104"], R: ["lav:104"] } }],
     runs: [["biz", 1, 7, 2, "hand", 2], ["mid", 15, 28, 5], ["ctr", 30, 40, 5], ["aft", 41, 50, 5]],
   },
+  // Iberia's, seat by seat from its map: 46 in Business Plus, where one row is by the windows and in the middle and the next along the aisles, so
+  // that everyone gets out without climbing over anybody, and 300 in Economy
+  ib346: {
+    aircraft: "a346", name: "Iberia", names: { biz: "Business Plus", eco: "Turista" }, cloth: { biz: "slate", eco: "coal" }, beds: ["biz"], bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:100"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { g: 56 }, { r: [1, 12], cls: "biz", p: 100, stag: true, s: "AC-EDHG-JL", at: { 1: "A--L" } }, { m: { L: ["lav:104"], C: ["gal:120"], R: ["lav:104"] } }, { d: 2 }, { r: [14, 24], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 14: "AC--JL" } }, { d: 3 }, { r: [25, 39], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 39: "-DEGH-" } }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 4 }, { m: { C: ["gal:90"] } }, { r: [40, 53], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 40: "AC--JL", 51: "AC-DH-JL", 52: "AC-DEH-JL", 53: "-DEH-" } }, { d: 5 }, { m: { L: ["lav:104"], C: ["gal:110", "gal:104"], R: ["lav:104"] } }],
+    runs: [["biz", 1, 12, 2, "hand", 2], ["mid", 14, 26, 5], ["ctr", 27, 39, 5], ["aft", 40, 53, 5]],
+  },
   // from ANA's own description of it, row by row: 8 in First, 64 in Business where every other row faces backwards, 24 in Premium Economy and 116
   ana77w: {
     aircraft: "b77w", name: "ANA, standard", names: { first: "First", biz: "Business", plus: "Premium Economy", eco: "Economy" }, cloth: { first: "slate", biz: "navy", plus: "royal", eco: "royal" }, beds: ["first", "biz"], bunk: true, welcome: true,
@@ -73,13 +80,14 @@ export const halfOf = (F) => { const t = taperOf(F), h = F.W / 2 + 14, N = F.nos
 
 export function build(id) {
   const C = CABINS[id], F = FRAMES[C.aircraft], { W, LEN } = F, twin = C.parts.some((p) => p.s?.split("-").length == 3), MID = W / 2, taper = taperOf(F), DOOR = twin ? 112 : 92;
-  const long = (list) => (list || []).reduce((a, t) => a + +t.split(":")[1], 0), size = (p) => (p.d ? DOOR : p.w ? 16 : p.m ? p.over != null ? long(p.m.C) - 0 : Math.max(long(p.m.L), long(p.m.C), long(p.m.R)) - (p.back || 0) : 0);
+  const long = (list) => (list || []).reduce((a, t) => a + +t.split(":")[1], 0), size = (p) => (p.d ? DOOR : p.w ? 16 : p.g ? p.g : p.m ? p.over != null ? long(p.m.C) - 0 : Math.max(long(p.m.L), long(p.m.C), long(p.m.R)) - (p.back || 0) : 0);
   // the rows are spread so that it all comes out at the length of the aircraft
   const fixed = C.parts.reduce((a, p) => a + size(p), 0), rowsLong = C.parts.reduce((a, p) => a + (p.r ? (p.r[1] - p.r[0] + 1) * p.p : 0), 0), k = (LEN - 16 - F.start - fixed) / rowsLong;
   const rows = [], seats = [], doors = [], boxes = [], walls = [], floor = [], zones = [], path = [], EDGE = twin ? 8 : 6;
   // across: where each seat of a row is, from the left; and the middle of the aisles
   const across = (p) => {
     const sp = p.sp || (twin ? SPACE[p.cls] : { biz: 58, eco: 48 }[p.cls]), B = p.s.split("-"), at = {}, side = (list, left) => { const n = list.length; [...list].forEach((l, i) => { at[l] = left ? W - EDGE - sp * (i + 0.5) : EDGE + sp * (n - i - 0.5); }); return EDGE + sp * n; };
+    if (p.stag) { const e = W - 33, c = W - 76; Object.assign(at, { A: e, C: c, E: MID + 69, D: MID + 27, H: MID - 27, G: MID - 69, J: W - c, L: W - e }); const y = (c + MID + 69) / 2; return { sp, at, ay: [y, W - y] }; }
     if (p.room) { Object.assign(at, { A: 548, C: 498, D: 377, E: 327, F: 263, G: 213, H: 92, K: 42 }); return { sp, at, ay: [437, 153] }; }
     const a = side(B[0], true), z = side(B.at(-1), false);
     if (!twin) { const y = (W - a + z) / 2; return { sp, at, ay: [y] }; }
@@ -92,20 +100,21 @@ export function build(id) {
     const long_ = size(p), next = C.parts.slice(i).find((q) => q.r) || [...C.parts.slice(0, i)].reverse().find((q) => q.r), ay = across(next).ay;
     if (p.d) { doors.push({ n: p.d, x: x + DOOR / 2 }); floor.push([x, DOOR]); path.push([x, ay], [x + DOOR, ay]); }
     else if (p.w) walls.push(x + 8);
+    else if (p.g) path.push([x, ay]);
     else if (p.m) { zones.push({ x, w: long_, m: p.m, ay, i, back: p.back || 0 }); floor.push([x, long_]); path.push([x, ay], [x + long_, ay]); }
     else {
       const A = across(p), pitch = p.p * k, x0 = x;
       from(...p.r).forEach((n, j) => {
         const s = p.at?.[n] || p.s, B = s.split("-"), base = p.s.split("-"), cx = x + (j + 1) * pitch - 42, list = [];
         B.forEach((b, q) => {
-          const letters = [...b].filter((l) => l != ":"), last = q == B.length - 1, short = (q == 0 || last) && letters.length < base[q]?.length && !b.includes(":");
+          const letters = [...b].filter((l) => l != ":"), last = q == B.length - 1, short = !p.stag && (q == 0 || last) && letters.length < base[q]?.length && !b.includes(":");
           letters.forEach((l, i2) => { let y = A.at[l]; if (short) y = q == 0 ? W - EDGE - 4 - A.sp * (i2 + 0.5) : EDGE + 4 + A.sp * (letters.length - i2 - 0.5); list.push([l, y, q, last]); });
         });
-        const back = p.room && n % 2 == 1, here = p.room ? list.filter(([l]) => (back ? "AEFK" : "CDGH").includes(l)) : list;
+        const back = p.room && n % 2 == 1, here = p.stag ? list.filter(([l]) => (n % 2 ? "ADHL" : "CEGJ").includes(l)) : p.room ? list.filter(([l]) => (back ? "AEFK" : "CDGH").includes(l)) : list;
         rows.push({ n, x: cx, cls: p.cls, exit: Boolean(p.exit?.includes(n)), fixed: j == p.r[1] - p.r[0] && !C.beds?.includes(p.cls) });
         for (const [l, y0, q, last] of here) {
           const left = q == 0, right = last, a = twin ? (left ? 0 : right ? 1 : y0 >= MID - 1 ? 0 : 1) : 0, y = y0 - (left ? 1 : right ? -1 : 0) * taper(cx);
-          seats.push({ id: n + l, row: n, l, x: cx, y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
+          seats.push({ id: n + l, row: n, l, x: cx, y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), slim: p.stag ? 0.8 : 1, sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
         }
       });
       x += pitch * (p.r[1] - p.r[0] + 1); path.push([x0 + 30, A.ay], [x - 20, A.ay]); near = A; return;

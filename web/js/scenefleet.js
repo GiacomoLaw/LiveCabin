@@ -24,7 +24,7 @@ function flightDeck(L) {
 export function deckBuilt(L) {
   const { LEN, W } = L, { half, twin, MID, body, hull } = shapeOf(L), inside = insideBuilt(L), kinds = {}, thin = taperOf(L.frame),
     lane = (a) => Array.from({ length: 160 }, (_, i) => { const x = L.frame.start + 60 + ((L.lastX + 40 - L.frame.start - 60) * i) / 159; return `${x.toFixed(0)} ${L.ay(a, x).toFixed(0)}`; }).join("L"),
-    of = (s) => { const k = `s${s.cls}`; kinds[k] ||= s.suite ? suite(s.cls == "first", cloth(L, s.cls)) : `<g transform="scale(${big(s) ? 1 : 0.98} ${scale(s).toFixed(3)})">${shape(big(s), cloth(L, s.cls))}${back(big(s), cloth(L, s.cls))}</g>`; return k; };
+    of = (s) => { const k = `s${s.cls}`; kinds[k] ||= s.suite ? `<g transform="scale(1 ${s.slim || 1})">${suite(s.cls == "first", cloth(L, s.cls))}</g>` : `<g transform="scale(${big(s) ? 1 : 0.98} ${scale(s).toFixed(3)})">${shape(big(s), cloth(L, s.cls))}${back(big(s), cloth(L, s.cls))}</g>`; return k; };
   const seats = L.seats.map((s) => (s.suite ? "" : under(s.x - 18, s.y - 22, 52, 44, 8))).join("") + L.seats.map((s) => { const flip = (s.side > 0) == (s.rot == 180); return `<use href="#${of(s)}" transform="translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${s.rot})${s.suite && !flip ? " scale(1 -1)" : ""}"/>`; }).join("");
   const win = windowsBuilt(L).map(({ x, y, tilt }) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})">${box(-12, -3.5, 24, 7, 3, "cv-win")}</g>`).join(""), vinyl = "#8c8f92", aisle = twin ? 40 : 38;
   return `${hull(LEN)}<defs>${Object.entries(kinds).map(([k, v]) => `<g id="${k}">${v}</g>`).join("")}<clipPath id="in"><path d="${inside}"/></clipPath></defs>
