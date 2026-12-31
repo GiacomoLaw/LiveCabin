@@ -1,5 +1,6 @@
 // British Airways' 777s from its seat maps, in centimetres like the others: 590 wide with two aisles, x from the nose. Both have the same
 // parts, further apart in the longer one: First, Club Suites that face half sideways with a door to each, World Traveller Plus, World Traveller
+import { spaced } from "./fleet.js";
 const W = 590, MID = 295, between = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const PLAN = {
   // 8 in First, 76 in Club, 40 in World Traveller Plus and 132 in World Traveller, with nine toilets and five doors a side
@@ -49,7 +50,8 @@ export function b777(id, kind) {
     centre("midA", "mid", V.mid, true), centre("midB", "mid", V.mid, false), ...(V.sides[0] ? [edge("midL", "mid", V.sides[0], true)] : []), ...(V.sides[1] ? [edge("midR", "mid", V.sides[1], false)] : []), centre("doorA", "door", V.door, true), centre("doorB", "door", V.door, false), tail("aftL", true), tail("aftR", false)];
 
   const posts = {}, jumps = {}, put = (o, list) => list.slice(0, P.crew).forEach(([x, y, rot], i) => (o["cc" + (i + 1)] = { x, y, rot })), g2 = D[1], end = D.at(-1), wt = D.at(-2);
-  put(posts, [[596, 220, 180], [596, 266, 180], [g2 - 25, 335, 180], [g2 - 25, 255, 180], [g2 + 27, 335, 0], [g2 + 27, 255, 0], [end - 2, 330, 180], [end - 2, 260, 180], ...[385, 351, 239, 205, 317, 273].map((y) => [end + 38, y, 0])]);
+  put(posts, [[596, 220, 180], [596, 266, 180], [g2 - 25, 335, 180], [g2 - 25, 255, 180], [g2 + 27, 335, 0], [g2 + 27, 255, 0], [end - 2, 330, 180], [end - 2, 260, 180], ...[398, 357, 234, 193, 316, 275].map((y) => [end + 38, y, 0])]);
+  spaced(posts);
   put(jumps, [[712, 545, 180], [712, 45, 180], [g2 - 82, 560, 0], [g2 - 82, 30, 0], [wt - 62, 560, 0], [wt - 62, 30, 0], [end - 66, 530, 0], [end - 66, 60, 0], [end - 66, 488, 0], [end - 66, 102, 0], ...(D.length > 4 ? [[D[2] - 78, 560, 0], [D[2] - 78, 30, 0], [D[2] + 84, 560, 180], [D[2] + 84, 30, 180]] : [[712, 508, 180], [712, 82, 180]])]);
   if (kind == "b772") { jumps.cc3 = { x: g2 - 48, y: 560, rot: 0 }; jumps.cc4 = { x: g2 - 48, y: 30, rot: 0 }; }
   // (the trolleys all come from the galleys in the tail, and work their way back to them)

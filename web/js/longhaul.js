@@ -136,7 +136,7 @@ export function welcome(S, c) {
 // In First the crew make it up while its owner is away changing. Asked for when they first settle down for the night
 export function askBed(S, p) {
   if (p.bed || p.child || seatOf(S, p).cls != "first" || !seatOf(S, p).suite || !S.hush || S.wake || !handed(S)) return false;
-  p.bed = "asked"; p.on = null; p.k = "rest"; p.act = "Asking for the bed to be made up"; p.left = 420; p.have = null; p.tray = false; p.rush = S.t + 15;
+  p.bed = "asked"; p.on = null; p.k = "rest"; p.act = "Asking for the bed to be made up"; p.left = 420; p.have = null; p.tray = false; p.rush = S.t + 15; p.pj ||= "to";
   return true;
 }
 export function makeBed(S, c) {
@@ -148,7 +148,7 @@ export function makeBed(S, c) {
   return true;
 }
 export function bedDone(S, id) {
-  const p = S.people[+id.slice(1)]; p.bed = "made"; cheer(p, 4, "The bed was made up for them");
+  const p = S.people[+id.slice(1)]; p.bed = "made"; p.bedded = true; cheer(p, 4, "The bed was made up for them");
   p.on = { k: "sleep", act: "Asleep in a freshly made bed", left: between(S, 110, 260) * MIN };
   if (p.st == "seat") p.left = Math.min(p.left, 30);
 }
@@ -158,7 +158,8 @@ const wakeAt = (env) => (env.total > 420 ? 172 : 126), HALF = 14 * MIN;
 export const asleepNow = (S) => Boolean(S.hush && !S.wake);
 export function nightStep(S, dt, env) {
   const long = env.total > 300, up = S.stage == "cruise";
-  if (long && up && !S.hush && !S.told[40] && !S.rough && !S.svc && S.done.includes("meal") && S.done.at(-1) != "meal" && !busy(S) && env.toGo > wakeAt(env) + 40 && !nextService(S, env)) {
+  // (by day only when it is long enough for people to want to sleep all the same)
+  if (long && (env.total > 420 || (S.body ?? S.hour) >= 18 || (S.body ?? S.hour) < 9) && up && !S.hush && !S.told[40] && !S.rough && !S.svc && S.done.includes("meal") && S.done.at(-1) != "meal" && !busy(S) && env.toGo > wakeAt(env) + 40 && !nextService(S, env)) {
     S.hush = S.t; S.rest = { from: env.toGo - 8, to: wakeAt(env) + 8, shift: -1 };
     pa(S, "The lights are dimmed for everyone to rest", "Ladies and gentlemen, we are dimming the cabin lights so that you can rest. Please close your window blinds. Drinks and snacks are in the galley if you would like anything.");
   }

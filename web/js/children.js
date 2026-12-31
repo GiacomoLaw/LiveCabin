@@ -49,6 +49,10 @@ export function lapBaby(p) {
     <g transform="translate(-3 0)"><circle r="7.800" fill="${p.skin}" stroke="#0003" stroke-width=".7"/><path d="M1 -7.300A7.400 7.400 0 1 0 1 7.300Q-2 0 1 -7.300Z" fill="${hair}" opacity=".85"/>${mouth}</g></g>`;
 }
 
+// and one who is carried, by whoever is walking: over the shoulder, holding on
+export const heldLook = (p) => `held ${topOf(p)} ${p.skin} ${p.hair} ${num(p) % 4} ${p.st == "led" ? 1 : 0}`;
+export const heldChild = (p) => (p.st != "led" ? "<g/>" : `<g transform="translate(9 -11) rotate(12)"><rect x="-4" y="6" width="7" height="15" rx="3.500" fill="${LEGS[num(p) % 4]}"/><rect x="5" y="6" width="7" height="15" rx="3.500" fill="${LEGS[num(p) % 4]}"/><ellipse cx="4" cy="2" rx="9.500" ry="10" fill="${topOf(p)}" stroke="#0004" stroke-width=".8"/><path d="M-4 -2Q-11 0 -13 5" stroke="${topOf(p)}" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="-13" cy="6" r="2.600" fill="${p.skin}"/><circle cx="3" cy="-5" r="7.800" fill="${p.skin}" stroke="#0003" stroke-width=".7"/><circle cx="4.500" cy="-6" r="7.400" fill="${p.hair}"/></g>`);
+
 // ---------- what they can do ----------
 const CAN = [null, ["window", "sleep", "talk", "rest", "ears", "yawn", "giggle", "ownfood", "toycar"], ["window", "sleep", "talk", "rest", "ears", "yawn", "giggle", "ownfood", "toycar", "stickers", "film", "mag"]];
 export const able = (p, k) => { const c = stage(p); return c == 3 ? k != "puzzle" : c == 4 ? !["toycar", "stickers", "giggle"].includes(k) : CAN[c] ? CAN[c].includes(k) : true; };

@@ -2,7 +2,7 @@
 import { divert } from "../../web/js/events.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { overtake, action, create, menuOf, nextFlight, nextService, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
+import { overtake, action, create, dozing, menuOf, nextFlight, nextService, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
 import { against, review } from "../../web/js/review.js";
@@ -440,13 +440,13 @@ test("the 777s have the seats of British Airways' maps, with a way to each, and 
     assert.equal(L.lavs.length, lavs); assert.equal(L.team.length, crew); for (const s of there) assert.ok(L.byId[s], s); for (const s of not) assert.ok(!L.byId[s], s);
     for (const a of L.seats) for (const b of L.seats) if (a.id < b.id) assert.ok(Math.abs(a.x - b.x) > 70 || Math.abs(a.y - b.y) > 45, `${a.id} ${b.id}`);
     for (const s of L.seats) { assert.equal(L.runs.filter((r) => r.a == s.a && r.rows.includes(s.row)).length, 1, s.id); assert.ok(Math.abs(s.y - L.ay(s.a, s.x)) > 44, s.id); }
-    const S = create({ seed: 6, pax: 200, layout: id, both: true, dep: "EGLL", from: "London", to: "New York", cargo: 8000 }, 0), total = 440; let queue = 0, flat = 0, up = 0;
-    press(S, "board"); while (S.stage != "ready" && S.t < 7200) step(S, 1, demoAt(0, total)); assert.equal(S.stage, "ready"); assert.ok(S.hold.items.some((x) => x.uld));
-    for (let m = 0; S.stage != "empty" && m < total + 100; m += 1 / 60) { step(S, 1, demoAt(m, total)); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); queue = Math.max(queue, summary(S).queue); if (S.stage == "cruise") for (const p of S.people) if (p.k == "sleep" && !p.child && L.byId[p.seat].suite) p.rec ? 0 : up++; flat = Math.max(flat, S.people.filter((p) => p.k == "sleep" && p.rec && L.byId[p.seat].suite).length); }
-    console.log(id, "queue", queue, "beds made", flat, "services", String(S.done));
+    const S = create({ seed: 6, pax: 200, layout: id, both: true, dep: "EGLL", from: "London", to: "New York", cargo: 8000 }, 0), total = 440, env = (m) => ({ ...demoAt(m, total), hour: (21 + m / 60) % 24 }); let queue = 0, flat = 0, up = 0, lying = 0;
+    press(S, "board"); while (S.stage != "ready" && S.t < 7200) step(S, 1, env(0)); assert.equal(S.stage, "ready"); assert.ok(S.hold.items.some((x) => x.uld));
+    for (let m = 0; S.stage != "empty" && m < total + 100; m += 1 / 60) { step(S, 1, env(m)); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); queue = Math.max(queue, summary(S).queue); if (S.stage == "cruise" && S.hush && !S.wake) for (const p of S.people) if (p.k == "sleep" && !p.child && L.byId[p.seat].suite) p.rec ? lying++ : up++; flat = Math.max(flat, S.people.filter((p) => p.k == "sleep" && p.rec && L.byId[p.seat].suite).length); }
+    console.log(id, "queue", queue, "beds made", flat, "services", String(S.done), "seconds asleep flat", lying, "upright", up);
     assert.equal(S.stage, "empty"); assert.ok(queue <= 11 && flat >= 3);
-    // everybody asleep in First and Club lies flat
-    assert.equal(up, 0); assert.ok(S.people.filter((p) => p.had.length).length > 165);
+    // at night everybody asleep in First and Club lies flat, but for a moment while the bed is made
+    assert.ok(up < lying * 0.02, `${up} of ${lying}`); assert.ok(S.people.filter((p) => p.had.length).length > 165);
   }
 });
 
@@ -509,7 +509,7 @@ test("boarding is by group, and trolleys come from a galley one behind the other
 });
 
 test("every other aircraft has the seats it should, none over another or in an aisle, and flies from gate to gate and on again", () => {
-  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, cx321: 202, a321: 184, a321eco: 220, e135: 37, link135: 37, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, a320: 150, b747: 353, jal747: 270, b772: 305, b77w: 368, ib346: 346, cx346: 288, cx77w: 294, sq77w: 264, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
+  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, cx321: 202, a321: 184, a321eco: 220, e135: 37, link135: 37, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, a320: 150, b747: 369, jal747: 286, b772: 305, b77w: 368, ib346: 346, cx346: 288, cx77w: 294, sq77w: 264, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
   for (const [id, n] of Object.entries(SEATS)) {
     const L = layout(id), at = new Set(L.seats.map((s) => s.id)), rows = {};
     // (British Airways' middle seats kept free in Club are there, but not for sale)
@@ -627,7 +627,7 @@ test("every aircraft opens with its standard cabin", () => {
 
 test("no seat in a 747, nor the table in front of it, reaches into the wall", async () => {
   const { half } = await import("../../web/js/scene747.js");
-  for (const id of choices("b747")) { const L = layout(id); for (const s of L.seats) { const o = Math.abs(s.y - L.W / 2), h = s.cls == "first" ? 30 : 24.5; assert.ok(half(s.x - 20) - o - h > 16 && half(s.x - 42) - o - 17 > 16, `${id} ${s.id}`); } }
+  for (const id of choices("b747")) { const L = layout(id); for (const s of L.seats) { if (s.x > 6500) continue; const o = Math.abs(s.y - L.W / 2), h = s.cls == "first" ? 30 : 24.5; assert.ok(half(s.x - 20) - o - h > 16 && half(s.x - 42) - o - 17 > 16, `${id} ${s.id}`); } }
 });
 
 test("Airlink hands out packets, also on a longer flight", () => {
@@ -691,4 +691,26 @@ test("a call bell is answered within minutes, whatever the crew are at", () => {
     const T = S.tally; console.log(layoutId, "bells", T.calls, "average", (T.wait / T.calls / 60).toFixed(1), "min, too slow", T.slow);
     assert.ok(T.calls > 5 && T.wait / T.calls < 130 && T.slow <= T.calls * 0.06);
   }
+});
+
+test("few sleep in the middle of the day, and most of them through the night", () => {
+  const at = (layoutId, pax, total, hour, from, to) => {
+    const S = create({ seed: 7, pax, layout: layoutId, dep: "EGLL" }, 0), env = (m) => ({ ...demoAt(m, total), hour: (hour + m / 60) % 24 }), seen = []; let beds = 0;
+    press(S, "board"); while (S.stage != "ready") step(S, 2, env(0));
+    for (let m = 0; m < to; m += 1 / 15) { step(S, 4, env(m)); const a = action(S); if (a?.[0]) press(S, a[0]); if (m > from && Math.round(m * 15) % 60 == 0) { seen.push(S.people.filter((p) => p.k == "sleep").length / pax); beds = Math.max(beds, S.people.filter((p) => p.bedded).length); } }
+    return [Math.round((seen.reduce((a, b) => a + b, 0) / seen.length) * 100), beds];
+  };
+  const noon = at("a320", 136, 120, 13, 30, 90), day = at("cx77w", 250, 130, 14, 40, 95), night = at("jal77w", 220, 720, 21.5, 200, 480);
+  console.log("asleep: two hours after lunch", noon[0], "% and", day[0], "%, overnight", night[0], "%, beds", night[1]);
+  assert.ok(noon[0] < 12 && day[0] < 12 && day[1] == 0 && night[0] > 50 && night[0] < 82 && night[1] > 15);
+});
+
+test("nobody under six goes anywhere alone, and everybody upstairs in a 747 gets there and back", () => {
+  const S = create({ seed: 3, pax: 340, layout: "b747", dep: "EGLL", to: "Rome" }, 0), up = S.people.filter((p) => /^8[1-4]/.test(p.seat)); let taken = 0, fed = 0;
+  assert.equal(layout("b747").seats.filter((s) => s.x > 6500).length, 16);
+  const look = () => { for (const p of S.people) if (p.child && p.age < 6) { assert.ok(!["in", "stow", "up", "lav", "stand", "off"].includes(p.st), `${p.name}, ${p.age}, alone: ${p.st}`); if (p.st == "led" && S.stage == "cruise") taken++; } };
+  press(S, "board"); while (S.stage != "ready") { step(S, 2, demoAt(0, 240)); look(); }
+  assert.ok(up.length > 8 && up.every((p) => p.st == "seat" && p.x > 7900));
+  for (let m = 0; m < 310 && S.stage != "empty"; m += 1 / 30) { step(S, 2, demoAt(m, 240)); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); look(); if (m == 0 || S.stage == "cruise") fed = Math.max(fed, up.filter((p) => p.had.length).length); }
+  assert.equal(S.stage, "empty"); assert.ok(taken > 0 && fed > up.length * 0.7, `${fed} of ${up.length} upstairs were served`);
 });

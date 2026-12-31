@@ -5,7 +5,7 @@ import { airlineOf, hello } from "./airlines.js";
 import { answered, ranOut, tally, watch } from "./review.js";
 import { able, plateOf } from "./children.js";
 import { asleepNow, askBed, backToWork, bedDone, byHand, dish, fedByHand, fineStep, handCrew, handed, makeBed, nightStep, welcome } from "./longhaul.js";
-import { layout } from "./layout.js";
+import { above, layout } from "./layout.js";
 import { load, startLoading, stepHold } from "./hold.js";
 import { catchUp, noSmoking, puff, smokeStep } from "./smoking.js";
 import { binTrip, BRIEF, ofThen, diaries, likes, moments, PASTIMES, personality, QUIET, roams, words } from "./personality.js";
@@ -152,13 +152,15 @@ const toSeat = (S, p) => { const s = seatOf(S, p); return [...L_(S).go(L_(S).nea
 const outOf = (S, p) => { const s = seatOf(S, p); return [[legs(s), s.y], [legs(s), L_(S).ay(s.a, legs(s))]]; };
 function sit(S, p) {
   const s = seatOf(S, p);
+  p.takes = null; p.arms = p.hidden = p.going = false;
   Object.assign(p, { st: "seat", x: s.x, y: s.y, rot: s.rot ?? 180, side: s.side, path: [], left: 0, aside: 0, rec: false, tilt: 0, tray: false, rush: 0, deck: 0 });
 }
 // walks along the path; speed in cm a second. true once there
 function walk(p, dt, speed, clear = 1e9) {
   let go = speed * dt;
   while (p.path.length && go > 0) {
-    const [x, y] = p.path[0], d = Math.hypot(x - p.x, y - p.y);
+    const [x, y, other] = p.path[0], d = Math.hypot(x - p.x, y - p.y);
+    if (other) { p.x = x; p.y = y; p.path.shift(); continue; }
     if (d > 0.5) p.rot = (Math.atan2(y - p.y, x - p.x) * 180) / Math.PI;
     let can = Math.min(go, d);
     // (somebody ahead in the aisle)
@@ -168,12 +170,46 @@ function walk(p, dt, speed, clear = 1e9) {
   }
   return !p.path.length;
 }
+// ---------- small children and whoever looks after them ----------
+// Nobody under six goes anywhere alone: under three they are carried, and after that they are led by the hand. The same grown-up each time
+const little = (p) => p.child && p.age < 6, given_ = (p) => p.name.split(" ")[0];
+function carer(S, p) {
+  if (p.carer === undefined) {
+    const list = S.people.filter((q) => q.group == p.group && !q.child && !q.wheel), kids = S.people.filter((q) => q.group == p.group && little(q));
+    p.carer = list.length ? list[kids.indexOf(p) % list.length].id : null;
+  }
+  return p.carer ? S.people[+p.carer.slice(1)] : null;
+}
+// they go along: in their arms, where nobody else is and nothing else is held, or by the hand
+function takeAlong(S, q, kids) {
+  for (const p of kids) {
+    const arms = p.age < 3 && !q.lap && !S.people.some((x) => x.st == "led" && x.arms && x.carer == q.id);
+    q.tow = !arms;
+    if (p.st != "seat") Object.assign(p, { x: q.x, y: q.y });
+    Object.assign(p, { st: "led", arms, hidden: arms, k: "", path: [], rec: false, tray: false, tilt: 0, act: arms ? `Being carried by ${given_(q)}` : q.bag && !S.airAt ? `Following ${given_(q)} to their seat` : `Holding ${given_(q)}'s hand` });
+  }
+}
+// a step behind them; and once they have got where they are going, on to their own seat
+function ledAlong(S, dt) {
+  for (const p of S.people) if (p.st == "led") {
+    const q = carer(S, p);
+    if (!q || q.st == "gone") { p.st = "gone"; p.hidden = false; continue; }
+    if (["seat", "shuffle", "stow"].includes(q.st) && !(q.st == "stow" && q.path.length)) { Object.assign(p, { hidden: false, st: S.stage == "boarding" ? "shuffle" : "back", x: q.x, y: q.st == "seat" ? L_(S).ay(seatOf(S, q).a, legs(seatOf(S, q))) : q.y, act: "Being helped into the seat" }); p.path = toSeat(S, p); continue; }
+    p.hidden = p.arms || Boolean(q.hidden);
+    if (p.arms || Math.abs(q.x - p.x) > 900) { p.x = q.x; p.y = q.y; p.going = false; continue; }
+    const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy), go = Math.min(d - (q.bag && (q.st == "in" || q.st == "off") ? 64 : 33), 130 * dt);
+    p.going = go > 0.2;
+    if (go > 0) { p.x += (dx / d) * go; p.y += (dy / d) * go; }
+    if (d > 1) p.rot = (Math.atan2(dy, dx) * 180) / Math.PI;
+  }
+}
+const inTow = (S, q) => S.people.filter((p) => p.st == "led" && p.carer == q.id);
 // how far the nearest person ahead in the aisle leaves room for, among the list of those in it. (Those coming the other way squeeze past)
 function room(list, p, gap = 44) {
   if (!p.path.length || Math.abs(p.path[0][0] - p.x) < 1) return 1e9;
   const dir = Math.sign(p.path[0][0] - p.x);
   let best = 1e9;
-  for (const q of list) if (q != p && Math.abs(q.y - p.y) < 40 && !(q.path.length && q.st != "stow" && (q.path[0][0] - q.x) * dir < -1)) { const d = (q.x - p.x) * dir; if (d > 0 || (d == 0 && q.id < p.id)) best = Math.min(best, d - gap); }
+  for (const q of list) if (q != p && Math.abs(q.y - p.y) < 40 && !(q.path.length && q.st != "stow" && (q.path[0][0] - q.x) * dir < -1)) { const d = (q.x - p.x) * dir; if (d > 0 || (d == 0 && q.id < p.id)) best = Math.min(best, d - gap - (q.tow && q.bag && (q.st == "in" || q.st == "off") ? 40 : 0)); }
   return best;
 }
 
@@ -200,16 +236,18 @@ function boarding(S, dt) {
     S.next[k] -= dt;
     const x = L.doors.find((d) => d.id == door).x, in0 = L.ay(0, x);
     if (S.next[k] > 0 || S.people.some((p) => p.st == "in" && Math.abs(p.x - x) < 45 && (p.y > in0 + 20 || (L.inAisle(p) && Math.abs(p.y - in0) < 40)))) continue;
-    const i = S.order.findIndex((id) => { const p = S.people[+id.slice(1)]; return (p.wave ?? -1) <= (S.wave ?? 99) && (!S.door[far] || L.second(seatOf(S, p).x) == Boolean(k)); });
+    const i = S.order.findIndex((id) => { const p = S.people[+id.slice(1)]; return (p.wave ?? -1) <= (S.wave ?? 99) && !(little(p) && carer(S, p)?.st == "out" && S.order.includes(p.carer)) && (!S.door[far] || L.second(seatOf(S, p).x) == Boolean(k)); });
     if (i < 0) continue;
     const p = S.people[+S.order.splice(i, 1)[0].slice(1)], s = seatOf(S, p);
     Object.assign(p, { st: "in", x, y: L.W + 60, act: p.wheel ? "Brought on board in a wheelchair" : p.late ? "Hurrying on board, out of breath" : p.lap ? `Coming on board with ${p.lap.name}, who is ${p.lap.months} months old` : p.wave == 0 && p.age > 75 ? "Coming on board, with time to spare" : "Coming on board", path: [[x, in0], ...L.go(0, x, s.a, legs(s))] });
+    const small_ = S.people.filter((q) => little(q) && q.st == "out" && carer(S, q) == p && S.order.includes(q.id));
+    if (small_.length) { S.order = S.order.filter((id) => !small_.some((q) => q.id == id)); takeAlong(S, p, small_); const by = small_.map(given_).join(" and "); if (!p.wheel && !p.late) p.act = small_[0].arms ? `Coming on board, carrying ${by}` : p.bag ? `Coming on board with ${by}` : `Coming on board with ${by} by the hand`; }
     // (within Japan people are used to it: they come close together, with little to put away)
     S.next[k] = L.brisk ? between(S, 2.2, 3.8) : between(S, 4.5, 9);
   }
   for (const p of S.people) {
     if (p.st == "in") {
-      if (walk(p, dt, p.wheel ? 40 : p.late ? 105 : p.age > 75 ? 46 : p.child || p.age > 70 ? 58 : 76, room(aisle, p))) {
+      if (walk(p, dt, p.wheel ? 40 : p.late ? 105 : p.age > 75 ? 46 : p.child || p.age > 70 || inTow(S, p).length ? 58 : 76, room(aisle, p))) {
         const s = seatOf(S, p), over = past(S, p, s).length;
         p.st = "stow";
         p.left = (p.bag ? between(S, 8, 24) * (L.brisk ? 0.5 : 1) : 3) + over * between(S, 3, 6) + (p.wheel ? between(S, 40, 75) : 0);
@@ -234,6 +272,7 @@ function boarding(S, dt) {
     } else if (p.st == "stow" && (p.left -= dt) <= 0) { p.st = "shuffle"; p.path = toSeat(S, p).slice(p.bin != null && p.bin != seatOf(S, p).row ? 0 : -2); p.act = "Taking the seat"; }
     else if (p.st == "shuffle" && walk(p, dt, 55)) { sit(S, p); relax(S, p); }
   }
+  ledAlong(S, dt);
   missingStep(S, dt);
   if (!S.order.length && !S.missing?.length && S.people.every((p) => seated(p) || p.st == "gone")) {
     S.stage = "ready";
@@ -248,10 +287,12 @@ function leaving(S, dt) {
   for (const p of S.people) {
     if (seated(p)) {
       // the aisle seat first, then whoever is next to it, once there is room to stand
-      const s = seatOf(S, p), waits = past(S, p, s).some((q) => !q.wheel);
+      const s = seatOf(S, p), with_ = little(p) && carer(S, p), waits = past(S, p, s).some((q) => !q.wheel && !(little(q) && carer(S, q)));
       p.k = ""; p.act = waits || !open ? "Waiting to get off" : "Getting ready to leave";
       // (whoever came in a wheelchair is helped off last)
       if (p.wheel && S.people.some((q) => !q.wheel && q.st != "gone")) { p.act = "Waiting for the wheelchair"; continue; }
+      // (the small ones stay where they are until somebody takes them)
+      if (with_ && with_.st != "gone") { p.act = "Waiting to be taken off"; continue; }
       if (waits || (!open && !(s.aisle && p.sleepy < 0.5))) continue;
       if (aisle.some((q) => Math.abs(q.x - legs(s)) < 42 && L.near(q.x, q.y) == s.a)) continue;
       if (rnd(S) > dt * 0.5) continue;
@@ -265,9 +306,12 @@ function leaving(S, dt) {
       if (p.left <= 0 && p.bag) p.act = "Waiting in the aisle with a bag";
       if (p.left > 0 || !open) continue;
       const x = L.doors.find((d) => d.id == (S.door[far] && L.second(p.x) ? far : near)).x;
-      p.st = "off"; p.act = "Leaving the aircraft"; p.path = [...L.go(L.near(p.x, p.y), p.x, 0, x), [x, L.W + 70]];
+      const kids = S.people.filter((q) => little(q) && q.st == "seat" && carer(S, q) == p);
+      if (kids.length) takeAlong(S, p, kids);
+      p.st = "off"; p.act = kids.length ? `Leaving the aircraft with ${kids.map(given_).join(" and ")}` : "Leaving the aircraft"; p.path = [...L.go(L.near(p.x, p.y), p.x, 0, x), [x, L.W + 70]];
     } else if (p.st == "off" && walk(p, dt, p.wheel ? 42 : p.child || p.age > 70 ? 60 : 82, room(aisle, p))) { p.st = "gone"; p.act = "Off the aircraft"; }
   }
+  ledAlong(S, dt);
   if (open && S.people.every((p) => p.st == "gone")) {
     S.stage = "empty";
     say(S, "Everyone is off. The crew check the cabin", "mark");
@@ -285,10 +329,12 @@ export function settle(S) {
 
 // ---------- in the seat ----------
 function relax(S, p) {
+  // (up again after the night)
+  if (p.bedded && S.wake && !(p.on?.k == "sleep" && p.on.left > 60)) return awayWith(S, p);
   const s = seatOf(S, p), low = S.low, ground = !UP.includes(S.stage);
   // now and then somebody gets up: for something in the overhead bin, to stretch their legs, or to see a friend further back
   const L = L_(S);
-  if (L.upper && s.cls == "first" && !p.child && S.stage == "cruise" && canGoUp(S) && !S.told[40] && !S.svc && !S.fine?.k && !(p.have && !p.have.trash) && !(p.lounged > S.t) && rnd(S) < (p.smoker ? (p.crave > (p.every || 45) ? 0.7 : 0.3) : S.cfg.smoking ? 0.07 : 0.16)) {
+  if (L.upper?.bar && s.cls == "first" && !p.child && S.stage == "cruise" && canGoUp(S) && !S.told[40] && !S.svc && !S.fine?.k && !(p.have && !p.have.trash) && !(p.lounged > S.t) && rnd(S) < (p.smoker ? (p.crave > (p.every || 45) ? 0.7 : 0.3) : S.cfg.smoking ? 0.07 : 0.16)) {
     const taken = S.people.filter((q) => q.st == "roam" && q.chair != null).map((q) => q.chair), free_ = L.upper.seats.map((_, i) => i).filter((i) => !taken.includes(i));
     if (free_.length) {
       if (p.have?.trash) p.have = null;
@@ -321,14 +367,14 @@ function relax(S, p) {
     return;
   }
   p.short = false;
-  const k = choice(S, p, s, PASTIMES.map((x) => x[0]).filter((k) => !BRIEF[k])) || "rest", [from, to] = k == "sleep" ? (nightly(S) ? [50, 170] : S.stage == "cruise" || S.stage == "climb" ? [14, 62] : [6, 20]) : SPELL[k], mins = between(S, from, to);
+  const k = choice(S, p, s, PASTIMES.map((x) => x[0]).filter((k) => !BRIEF[k])) || "rest", [from, to] = k == "sleep" ? (nightly(S) ? (small(S) || S.total > 420 ? [50, 170] : [30, 90]) : S.stage == "cruise" || S.stage == "climb" ? (S.total > 300 ? [20, 70] : [10, 36]) : [6, 18]) : SPELL[k], mins = between(S, from, to);
   p.on = null;
   if (k == "talk") {
     if (chat(S, p, s, mins * MIN)) return;
     p.k = "rest"; p.act = said(S, p, "rest", s); p.left = between(S, 2, 8) * MIN;
     return;
   }
-  if (k == "sleep" && askBed(S, p)) return;
+  if (k == "sleep" && (askBed(S, p) || makeOwn(S, p))) return;
   p.k = k; p.act = said(S, p, k, s);
   p.on = { k, act: p.act, left: mins * MIN };
   p.left = k == "sleep" ? p.on.left : Math.min(p.on.left, between(S, 6, 18) * MIN);
@@ -337,14 +383,28 @@ function relax(S, p) {
 }
 // how long people stay with a thing, in minutes: a film is a film
 const SPELL = { read: [15, 70], phone: [4, 26], film: [40, 125], music: [15, 65], window: [2, 11], talk: [4, 18], mag: [5, 20], laptop: [20, 85], puzzle: [10, 38], rest: [3, 16], podcast: [18, 60], pictures: [4, 14], game: [8, 38], sudoku: [10, 35], journal: [8, 28], study: [20, 65], plan: [5, 18], papers: [15, 55], ownfood: [4, 12], readaloud: [6, 18], toycar: [4, 16], stickers: [5, 18] };
-const nightly = (S) => !S.wake && (S.hour >= 21.5 || S.hour < 5.5 || Boolean(S.hush));
+// What time it is for those on board: as it was where they set off, and on from there by X-Plane's clock, so that it follows when that is changed.
+// (Joined in the air it is the time where the aircraft is)
+const bodyOf = (S) => S.body ?? S.hour ?? 12, small = (S) => bodyOf(S) >= 22 || bodyOf(S) < 5.5, nightly = (S) => !S.wake && (small(S) || Boolean(S.hush));
+// How many would be asleep now, of a hundred, by that clock: next to nobody in the middle of the day, a few after lunch, more on a flight that
+// left at dawn, and most in the small hours. On a long flight by day people sleep about two hours of it in all, as has been measured
+const DOZE = [[0, 52], [3, 60], [5, 46], [6, 27], [7, 17], [8.5, 9], [10, 4], [12.5, 4], [14, 8], [15.5, 8], [17, 4], [20, 5], [21.5, 17], [23, 40], [24, 52]];
+export function dozing(S) {
+  const b = bodyOf(S), i = Math.max(1, DOZE.findIndex((x) => b < x[0])), [h0, v0] = DOZE[i - 1], [h1, v1] = DOZE[i] || DOZE.at(-1), T = S.total || 95;
+  let n = v0 + ((v1 - v0) * (b - h0)) / (h1 - h0 || 1);
+  if (n < 20) n *= T > 540 ? 3 : T > 300 ? 2.4 : T < 75 ? 0.6 : 1; else if (T < 100) n *= 0.7;
+  if (S.hush && !S.wake) n = small(S) || b > 20 || b < 7 ? 74 : Math.max(n, 34);
+  return n * (S.wake ? 0.2 : 1) * (UP.includes(S.stage) ? (S.toGo < 25 ? 0.2 : S.toGo < 45 ? 0.55 : 1) : 0.4);
+}
+// (looked at every few seconds, not for each of them)
+const asleepShare = (S) => { if (!(S.t - (S.napAt ?? -99) < 5)) { S.napAt = S.t; S.naps = (S.people.filter((p) => p.k == "sleep").length / Math.max(1, S.people.length)) * 100; } return S.naps; };
 // whether something can be done just now
 const may = (S, p, k) => !((S.low || !UP.includes(S.stage) || S.secure) && !QUIET.includes(k)) && !(S.cfg.smoking && (MODERN.includes(k) || (k == "film" && S.stage != "cruise"))) && !(k == "sleep" && p.noise > S.t);
 // what each is fond of, which stays the same for the whole flight
 const taste = (p, k) => { p.own ??= p.sleepy * 997 + p.age; let h = p.own; for (const x of k) h = (h * 31 + x.charCodeAt(0)) % 9973; return 0.12 + 2.64 * (h / 9973) ** 2; };
 const said = (S, p, k, s) => { const act = words(S, p, k, beside(S, p, s).filter((q) => q.k != "sleep")); return S.cfg.smoking ? ofThen(S, k, act) : act; };
 function choice(S, p, s, keys) {
-  const ground = !UP.includes(S.stage), alone = p.kind == "alone" || p.kind == "work", h = S.hour, long = S.total > 170, fed = budget(S) || !long || (s.cls == "eco" || s.cls == "plus" || !handed(S) ? S.done.some((k) => k == "meal") : fedByHand(S)), list = [];
+  const ground = !UP.includes(S.stage), alone = p.kind == "alone" || p.kind == "work", long = S.total > 170, fed = budget(S) || !long || (s.cls == "eco" || s.cls == "plus" || !handed(S) ? S.done.some((k) => k == "meal") : fedByHand(S)), list = [];
   for (const [k, base, fits] of PASTIMES) {
     if (!keys.includes(k) || !may(S, p, k) || (fits && !fits(p, S)) || (p.child && !able(p, k))) continue;
     let w = base * likes(p, k) * (BRIEF[k] ? 1 : taste(p, k));
@@ -352,7 +412,11 @@ function choice(S, p, s, keys) {
     // more at the start than once everything has been said
     if (k == "talk") w *= (p.friend ? 1.5 : alone ? 0.12 : 1.7) * (ground || S.t - S.airAt < 40 * MIN ? 1.5 : nightly(S) ? 0.35 : 0.8);
     // by the clock where they are; not before the meal on a long flight, and hardly any more once it is nearly there
-    if (k == "sleep") w *= (S.wake ? 0.2 : S.hush && h > 7 && h < 20 ? 2.6 : nightly(S) ? 5 : h < 8 ? 1.9 : h > 13 && h < 15.5 ? 1.25 : 0.85) * (p.child ? (p.age < 4 ? 1.8 : 0.7) : 1) * (0.25 + p.sleepy * 1.5) * (ground ? 0.3 : 1) * (s.window ? 1.25 : 1) * (fed ? 1 : 0.4) * (UP.includes(S.stage) && S.toGo < 40 ? 0.35 : 1);
+    if (k == "sleep") {
+      // (no more of them than there would be at this time; but the smallest sleep when they like)
+      const want = dozing(S), tot = p.child && p.age < 4;
+      w *= tot ? 1.6 : asleepShare(S) >= want ? 0 : Math.max(0.35, Math.min(6, want * 0.1)) * (p.child ? 0.7 : 1) * (0.2 + p.sleepy * 1.6) * (s.window ? 1.25 : 1) * (fed ? 1 : 0.4);
+    }
     if (k == "laptop") w *= p.child ? 0 : p.kind == "work" ? (nightly(S) ? 1.5 : 5) : 0.5;
     // the screen in front, on a long flight; on a short one there is only what they brought, and no time for a whole film
     if (k == "film") w *= S.cfg.smoking ? (S.total > 170 && fed ? 2.5 : 0) : (long ? 1.7 : 1) * (UP.includes(S.stage) && S.toGo < 40 ? 0.3 : 1) * (ground ? 0.3 : 1) * (p.child ? (p.age < 3 ? 0.5 : 1.8) : 1);
@@ -387,16 +451,30 @@ function lean(S, p, s) {
   // (a suite is made into a bed, always, with the table out of the way)
   if (s.suite && p.k == "sleep" && canLean(S, s)) { p.tray = false; p.have = null; }
   if (!canLean(S, s) || s.fixed || (p.child && p.age < 5) || p.tray || (p.have && !p.have.trash) || !(p.k in LEAN)) { if (!(p.k in BRIEF)) p.rec = false; return; }
+  // (for a nap in the middle of the day nobody makes a bed of it)
+  if (s.suite && p.k == "sleep" && !nightly(S)) { p.rec = false; if (!/^(Dozing|Nodding)/.test(p.act)) { p.act = pick(S, ["Dozing", "Nodding off over a film", "Dozing, feet up"]); if (p.on) p.on.act = p.act; } return; }
   if (s.suite && p.k == "sleep") { p.rec = true; p.act = pick(S, ["Asleep in a flat bed", "Asleep under the duvet", "Fast asleep, stretched out flat"]); if (p.on) p.on.act = p.act; return; }
   const r = rnd(S);
   if (r < LEAN[p.k] * ((S.total || 95) < 90 ? 0.55 : 1)) p.rec = true;
   else if (r > 0.75) p.rec = false;
 }
+// Where the seats lie flat and it is night: most change into pyjamas first on a long flight, and then put the bed down themselves (in First
+// somebody of the crew does that). Once they are up for good it is folded away again
+function makeOwn(S, p) {
+  const s = seatOf(S, p); if (!s.suite || p.bedded || !nightly(S) || !canLean(S, s) || p.child && p.age < 5) return false;
+  if (S.total > 420 && !p.pj && !p.child && p.sleepy > 0.3) { p.pj = "to"; if (canGoUp(S)) { p.rush = S.t + between(S, 5, 40); p.k = "rest"; p.act = "Getting the pyjamas out"; p.left = 150; p.on = null; return true; } }
+  p.bedded = true;
+  Object.assign(p, { k: "bed", act: pick(S, ["Putting the bed down", "Spreading out the mattress and duvet"]), left: between(S, 45, 100), tray: false, rec: true, have: p.have?.trash ? null : p.have });
+  p.on = { k: "sleep", act: "Asleep under the duvet", left: between(S, 80, 220) * MIN, rec: true };
+  return true;
+}
+const awayWith = (S, p) => { p.bedded = false; p.on = null; p.k = "bed"; p.act = pick(S, ["Folding the duvet away", "Putting the seat back up"]); p.left = between(S, 25, 60); p.rec = false; if (p.pj == "on" && S.toGo > 40) { p.pj = "off"; p.rush = S.t + between(S, 60, 500); } };
 // what has to be done before landing: rubbish handed in, the table up and the seat upright
 function putAway(S, p) {
   const slept = p.k == "sleep" && p.rec;
   Object.assign(p, { have: null, tray: false, rec: false, stow: 0 });
   if (p.scared > 0 || p.cry > 0) return;
+  if (p.bedded) { p.bedded = false; p.on = null; p.k = "bed"; p.act = "Putting the bed away for landing"; p.left = 45; return; }
   if (slept) { p.on = null; p.k = "rest"; p.act = "Woken to put the seat upright"; p.left = 40; }
   else if (!QUIET.includes(p.k)) relax(S, p);
 }
@@ -416,7 +494,7 @@ function stir(S, toilet, bin, over) {
 function sitting(S, p, dt, env) {
   if (p.k == "sleep") p.asleep += dt;
   // (asleep since before the seats could go back)
-  if (p.k == "sleep" && !p.rec && canLean(S, seatOf(S, p)) && seatOf(S, p).suite) lean(S, p, seatOf(S, p));
+  if (p.k == "sleep" && !p.rec && nightly(S) && canLean(S, seatOf(S, p)) && seatOf(S, p).suite) lean(S, p, seatOf(S, p));
   if (p.on && p.k == p.on.k) p.on.left -= dt;
   if (p.stow && S.t >= p.stow) putAway(S, p);
   // (a seat takes a few seconds to go back or come up)
@@ -458,6 +536,16 @@ function sitting(S, p, dt, env) {
     // (and when the way out is clear for once, others in the row take the chance)
     for (const q of S.people) if (q != p && seated(q) && q.k != "sleep" && q.need > 70 && seatOf(S, q).row == s.row && seatOf(S, q).blk == s.blk && Math.abs(q.y - L.ay(s.a, s.x)) > Math.abs(p.y - L.ay(s.a, s.x)) && rnd(S) < 0.25) q.rush = S.t + between(S, 2, 8);
     for (const q of over) { q.act = q.child && q.age < 5 ? `Lifted up, to let ${p.seat} out` : `Letting ${p.seat} out`; q.k = "rest"; q.left = 12; if (q.asleepNow) cheer(q, -1); }
+    // (a small one is taken, by somebody who has their hands free)
+    if (little(p) && carer(S, p)) {
+      const q = carer(S, p);
+      if (!seated(q) || q.k == "sleep" && p.need < 118 || (q.have && !q.have.trash) || S.people.some((x) => x.st == "led" && x.carer == q.id)) { p.wait = S.t + 45; p.act = "Asking to be taken to the toilet"; return; }
+      p.rush = 0; q.have = null; q.tray = false; q.rec = false; q.on = null;
+      S.q[to].push(q.id);
+      Object.assign(q, { st: "up", rush: 0, out: true, to, k: "", takes: p.id, act: `Taking ${given_(p)} to the lavatory`, path: outOf(S, q) });
+      takeAlong(S, q, [p]);
+      return;
+    }
     S.q[to].push(p.id);
     Object.assign(p, { st: "up", rush: 0, out: true, to, k: "", act: "Going to the lavatory", path: outOf(S, p) });
   }
@@ -465,6 +553,7 @@ function sitting(S, p, dt, env) {
 const canGoUp = (S) => mayStand(S) || !S.belts && !S.secure && !S.secured && !S.rough && ["climb", "cruise", "descent"].includes(S.stage);
 function walkers(S, dt) {
   const L = L_(S);
+  ledAlong(S, dt);
   for (const p of S.people) {
     if (!["up", "lav", "back", "roam"].includes(p.st)) continue;
     // told to sit down: whoever is in the lavatory finishes first
@@ -488,7 +577,7 @@ function walkers(S, dt) {
       if (i == 0 && lav && !p.path.length) {
         q.shift();
         S.lavs[lav.id] = p.id;
-        Object.assign(p, { st: "lav", lav: lav.id, act: "In the lavatory", left: between(S, 80, 240), path: [...L.to(p, ...lav.way[0]), ...lav.way.slice(1)] });
+        Object.assign(p, { st: "lav", lav: lav.id, act: "In the lavatory", left: between(S, 80, 240) + (p.takes ? 90 : 0), path: [...L.to(p, ...lav.way[0]), ...lav.way.slice(1)] });
         continue;
       }
       if (p.out && p.path.length < 2) p.out = false;
@@ -504,6 +593,8 @@ function walkers(S, dt) {
       S.lavs[p.lav] = null;
       p.hidden = false;
       p.need = between(S, 0, 12);
+      if (p.pj == "to") { p.pj = "on"; p.day = p.top; p.top = airlineOf(S.cfg).pyjamas || "#8d97a8"; } else if (p.pj == "off") { p.pj = "done"; p.top = p.day; }
+      if (p.takes) { const kid = S.people[+p.takes.slice(1)]; kid.need = between(S, 0, 12); p.takes = null; }
       cheer(p, 1);
       const [x, y] = L.lavs.find((l) => l.id == p.lav).way[0];
       goBack(S, p);
@@ -668,6 +759,16 @@ export function nextService(S, env) {
   if (env.total > 280 && env.total <= 420 && !did("snack2") && time < 85 && fits("snack2")) return "snack2";
   return null;
 }
+// What there is to do in a galley before a service, each of them at something else: a little to one side and the other, until it is time
+function prepare_(S, c, k, secs) {
+  if (k.startsWith("collect")) return [];
+  const L = L_(S), post = L.posts[c.id], turn = post.rot % 180 == 0, n = +c.id.slice(2), hot = /meal|snack|shop/.test(k), list = post.back ? ["Loading the trolley", "Counting the trays", ...(hot ? ["Checking the list of special meals"] : ["Counting the stock"])] : [...(hot ? ["Putting the trays in the oven", "Taking the trays out of the oven"] : []), "Loading the trolley", k == "tea" ? "Making coffee and tea" : "Filling the jugs", "Getting the glasses out", ...(/duty|gifts/.test(k) ? ["Counting the stock"] : ["Counting the trays"]), ...(hot ? ["Checking the list of special meals"] : ["Carrying ice from the drawer"])], out = [];
+  for (let t = 0, i = n; t < secs - 30; i++) {
+    const s = between(S, 24, 60), side = ((i % 3) - 1) * (post.free ?? 20); t += s + 3;
+    out.push(go(post.x + (turn ? 0 : side), post.y + (turn ? side : 0), 40), wait(s, list[i % list.length], "galley", post.rot));
+  }
+  return out;
+}
 function services(S, dt, env) {
   if (!S.free || S.secure || !["climb", "cruise"].includes(S.stage)) return;
   if (!S.svc) {
@@ -677,7 +778,7 @@ function services(S, dt, env) {
     if (working(S).some((c) => !free(c) && c.job != "idle")) return;
     S.svc = { k, st: "prep", until: S.t + SERVICES[k][3] };
     const L = L_(S);
-    working(S).forEach((c) => task(c, "service", [go(L.posts[c.id].x, L.posts[c.id].y), wait(1e9, k.startsWith("collect") ? "Getting the rubbish trolley out" : `Loading the trolley, ${SERVICES[k][0].toLowerCase()}`, "galley", L.posts[c.id].rot)]));
+    working(S).forEach((c) => task(c, "service", [go(L.posts[c.id].x, L.posts[c.id].y), ...prepare_(S, c, k, SERVICES[k][3]), wait(1e9, k.startsWith("collect") ? "Getting the rubbish trolley out" : `The trolley ready, ${SERVICES[k][0].toLowerCase()}`, "galley", L.posts[c.id].rot)]));
     say(S, `The crew get ready: ${SERVICES[k][0].toLowerCase()}`);
     return;
   }
@@ -857,9 +958,9 @@ function idling(S, env) {
     // (between two plates: see longhaul.js)
     if (S.fine?.k && handCrew(S).includes(c.id)) continue;
     if (S.hush && makeBed(S, c)) continue;
-    if (L.upper && c.id == "cc12" && S.stage == "cruise" && !S.svc && !S.told[40]) { task(c, "idle", [go(...L.upper.foot), { ...wait(between(S, 6, 14) * MIN, "Looking after the bar in the lounge", "up", 90), at: [L.upper.bar[0], L.upper.bar[1] - 42] }]); continue; }
+    if (L.upper?.bar && c.id == "cc12" && S.stage == "cruise" && !S.svc && !S.told[40]) { task(c, "idle", [go(...L.upper.foot), { ...wait(between(S, 6, 14) * MIN, "Looking after the bar in the lounge", "up", 90), at: [L.upper.bar[0], L.upper.bar[1] - 42] }]); continue; }
     const post = L.posts[c.id], r = rnd(S);
-    if (r < 0.34) task(c, "idle", [go(post.x, post.y), wait(between(S, 90, 260), pick(S, ["Tidying the galley", "Counting the stock", "Making coffee", "Restocking the drawers"]), "galley", post.rot)]);
+    if (r < 0.34) task(c, "idle", [go(post.x, post.y), wait(between(S, 90, 260), pick(S, asleepNow(S) ? ["Tidying the galley", "Counting the stock", "Pouring water for the next round", "Checking the list for the morning"] : ["Tidying the galley", "Counting the stock", "Making coffee", "Carrying ice from the drawer", "Wiping down the galley", "Getting the glasses out"]), "galley", post.rot)]);
     else if (r < 0.46 && S.people.some((p) => nervy(p) && mine(p))) {
       const p = S.people.find((p) => nervy(p) && mine(p)), s = seatOf(S, p);
       p.calmed = true;
@@ -931,7 +1032,7 @@ function securing(S, dt) {
   const inAir = UP.includes(S.stage);
   if (inAir && !S.lastBag) { if (!S.called && S.t - S.secure < 60) return; S.lastBag = S.t; for (const c of S.crew) task(c, "secure", [...sweepOps(S, c, "Collecting the last of the rubbish", 8), wait(15, "Putting the galley away", "galley")]); return; }
   if (!S.checking) { if (inAir && !S.crew.every(free)) return; S.checking = S.t; for (const c of S.crew) task(c, "secure", sweepOps(S, c, inAir ? "Checking belts, seats and tables" : "Checking belts, tables and bags", 8)); return; }
-  if (!S.secured && S.crew.every(free) && (S.called || !S.people.some((p) => ["up", "back", "lav", "roam"].includes(p.st)))) {
+  if (!S.secured && S.crew.every(free) && (S.called || !S.people.some((p) => ["up", "back", "lav", "roam", "led"].includes(p.st)))) {
     S.secured = S.t;
     for (const p of S.people) { if (seated(p)) putAway(S, p); else Object.assign(p, { have: null, tray: false, rec: false }); }
     say(S, `Cabin secure for ${inAir ? "landing" : "takeoff"}`, "mark");
@@ -1083,6 +1184,7 @@ function tick(S, dt, env) {
   S.now = env.now;
   S.dark = Boolean(env.dark);
   S.hour = env.hour ?? 12;
+  if (env.now != null) { if (S.home == null || (!S.flown && S.stage == "waiting")) S.home = [S.hour, env.now]; S.body = (((S.home[0] + (env.now - S.home[1]) / 36e5) % 24) + 24) % 24; } else S.body = S.hour;
   S.low = UP.includes(S.stage) && env.agl < 10000;
   const auto = env.belts ?? !(S.stage == "cruise" || (["climb", "descent"].includes(S.stage) && env.agl > 10000) || (["leaving", "empty", "turn"].includes(S.stage)));
   S.toGo = env.toGo;
@@ -1153,7 +1255,7 @@ export function summary(S) {
   const on = aboard(S), n = on.length, all = S.people.length;
   const count = (f) => on.filter(f).length;
   return {
-    on: n, all, asleep: count((p) => p.k == "sleep" && seated(p)), eating: count((p) => ["eat", "drink"].includes(p.k) && seated(p)), up: count((p) => ["up", "back", "lav", "roam"].includes(p.st)), smoking: count((p) => p.k == "smoke"), lounge: count((p) => p.deck),
+    on: n, all, asleep: count((p) => p.k == "sleep" && seated(p)), eating: count((p) => ["eat", "drink"].includes(p.k) && seated(p)), up: count((p) => ["up", "back", "lav", "roam", "led"].includes(p.st)), smoking: count((p) => p.k == "smoke"), lounge: count((p) => p.deck || above(p.x)),
     resting: S.crew.filter((c) => c.job == "bunk").length, queue: Object.values(S.q).reduce((a, q) => a + q.length, 0), calls: S.people.filter((p) => p.call).length, mood: all ? Math.round(S.people.reduce((a, p) => a + p.mood, 0) / all) : 0,
   };
 }

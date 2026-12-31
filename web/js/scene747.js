@@ -1,4 +1,5 @@
 // The still parts of the 747-200: the main deck fitted out as on United's seat map, the upper deck, and the holds.
+import { ABOVE } from "./layout.js";
 import { COMPS747 } from "./hold.js";
 import { basin, box, fill, lavBox, line, loo, round, stowed, under, word } from "./scene.js";
 
@@ -80,10 +81,18 @@ export function deck747(L) {
 }
 
 // upstairs, with the outline of the deck below: the flight deck for three, the stairs, and the lounge
+const upperSkin = (m) => `M330 ${m}C334 ${m - 88} 420 ${m - 156} 560 ${m - 168}H1330Q1440 ${m - 160} 1470 ${m - 90}V${m + 90}Q1440 ${m + 160} 1330 ${m + 168}H560C420 ${m + 156} 334 ${m + 88} 330 ${m}Z`;
+export const insideUpper = upperSkin(MID);
 export function upper747(L) {
-  const U = L.upper, m = MID, skin = `M330 ${m}C334 ${m - 88} 420 ${m - 156} 560 ${m - 168}H1330Q1440 ${m - 160} 1470 ${m - 90}V${m + 90}Q1440 ${m + 160} 1330 ${m + 168}H560C420 ${m + 156} 334 ${m + 88} 330 ${m}Z`;
+  const U = L.upper, m = MID, skin = insideUpper;
   const seat = (x, y, r) => `<g class="cv-crewseat" transform="translate(${x} ${y}) rotate(${r})">${under(-39, -25, 58, 50, 12)}<path class="cv-shell" d="M17 -25H-20Q-37 -25 -38 -9V9Q-37 25 -20 25H17Z"/>${box(-20, -18, 46, 36, 8, "cv-cush")}<path class="cv-back" d="M-22 -20Q-34 -19 -35 -8V8Q-34 19 -22 20Q-16 17 -16 11V-11Q-16 -17 -22 -20Z"/></g>`;
   const chair = (s) => `${under(s.x - 27, s.y - 27, 54, 54, 27)}${round(s.x, s.y, 29, "cv-under")}<g transform="translate(${s.x} ${s.y}) rotate(${s.rot})"><path d="M20 -24Q-30 -30 -31 0Q-30 30 20 24Z" fill="#6f5c30" stroke="#0007"/>${fill(-20, -19, 42, 38, 12, "#a48a4d", ' stroke="#0006"')}<path d="M-19 -22Q-31 -18 -31 0Q-31 18 -19 22Q-13 12 -13 0Q-13 -12 -19 -22Z" fill="#b59b5e" stroke="#0006"/></g>`;
+  const lounge = () => `${under(1105, m - 26, 110, 52, 24)}${fill(1105, m - 26, 110, 52, 24, "#7a5230", ' stroke="#0007"')}${fill(1112, m - 19, 96, 38, 17, "#97683f")}${[1130, 1148, 1170, 1190].map((x, i) => round(x, m + (i % 2 ? 6 : -7), 4, "cv-glassware")).join("")}${U.seats.map(chair).join("")}
+    ${under(1405, m - 60, 40, 120, 6)}${fill(1405, m - 60, 40, 120, 6, "#5a3a24", ' stroke="#0007"')}${[-44, -26, -8, 10, 28, 46].map((d, i) => round(1425, m + d, 5, "cv-steel")).join("")}
+    ${word(560, m + 214, "Flight deck", "dim")}${word(1110, m + 214, L.smoking ? "Smokers' lounge and bar, First Class only" : "Lounge and bar, First Class only", "dim")}`;
+  // or sixteen seats, with a toilet and a small galley ahead of them
+  const cabin = () => { const list = L.seats.filter((s) => s.x > 6500); return `${list.map((s) => under(s.x - ABOVE - 18, s.y - 24, 54, 48, 9)).join("")}${fill(884, m - 24, 540, 48, 0, "#5b5e66")}${list.map((s) => `<g transform="translate(${s.x - ABOVE} ${s.y}) rotate(180)">${shape(true, CLOTH[clothOf(s)])}${back(true, CLOTH[clothOf(s)])}</g>`).join("")}${[81, 82, 83, 84].map((n) => word(list.find((s) => s.row == n).x - ABOVE, m + 1, n, "dim")).join("")}
+    ${L.lavs.filter((l) => l.x > 6500).map((l) => lavatory({ ...l, x: l.x - ABOVE })).join("")}${galley(796, m - 145, 84, 96)}${closet(1412, m + 34, 36, 88)}${crewSeat({ ...L.jumps.cc13, x: L.jumps.cc13.x - ABOVE })}${word(560, m + 214, "Flight deck", "dim")}${word(1160, m + 214, "Business, upstairs", "dim")}`; };
   const dial = (x, y) => round(x, y, 5.5, "cv-well") + line(`M${x} ${y}l3 -3`, "#dfe5ea", 1);
   return `<g opacity=".35">${hullOf(L.LEN)}</g><path d="${skin}" class="cv-hull"/><defs><clipPath id="up"><path d="${skin}"/></clipPath></defs>
     <g clip-path="url(#up)">${fill(300, 120, 470, 370, 0, "#3b4048")}${box(770, 120, 720, 370, 0, "cv-floor")}</g><path d="${skin}" fill="none" stroke="#dfe3e8" stroke-width="6"/>
@@ -91,9 +100,7 @@ export function upper747(L) {
     ${fill(436, m - 92, 26, 184, 6, "#23272e", ' stroke="#0008"')}${[-76, -60, -44, -14, 0, 14, 44, 60, 76].map((d) => dial(449, m + d)).join("")}${box(470, m - 15, 74, 30, 4, "cv-console")}${[482, 494, 506, 518].map((x) => fill(x, m - 9, 5, 18, 1, "#aab2bd")).join("")}${seat(520, m - 62, 180)}${seat(520, m + 62, 180)}
     ${fill(590, m - 158, 104, 26, 4, "#23272e", ' stroke="#0008"')}${[606, 622, 638, 654, 670].map((x) => dial(x, m - 145)).join("")}${seat(640, m - 100, 270)}${seat(690, m + 96, 180)}${wall(766, m - 164, m - 24)}${wall(766, m + 24, m + 164)}
     ${spiral(U.stairs[0], m, 46)}${[900, 960, 1020, 1080, 1140, 1200, 1260, 1320].flatMap((x) => [box(x, m - 168, 26, 7, 3, "cv-win"), box(x, m + 161, 26, 7, 3, "cv-win")]).join("")}
-    ${under(1105, m - 26, 110, 52, 24)}${fill(1105, m - 26, 110, 52, 24, "#7a5230", ' stroke="#0007"')}${fill(1112, m - 19, 96, 38, 17, "#97683f")}${[1130, 1148, 1170, 1190].map((x, i) => round(x, m + (i % 2 ? 6 : -7), 4, "cv-glassware")).join("")}${U.seats.map(chair).join("")}
-    ${under(1405, m - 60, 40, 120, 6)}${fill(1405, m - 60, 40, 120, 6, "#5a3a24", ' stroke="#0007"')}${[-44, -26, -8, 10, 28, 46].map((d, i) => round(1425, m + d, 5, "cv-steel")).join("")}
-    ${word(560, m + 214, "Flight deck", "dim")}${word(1110, m + 214, L.smoking ? "Smokers' lounge and bar, First Class only" : "Lounge and bar, First Class only", "dim")}`;
+    ${U.bar ? lounge() : cabin()}`;
 }
 
 export const floorOf = (c, W = 610) => { const w = c.x1 - c.x0; return `${under(c.x0 - 8, 48, w + 16, W - 96, 6)}${fill(c.x0 - 8, 48, w + 16, W - 96, 6, "#c9ced5", ' stroke="#0006"')}${fill(c.x0 - 3, 53, w + 6, W - 106, 3, "#9aa3ae", ' stroke="#0003"')}${Array.from({ length: Math.floor(w / 80) }, (_, i) => line(`M${c.x0 + (i + 1) * 80} 54V${W - 54}`, "#0003", 1.2) + [100, 170, 240, W - 240, W - 170, W - 100].map((y) => `<circle cx="${c.x0 + 40 + i * 80}" cy="${y}" r="3.500" fill="#dfe4ea" stroke="#59616d" stroke-width=".8"/>`).join("")).join("")}${word(c.x0 + w / 2, W - 28, `${c.name}, compartment${/and/.test(c.no) ? "s" : ""} ${c.no}`, "dim")}`; };

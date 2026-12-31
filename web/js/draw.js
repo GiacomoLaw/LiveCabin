@@ -1,10 +1,11 @@
 // The drawing: the still parts (web/js/scene.js) and each person and thing (web/js/art.js) are SVG in PilotCentre's style, made into
 // pictures once and kept, so that a full aircraft costs little to draw beside the simulator.
-import { babySeat, grow, lapBaby, lapLook, lookOf, stage, topOf } from "./children.js";
+import { ABOVE, above } from "./layout.js";
+import { babySeat, grow, heldChild, heldLook, lapBaby, lapLook, lookOf, stage, topOf } from "./children.js";
 import { FIGURES } from "./art.js";
 import { L_ } from "./cabin.js";
 import { compsOf, DOLLY, sides } from "./hold.js";
-import { clothOf, deck747, hold747, inside747, seatBack747, upper747, windows747 } from "./scene747.js";
+import { clothOf, deck747, hold747, inside747, insideUpper, seatBack747, upper747, windows747 } from "./scene747.js";
 import { BED, bed, cloth777, deck777, duvet, hold777, inside777, seatBack777, windows777 } from "./scene777.js";
 import { blinds } from "./longhaul.js";
 import { backBuilt, deckBuilt, holdBuilt, insideBuilt, windowsBuilt } from "./scenefleet.js";
@@ -89,15 +90,18 @@ const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : wa
 
 // ---------- people ----------
 const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip", smoke: "yawn",
-  podcast: "podcast", pictures: "pictures", game: "mobile", sudoku: "sudoku", journal: "journal", study: "notes", plan: "tablet", papers: "papers", ownfood: "lunchbox", shoes: "shoes", cream: "cream", stretch: "stretch", watch: "watch", rummage: "rummage", brushhair: "brushhair", makeup: "makeup", ears: "ears", wipe: "crumbs", yawn: "yawn", readaloud: "readaloud", toycar: "toycar", stickers: "stickers", giggle: "giggle" },
+  podcast: "podcast", pictures: "pictures", game: "mobile", sudoku: "sudoku", journal: "journal", study: "notes", plan: "tablet", papers: "papers", ownfood: "lunchbox", shoes: "shoes", cream: "cream", stretch: "stretch", watch: "watch", rummage: "rummage", brushhair: "brushhair", makeup: "makeup", ears: "ears", wipe: "crumbs", yawn: "yawn", readaloud: "readaloud", toycar: "toycar", stickers: "stickers", giggle: "giggle", bed: "crumbs" },
   CREW = { serve: "offer", galley: "prepare", demo: "demo" };
 // at an overhead bin with a bag, on the way in or out
 const atBin = (p) => p.bag && !p.path.length && (p.st == "stow" || (p.st == "stand" && p.left > 0));
 // what one of the crew has in their hands, on the way to somebody or beside them: tablecloths, plates of food, glasses, or what was finished with
 const carried = (p) => (!p.crew || p.cart || p.item != "serve" ? "" : /tablecloths|^Laying the table/.test(p.act) ? "linen" : /^(Clearing away|Taking the finished)/.test(p.act) ? "empty" : /^(Bringing drinks|Bringing coffee|Coming round with welcome|Offering .* welcome)/.test(p.act) ? "glasses" : /^(Bringing the|Serving )/.test(p.act) ? "plates" : "");
 const PLATE = (y, f) => `<circle cx="29" cy="${y}" r="7.200" class="cv-plate"/>${f}`, FOOD = (y) => `<circle cx="28" cy="${y - 1}" r="2.700" fill="#c98a4b"/><circle cx="31" cy="${y + 1.5}" r="2" fill="#7fa65a"/>`,
+  // what is in front of whoever is at work in a galley: an open oven with the trays in it, a trolley being filled, or a row of glasses
+  AT_WORK = { oven: '<rect x="20" y="-19" width="26" height="38" rx="3" fill="#20252d" stroke="#0008"/><rect x="23" y="-16" width="20" height="32" rx="2" fill="#ff9c3f" opacity=".38"/><path d="M24 -10H42M24 -2H42M24 6H42M24 13H42" stroke="#d8dde3" stroke-width="3.500"/><rect x="13" y="-19" width="7" height="38" rx="2" fill="#aab2bd" stroke="#0005"/>', trolley: '<rect x="20" y="-17" width="30" height="34" rx="4" fill="#c3cad2" stroke="#0007"/><rect x="24" y="-13" width="22" height="26" rx="2" fill="#7f8893"/><path d="M26 -8H44M26 -1H44M26 6H44" stroke="#eef1f4" stroke-width="4"/>', glasses: '<rect x="20" y="-20" width="20" height="40" rx="2" fill="#cfd5dc" stroke="#0004"/>' + [-14, -5, 4, 13].flatMap((y) => [26, 34].map((x) => `<circle cx="${x}" cy="${y}" r="3.500" class="cv-glassful"/>`)).join("") },
   HOLDS = { linen: '<rect x="19" y="-13" width="17" height="26" rx="2" fill="#fbfaf6" stroke="#0004"/><path d="M27.500 -13V13M19 0H36" stroke="#0002"/>', plates: PLATE(-8, FOOD(-8)) + PLATE(8, FOOD(8)), empty: '<rect x="18" y="-14" width="20" height="28" rx="3" fill="#aab2bd" stroke="#0005"/>' + PLATE(-5, "") + '<circle cx="31" cy="9" r="3.200" class="cv-glassful"/>', glasses: `<rect x="18" y="-14" width="19" height="28" rx="3" fill="#cfd5dc" stroke="#0005"/>${[[23, -8], [32, -6], [24, 2], [32, 8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.400" class="cv-glassful"/>`).join("")}` },
   LAID = '<rect x="20" y="-19" width="24" height="38" rx="1.500" fill="#fbfaf6"/><path d="M31 -13V-6M34 -13V-6M31 6V13M35 6V13" stroke="#9aa3ad" stroke-width="1.500" stroke-linecap="round"/><rect x="24" y="-3.500" width="4" height="7" rx="1" fill="#d9d2c3"/><circle cx="39.500" cy="-13" r="3" class="cv-glassful"/>';
+const working = (p) => (!p.crew || p.cart || p.path?.length || p.item != "galley" ? "" : /oven/.test(p.act) ? "oven" : /oading the trolley|trolley ready/.test(p.act) ? "trolley" : /^(Filling the jugs|Pouring|Getting the glasses)/.test(p.act) ? "glasses" : "");
 function pose(p) {
   if (p.crew) {
     if (p.pilot) return ["seat", "controls"];
@@ -108,6 +112,11 @@ function pose(p) {
     if (p.path.length) return ["stand", /Checking belts|Walking|Collecting the last/.test(p.act) ? "check" : /water/.test(p.act) ? "offer" : "walk"];
     if (p.cart) return ["stand", p.act.startsWith("Collecting") ? "gather" : p.act.startsWith("Taking") ? "walk" : p.act.startsWith("Tea") ? "coffee" : "offer"];
     if (/Welcom|goodbye/.test(p.act)) return ["stand", "greet"];
+    if (/oven|trolley ready|Loading the trolley/.test(p.act) && !p.cart) return ["stand", "stock"];
+    if (/^(Filling|Pouring|Getting the glasses)/.test(p.act)) return ["stand", "pour"];
+    if (/^(Counting|Checking the list|Filling in)/.test(p.act)) return ["stand", "list"];
+    if (/^(Carrying|Lifting)/.test(p.act)) return ["stand", "crate"];
+    if (/^(Wiping|Tidying the galley)/.test(p.act)) return ["stand", "tidyup"];
     if (/coffee|Making/.test(p.act)) return ["stand", "tea"];
     if (/Checking|Helping/.test(p.act)) return ["stand", "check"];
     if (/asked|wants|Looking after/.test(p.act)) return ["stand", "talk"];
@@ -116,6 +125,7 @@ function pose(p) {
   if (p.deck && p.up == 3) return ["seat", { smoke: "yawn", drink: "drink", mag: "magazine" }[p.k] || "talk"];
   if (p.st == "roam" && !p.path.length) return ["stand", /overhead bin/.test(p.act) ? "stow" : /talk|water/.test(p.act) ? "talk" : "stretch", p.rot == 90 ? 1 : -1];
   if (p.wheel && ["in", "off"].includes(p.st)) return ["seat", "none"];
+  if (p.st == "led") return ["stand", p.going ? "walk" : "none"];
   if (p.st != "seat") return atBin(p) ? ["stand", "stow", p.rot == 90 ? 1 : -1] : ["stand", p.path.length ? "walk" : "none"];
   if (p.sick) return ["seat", "sick"];
   if (p.child && p.age < 9 && p.k == "read") return ["seat", "draw"];
@@ -138,6 +148,7 @@ function figure(p, amount) {
   let s = kid ? grow(p, k == "seat", f.legs, table, f.top) : f.legs + table + f.top;
   s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", topOf(p)).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
   if (carried(p)) s += HOLDS[carried(p)];
+  if (working(p)) s = AT_WORK[working(p)] + s;
   if (p.vest) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${VEST}`) + HAT;
   else if (p.crew && !p.pilot) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, (m) => m + SCARF(p));
   return s;
@@ -167,7 +178,7 @@ function facing(p, t) {
 }
 function face(p, t, px, close) {
   const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), amount = motion(p, t, n, close), at = pose(p),
-    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? p.scarf || 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p)].join("|"), key = `${look}|${amount}|${px}`;
+    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? p.scarf || 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p), working(p)].join("|"), key = `${look}|${amount}|${px}`;
   const img = picture(key, () => figure(p, amount), PLACE, px) || (p.last && kept.get(p.last)?.img);
   if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
   return { img, at };
@@ -179,6 +190,8 @@ function person(c, p, t, px, close, { img, at } = face(p, t, px, close), rot = p
   c.scale(0.9, 0.9);
   if (img) put(c, img, PLACE);
   else { c.fillStyle = p.top; c.beginPath(); c.ellipse(-8, 0, 12, 21, 0, 0, TAU); c.fill(); c.fillStyle = p.hair; c.beginPath(); c.arc(-6, 0, 10, 0, TAU); c.fill(); }
+  const held = p.st && p.st != "seat" && !p.crew && p.arms_;
+  if (held && close) { const img = picture(`${heldLook(held)}|${px}`, () => heldChild(held), PLACE, px); if (img) put(c, img, PLACE); }
   if (p.lap && close) { const img = picture(`${lapLook(p)}|${px}`, () => lapBaby(p), PLACE, px); if (img) put(c, img, PLACE); }
   c.restore();
 }
@@ -346,7 +359,7 @@ function seats(still, S, L, t, seen, calm) {
   const { men, px, close } = still, again = [];
   let few = 24;
   // (beds are only there once their pictures are)
-  const made = (L.suites || L.beds) && Boolean(picture(`bed|${px}`, bed, BED, px) && picture(`duvet|${px}`, duvet, BED, px)), flat = (p) => made && p.k == "sleep" && p.tilt > 0;
+  const made = (L.suites || L.beds) && Boolean(picture(`bed|${px}`, bed, BED, px) && picture(`duvet|${px}`, duvet, BED, px)), flat = (p) => made && (p.k == "sleep" || p.k == "bed") && p.tilt > 0;
   for (const p of S.people) {
     const was = men.get(p.id), on = p.st == "seat" && !p.hidden && p.x > still.x0 - 60 && p.x < still.x1 + 60 && t - facing(p, t).since > SETTLE;
     if (!on) { if (was) { men.delete(p.id); again.push(was); } continue; }
@@ -363,7 +376,7 @@ function seats(still, S, L, t, seen, calm) {
     // the backs of seats that are reclined, a little further aft, with whoever is in them
     for (const { p, tilt } of list) if (tilt > 0) { const o = L.byId[p.seat], biz = o.cls == "biz";
       // a suite's seat goes flat
-      if (o.suite) { if (p.k == "sleep") turned(c, p, picture(`bed|${px}`, bed, BED, px), BED, o.slim); continue; }
+      if (o.suite) { if (p.k == "sleep" || p.k == "bed") turned(c, p, picture(`bed|${px}`, bed, BED, px), BED, o.slim); continue; }
       const img = picture(`back ${L.built || L.aircraft == "b747" || L.dye ? L.id : L.kin || L.aircraft} ${o.cls}|${px}`, () => (L.built ? backBuilt(L, o) : L.suites ? seatBack777(o.cls) : L.aircraft == "b747" ? seatBack747(o.cls != "eco", clothOf(o)) : L.dye ? dye(L.dye[biz ? "biz" : "eco"], seatBack(biz)) : seatBack(biz)), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
     for (const { p, f, tilt } of list) { person(c, p, t, px, close, f, p.rot); if (tilt > 0 && p.k == "sleep" && L.byId[p.seat].suite) turned(c, p, picture(`duvet|${px}`, duvet, BED, px), BED, L.byId[p.seat].slim); }
   };
@@ -400,13 +413,32 @@ function smoke(c, S, L, people, t, seen) {
     if (xs.length) haze(c, cls, Math.min(...xs) - 150, Math.max(...xs) + 110, 14, L.W - 14, S.haze[cls], t);
   }
 }
+const armful = (q, p) => { if (q && q.arms_ != p) Object.defineProperty(q, "arms_", { value: p, writable: true, configurable: true, enumerable: false }); };
+// a trolley in the aisle
+function pushed(c, L, k, px) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, L.ay(k.a, k.x)); if (img) put(c, img, CART); c.restore(); }
+// what shows over somebody in the dark, or when they want something: a screen or a lamp, a call bell, and crying
+function signs(c, p, t, night) {
+  if (night && p.st == "seat" && GLOWS[p.k]) put(c, glow(GLOWS[p.k]), [p.x - 66, p.y - 44, 88, 88]);
+  if (p.call) { const g = c.createRadialGradient(p.x + 26, p.y, 1, p.x + 26, p.y, 17); g.addColorStop(0, "rgba(255,190,90,.9)"); g.addColorStop(1, "rgba(255,190,90,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x + 26, p.y, 17, 0, TAU); c.fill(); c.fillStyle = "#ffd48a"; c.beginPath(); c.arc(p.x + 26, p.y, 4.5 + Math.sin(t / 250), 0, TAU); c.fill(); }
+  if (p.cry > 0) { c.strokeStyle = "#fff"; c.lineWidth = 2; const a = (t / 700) % 1; c.globalAlpha = 1 - a; c.beginPath(); c.arc(p.x, p.y, 16 + a * 18, 0, TAU); c.stroke(); c.globalAlpha = 1; }
+}
 // the upper deck: the pilots with their flight engineer, whoever is in the lounge, and the crew there
 function upstairs(c, S, L, { t, px, close, picked, lod }) {
-  const up = [...S.people, ...S.crew].filter((p) => p.deck), near = who(S, picked);
-  if (lod) { for (const p of up) { c.fillStyle = p.crew ? "#e2574c" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, 20, 0, TAU); c.fill(); } return; }
+  const up = [...S.people, ...S.crew].filter((p) => (p.deck || above(p.x)) && !p.hidden && !["out", "gone"].includes(p.st)), near = who(S, picked), at = (p, f) => { if (!above(p.x)) return f(); c.save(); c.translate(-ABOVE, 0); f(); c.restore(); };
+  if (lod) { for (const p of up) { c.fillStyle = p.crew ? "#e2574c" : "#ece7dc"; c.beginPath(); c.arc(above(p.x) ? p.x - ABOVE : p.x, p.y, 20, 0, TAU); c.fill(); } return; }
   for (const [i, [x, y, rot]] of [[514, 243, 180], [514, 367, 180], [640, 210, 270]].entries()) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot, x, y, path: [], top: "#e9ecf2", hair: ["#3a2a20", "#4a3324", "#8b8782"][i], skin: ["#e2b48f", "#c98f66", "#e2b48f"][i] }, t, px, close);
-  if (near?.deck) chosen(c, near.x, near.y, t);
-  for (const p of up) person(c, p, t, px, close);
+  if (near && up.includes(near)) at(near, () => chosen(c, near.x, near.y, t));
+  for (const l of L.lavs) if (above(l.x)) at(l, () => { c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = S.lavs[l.id] ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, 4, 0, TAU); c.fill(); });
+  for (const k of S.carts) if (above(k.x) && k.x != k.home) at(k, () => pushed(c, L, k, px));
+  for (const p of [...up].sort((a, b) => (a.st == "seat") < (b.st == "seat") ? 1 : -1)) at(p, () => {
+    const o = !p.crew && p.st == "seat" && p.tilt > 0 && L.byId[p.seat], img = o && picture(`back ${L.id} ${o.cls}|${px}`, () => seatBack747(true, clothOf(o)), BACK, px);
+    if (img) { c.save(); c.translate(p.x + p.tilt * 10, p.y); put(c, img, BACK); c.restore(); }
+    if (p.st != "seat") luggage(c, p, px);
+    person(c, p, t, px, close);
+  });
+  const night = S.dim > 0.015 && !L.smoking ? S.dim : 0;
+  if (night) { c.fillStyle = `rgba(10,20,40,${night})`; c.fill((L.above ||= new Path2D(insideUpper))); }
+  for (const p of up) if (!p.crew) at(p, () => signs(c, p, t, night));
   if (L.smoking) { for (const p of up) if (p.k == "smoke") cigarette(c, p, t); if (S.haze) haze(c, "up", 900, 1450, 150, 460, S.haze.up, t); }
 }
 // Everything that draw puts over the still picture, in a line of text: as long as that stays the same, so does the picture. Whatever goes on
@@ -445,6 +477,21 @@ function dark(c, S, L) {
   if (L.kin) c.fillRect(0, 0, L.LEN, L.W); else c.fill((L.inside ||= new Path2D(L.built ? insideBuilt(L) : L.suites ? inside777(L) : inside747(L))));
   return night;
 }
+// The night outside: the skin of the aircraft, its wings and tail go dark with the sky, while what is inside keeps its own light. The windows
+// show warm where the blinds are up, and there are the lights at the ends of the wings, red on the left and green on the right, and the tail
+function nightfall(c, S, L, g, lod, seen) {
+  if (g < 0.02) return;
+  if (!L.outside) { L.outside = new Path2D(); L.outside.rect(-9000, -9000, 30000, 18000); if (L.kin) L.outside.rect(0, 0, L.LEN, L.W); else L.outside.addPath(L.inside ||= new Path2D(L.built ? insideBuilt(L) : L.suites ? inside777(L) : inside747(L))); }
+  c.fillStyle = `rgba(7,12,24,${0.7 * g})`; c.fill(L.outside, "evenodd");
+  if (!lod) {
+    const down = blinds(S), list = windowsOf(L), w2 = L.kin ? 13.5 : 12, warm = 0.8 * g * Math.max(0.12, 1 - (S.dim || 0) * 1.7);
+    c.fillStyle = `rgba(255,217,158,${warm})`;
+    for (let i = 0; i < list.length; i++) { const w = list[i]; if (((i * 61) % 97) / 97 < down * 0.94 || !seen(w.x)) continue; c.save(); c.translate(w.x, w.y); c.rotate((w.tilt * Math.PI) / 180); rr(c, -w2, -3.7, 2 * w2, 7.4, 3); c.fill(); c.restore(); }
+  }
+  const [, , w2, w3, , far] = L.wing, tip = (w2 + w3) / 2, lamp = (x, y, f, r) => { const h = c.createRadialGradient(x, y, 1, x, y, r); h.addColorStop(0, `rgba(${f},${0.95 * g})`); h.addColorStop(0.25, `rgba(${f},${0.4 * g})`); h.addColorStop(1, `rgba(${f},0)`); c.fillStyle = h; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+  lamp(tip, L.W + 14 + far * 0.86, "255,70,60", 70); lamp(tip, -14 - far * 0.86, "80,255,130", 70); lamp(L.bounds.x1 - 30, L.W / 2, "255,250,235", 60);
+}
+const windowsOf = (L) => (L.windows ||= (L.built ? windowsBuilt : L.suites ? windows777 : !L.kin ? windows747 : windows320)(L));
 export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin", calm = false } = {}) {
   const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), px = fine(view.k, dpr), s = view.k * dpr;
   tidy();
@@ -479,9 +526,12 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   if (!lod && layer == "cabin") seats(still, S, L, t, seen, calm);
 
   const shake = !lod && S.shake > 0.09 ? S.shake * 10 * s : 0, ox = Math.round(wide / 2 - view.x * s + Math.sin(t / 47) * shake), oy = Math.round(tall / 2 - view.y * s + Math.sin(t / 61) * shake);
+  // (it gets dark over a few seconds, not at once)
+  const night_ = S.dark ? 1 : 0; still.gloom = still.gloom == null || Math.abs(t - still.gloomAt) > 4000 ? night_ : still.gloom + Math.max(-1, Math.min(1, night_ - still.gloom)) * (1 - Math.exp(-(t - still.gloomAt) / 1600)); still.gloomAt = t;
+  const gloom = Math.abs(still.gloom - night_) < 0.01 ? night_ : still.gloom;
   // nothing in it would look any different: what is on the screen stays. (Once a second it is drawn all the same)
   if (!lod && layer == "cabin") {
-    const look = [ox, oy, s, wide, tall, picked].join() + looks(S, L, still, t, px, close, seen, s, picked);
+    const look = [ox, oy, s, wide, tall, picked, Math.round(gloom * 60)].join() + looks(S, L, still, t, px, close, seen, s, picked);
     if (look == still.look && t - still.drawn < 1000) return false;
     still.look = look; still.drawn = t;
   } else still.look = null;
@@ -503,38 +553,39 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   }
   // the windows: dark outside, or with the blind down
   if (!lod && (S.dark || S.hush)) {
-    const down = blinds(S), list = (L.windows ||= (L.built ? windowsBuilt : L.suites ? windows777 : big ? windows747 : windows320)(L)), w2 = big ? 12 : 13.5;
+    const down = blinds(S), list = windowsOf(L), w2 = big ? 12 : 13.5;
     for (let i = 0; i < list.length; i++) { const w = list[i], shut = ((i * 61) % 97) / 97 < down * 0.94; if ((!shut && !S.dark) || !seen(w.x)) continue; c.save(); c.translate(w.x, w.y); c.rotate((w.tilt * Math.PI) / 180); c.fillStyle = shut ? "#e6e3dc" : "#141d2e"; rr(c, -w2, -3.7, 2 * w2, 7.4, 3); c.fill(); if (shut) { c.strokeStyle = "#0005"; c.lineWidth = 1; c.stroke(); } c.restore(); }
   }
   for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }
   if (S.turn && !lod) truckAt(c, S, L, px, seen);
-  const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && !p.deck && seen(p.x));
+  const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && !p.deck && !above(p.x) && seen(p.x));
   if (lod) {
-    dark(c, S, L);
+    dark(c, S, L); nightfall(c, S, L, gloom, true, seen);
     for (const p of people) { c.fillStyle = p.call ? "#f0a65a" : p.k == "sleep" ? "#7f93b5" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, p.st == "seat" ? 14 : 18, 0, TAU); c.fill(); }
-    c.fillStyle = "#dfe5ea"; for (const k of S.carts) if (k.x != k.home) c.fillRect(k.x - 36, L.ay(k.a, k.x) - 20, 72, 40);
+    c.fillStyle = "#dfe5ea"; for (const k of S.carts) if (k.x != k.home && !above(k.x)) c.fillRect(k.x - 36, L.ay(k.a, k.x) - 20, 72, 40);
     for (const p of S.turn?.staff || []) { c.fillStyle = "#f0a65a"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
-    for (const p of S.crew) if (!p.deck && !p.hidden) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
+    for (const p of S.crew) if (!p.deck && !p.hidden && !above(p.x)) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
     if (frame) outline(c, view, frame, L.W);
     return;
   }
   const near = who(S, picked);
   for (const p of pilotsOf(L)) if (seen(p.x)) person(c, p, t, px, close);
   if (near && !near.deck && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
-  for (const k of S.carts) if (seen(k.x) && k.x != k.home) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, L.ay(k.a, k.x)); if (img) put(c, img, CART); c.restore(); }
+  for (const k of S.carts) if (seen(k.x) && k.x != k.home) pushed(c, L, k, px);
   if (near && !near.deck && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
   // (and whoever is just sitting down, until they are settled)
   for (const p of people) if (p.st == "seat" && t - facing(p, t).since <= SETTLE) person(c, p, t, px, close);
+  // (who is in whose arms)
+  for (const p of S.people) if (p.st == "led" && p.arms) armful(S.people[+p.carer.slice(1)], p);
   for (const p of people) if (p.st != "seat") { luggage(c, p, px); wheels(c, p, t, px); person(c, p, t, px, close); }
   for (const p of S.crew) if (seen(p.x) && !p.deck && !p.hidden) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   if (S.turn) helpers(c, S, t, px, close, seen);
   if (L.smoking) smoke(c, S, L, people, t, seen);
   // the dark, and the light of whoever is reading or looking at a screen
   const night = dark(c, S, L);
+  nightfall(c, S, L, gloom, false, seen);
   for (const p of people) {
-    if (night && p.st == "seat" && GLOWS[p.k]) put(c, glow(GLOWS[p.k]), [p.x - 66, p.y - 44, 88, 88]);
-    if (p.call) { const g = c.createRadialGradient(p.x + 26, p.y, 1, p.x + 26, p.y, 17); g.addColorStop(0, "rgba(255,190,90,.9)"); g.addColorStop(1, "rgba(255,190,90,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x + 26, p.y, 17, 0, TAU); c.fill(); c.fillStyle = "#ffd48a"; c.beginPath(); c.arc(p.x + 26, p.y, 4.5 + Math.sin(t / 250), 0, TAU); c.fill(); }
-    if (p.cry > 0) { c.strokeStyle = "#fff"; c.lineWidth = 2; const a = (t / 700) % 1; c.globalAlpha = 1 - a; c.beginPath(); c.arc(p.x, p.y, 16 + a * 18, 0, TAU); c.stroke(); c.globalAlpha = 1; }
+    signs(c, p, t, night);
   }
 }
 const who = (S, id) => id && (S.crew.find((p) => p.id == id) || S.people.find((p) => p.id == id));

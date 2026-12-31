@@ -2,7 +2,7 @@
 import { against, review } from "./review.js";
 import { ageWords } from "./children.js";
 import { divert, tieOf, wet } from "./events.js";
-import { choices, layout, LAYOUTS } from "./layout.js";
+import { ABOVE, above, choices, layout, LAYOUTS } from "./layout.js";
 import { about, mind } from "./personality.js";
 import { waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts, say } from "./cabin.js";
 import { compare, demoAt, distance, flightTime, fromSim } from "./feed.js";
@@ -218,23 +218,27 @@ function hold() {
   if (layer == "hold") return void (view.y = mid(Object.values(S.hold.doors).some(Boolean) ? -270 : bounds().y0, bounds().y1, hy, view.y));
   view.y = mid(S.turn?.truck ? -330 : bounds().y0, bounds().y1 + (L_(S).board.some((d) => S.door[d]) ? 90 : 0), hy, view.y);
 }
+// where somebody is along the aircraft, on whichever deck
+const flat = (p) => (above(p.x) ? p.x - ABOVE : p.x);
 // where the most is going on
 function interest() {
   if (layer == "hold") {
     const x = S.hold.items.find((x) => x.id == picked), at = compsOf(S).find((c) => S.hold.doors[c.id] && S.hold.items.some((x) => x.comp == c.id && x.st == "go"));
     return x && x.x != null ? [x.x, x.y] : at ? [at.door + 110, 60] : null;
   }
-  if (layer == "upper") return [picked && who(picked)?.deck ? who(picked).x : 930, middle()];
-  const p = who(picked);
+  const p = who(picked), up = p && (p.deck || above(p.x));
+  if (layer == "upper") return [up ? flat(p) : L_(S).upper?.bar ? 930 : 1060, middle()];
+  // (whoever is upstairs is looked for at the foot of the stairs)
+  if (up) return [...L_(S).upper.foot];
   if (p && p.st != "gone" && p.st != "out") return [p.x, p.y];
-  if (S.stage == "boarding" || S.stage == "leaving") { const list = S.people.filter((p) => ["stow", "stand", "shuffle"].includes(p.st)); return [list.length ? list.reduce((a, p) => a + p.x, 0) / list.length : 400, middle()]; }
+  if (S.stage == "boarding" || S.stage == "leaving") { const list = S.people.filter((p) => ["stow", "stand", "shuffle"].includes(p.st) && !above(p.x)); return [list.length ? list.reduce((a, p) => a + p.x, 0) / list.length : 400, middle()]; }
   if (S.stage == "turn") {
     const k = S.turn.staff.find((x) => x.item == "clean") || S.crew.find((x) => x.item == "clean");
     return S.turn.truck ? [L_(S).doors.find((d) => d.id == S.turn.truck.door).x, 30] : k ? [k.x, middle()] : null;
   }
-  if (S.carts.length) return [S.carts[0].x, middle()];
+  if (S.carts.length) return [(S.carts.find((c) => !above(c.x)) || S.carts[0]).x, middle()];
   if (S.demo && !S.demo.over) return [500, middle()];
-  const call = S.crew.find((c) => c.job == "call" || c.job == "secure") || S.crew.find((c) => c.path.length);
+  const below = S.crew.filter((c) => !above(c.x)), call = below.find((c) => c.job == "call" || c.job == "secure") || below.find((c) => c.path.length);
   return call ? [call.x, middle()] : null;
 }
 function paint(t) {
@@ -277,7 +281,7 @@ function pointers() {
       picked = !hit || hit.id == picked ? null : hit.id;
       return panel();
     }
-    for (const p of [...(S.turn?.staff || []), ...S.crew, ...S.people]) if (!p.hidden && Boolean(p.deck) == (layer == "upper") && !["out", "gone"].includes(p.st)) { const q = Math.hypot(p.x - x, p.y - y); if (q < d) { d = q; best = p.id; } }
+    for (const p of [...(S.turn?.staff || []), ...S.crew, ...S.people]) if (!p.hidden && Boolean(p.deck || above(p.x)) == (layer == "upper") && !["out", "gone"].includes(p.st)) { const q = Math.hypot(flat(p) - x, p.y - y); if (q < d) { d = q; best = p.id; } }
     picked = best == picked ? null : best;
     if (picked) { const own = view.own; setFollow(true); view.own = own; }
     panel();

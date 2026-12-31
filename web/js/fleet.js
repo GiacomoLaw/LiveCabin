@@ -78,7 +78,7 @@ export const CABINS = {
   cx77w: {
     aircraft: "b77w", name: "Cathay Pacific", names: { first: "First", biz: "Business", plus: "Premium Economy", eco: "Economy" }, cloth: { first: "umber", biz: "jade", plus: "coal", eco: "jade" }, beds: ["first", "biz"], bunk: true, welcome: true,
     parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["lav:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 2], cls: "first", p: 206, s: "A-D-K", sp: 96 }, { w: 1 }, { g: 34 }, { r: [11, 12], cls: "biz", p: 110, turn: 30, s: "A-DG-K" }, { g: 44 }, { m: { L: ["lav:104"], C: ["gal:104"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:90"], R: ["lav:104"] } }, { g: 24 }, { r: [15, 26], cls: "biz", p: 110, turn: 30, s: "A-DG-K", at: { 15: "A--" } }, { g: 44 }, { w: 1 }, { d: 3 }, { m: { R: ["lav:104"] }, over: 160 },
-      { r: [30, 34], cls: "plus", p: 97, s: "AC-DEFG-HK", at: { 30: "-DEFG-", 31: "AC-DEFG-" } }, { w: 1 }, { r: [39, 46], cls: "eco", p: 81, s: "ABC-DEFG-HJK", at: { 39: "AC-DEFG-", 46: "-DEFG-HJK" } }, { m: { L: ["lav:104"], C: ["gal:70"] }, back: 74 }, { d: 4 }, { m: { C: ["gal:70"] } }, { r: [59, 68], cls: "eco", p: 81, s: "ABC-DEFG-HJK", at: { 59: "ABC--HJK" } }, { r: [69, 72], cls: "eco", p: 81, s: "ABC-DEG-HJK", at: { 72: "AC-DEG-" } }, { d: 5 }, { m: { L: ["lav:110"], C: ["lav2:104", "gal:120"], R: ["lav:110"] } }],
+      { r: [30, 34], cls: "plus", p: 97, s: "AC-DEFG-HK", at: { 30: "-DEFG-", 31: "AC-DEFG-" } }, { w: 1 }, { r: [39, 46], cls: "eco", p: 81, s: "ABC-DEFG-HJK", at: { 39: "AC-DEFG-", 46: "-DEFG-HJK" } }, { m: { L: ["lav:104"], C: ["gal:70"] }, back: 74 }, { d: 4 }, { m: { C: ["gal:70"] } }, { r: [59, 68], cls: "eco", p: 81, s: "ABC-DEFG-HJK", at: { 59: "ABC--HJK" } }, { r: [69, 72], cls: "eco", p: 81, s: "ABC-DEG-HJK", at: { 72: "AC-DEG-" } }, { d: 5 }, { m: { L: ["lav:110"], C: ["gal:120", "lav2:104"], R: ["lav:110"] } }],
     runs: [["f", 1, 12, 1, "hand"], ["c", 15, 26, 2, "hand", 2], ["w", 30, 43, 5], ["e", 44, 63, 5], ["t", 64, 72, 5]],
   },
   // Singapore Airlines' 777-300ER, on which three maps agree seat by seat: one row of 4 in First, 48 in Business, 28 in Premium Economy and 184
@@ -117,6 +117,14 @@ export const CABINS = {
   },
 };
 // how far the sides have come in towards the tail, and half as wide as the aircraft is at x, from the middle to its skin
+// Where two would stand in one another at a galley, the second stands a step back from it, and has something to do that is not at the counter
+export function spaced(posts) {
+  const list = Object.values(posts), near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 40;
+  list.forEach((p, i) => { if (p.rot % 180 == 0 && list.slice(0, i).some((q) => q.rot == p.rot && near(p, q))) { p.x += p.rot ? 52 : -52; p.back = true; } });
+  // how far they can step to either side
+  for (const p of list) p.free = Math.max(0, Math.min(20, (Math.min(...list.filter((q) => q != p && Math.abs(q.x - p.x) < 40).map((q) => Math.abs(q.y - p.y)), 90) - 40) / 2));
+  return posts;
+}
 export const taperOf = (F) => (x) => { const [long, much] = F.tail, u = (x - F.LEN + long) / long; return u > 0 ? much * u ** 2.6 : 0; };
 export const halfOf = (F) => { const t = taperOf(F), h = F.W / 2 + 14, N = F.nose; return (x) => h * (x < N ? Math.max(0, 1 - ((N - x) / (N + 20)) ** 1.9) ** 0.75 : 1) - t(x); };
 
@@ -202,6 +210,7 @@ export function build(id) {
     const left = n % 2 == 0, deep = Math.floor(n / 2); jumps[c] = twin ? { x: d + (T.door == 1 ? 36 : -36), y: left ? W - 34 - deep * 37 - taper(d) : 34 + deep * 37 + taper(d), rot: T.door == 1 ? 180 : 0 } : { x: d + (T.door == 1 ? 26 : -24), y: left ? W - 30 : 30, rot: T.door == 1 ? 180 : 0 };
     return named(rows.find((r) => r.n >= T.r0)?.cls || "eco");
   });
+  spaced(posts);
   const two = twin ? D[1] : D.at(-1), half = rows[Math.floor(rows.length / 2)].x, board = doors.length > 1 ? ["1L", (twin ? 2 : doors.length) + "L"] : ["1L"];
   const span = (T) => { const same = team.filter((q) => q.a == T.a), i = same.findIndex((q) => q.r0 == T.r0), lo = i ? X(T.r0) - 60 : -1e9, after = same.find((q) => q.r0 > T.r1); return [lo, after ? X(after.r0) - 60 : 1e9]; };
   const L = {
