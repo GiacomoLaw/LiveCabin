@@ -117,12 +117,30 @@ export const CABINS = {
   },
 };
 // how far the sides have come in towards the tail, and half as wide as the aircraft is at x, from the middle to its skin
-// Where two would stand in one another at a galley, the second stands a step back from it, and has something to do that is not at the counter
-export function spaced(posts) {
-  const list = Object.values(posts), near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) < 40;
-  list.forEach((p, i) => { if (p.rot % 180 == 0 && list.slice(0, i).some((q) => q.rot == p.rot && near(p, q))) { p.x += p.rot ? 52 : -52; p.back = true; } });
-  // how far they can step to either side
-  for (const p of list) p.free = Math.max(0, Math.min(20, (Math.min(...list.filter((q) => q != p && Math.abs(q.x - p.x) < 40).map((q) => Math.abs(q.y - p.y)), 90) - 40) / 2));
+// Where the crew stand in the galleys: along the side of a galley that is open to the space by a door, at arm's length from the counter
+// and facing it, each at the nearest place that is free. A galley is [x, y, w, h]; open says which of its sides the counter is drawn on
+export function stations(posts, galleys, doors) {
+  const places = [], taken = [], pairs = [];
+  for (const g of galleys) {
+    const [x, y, w, h] = g, by = (v) => doors.some((d) => Math.abs(d - v) < 95) && !galleys.some((o) => o != g && v > o[0] - 12 && v < o[0] + o[2] + 12 && o[1] < y + h && o[1] + o[3] > y), n = Math.max(1, Math.floor((h + 8) / 46));
+    const sides = [[x - 27, 0], [x + w + 27, 180]].filter(([v]) => by(v)); g.open = sides.length ? sides[0][1] : 0;
+    for (const [v, rot] of sides) for (let k = 0; k < n; k++) places.push({ x: v, y: y + (h * (k + 0.5)) / n, rot, low: y + 18, high: y + h - 18 });
+  }
+  for (const id in posts) for (const q of places) pairs.push([Math.abs(posts[id].x - q.x) + Math.abs(posts[id].y - q.y) * 0.4, id, q]);
+  pairs.sort((a, b) => a[0] - b[0]);
+  const done = {};
+  for (const [, id, q] of pairs) if (!done[id] && !taken.some((o) => Math.hypot(o.x - q.x, o.y - q.y) < 45)) { taken.push(q); done[id] = q; }
+  for (const id in posts) if (done[id]) Object.assign(posts[id], done[id]); else posts[id].idle = true;
+  return ease(posts, galleys);
+}
+// how far each can step to either side, and whether there is room behind them to stand a trolley between them and the counter
+export function ease(posts, galleys = []) {
+  const list = Object.values(posts);
+  for (const p of list) {
+    const beside = Math.min(...list.filter((q) => q != p && Math.abs(q.x - p.x) < 44).map((q) => Math.abs(q.y - p.y)), 90), back = p.rot == 180 ? 1 : -1;
+    p.free = Math.max(0, Math.min(20, (beside - 42) / 2, ...(p.low ? [p.y - p.low, p.high - p.y] : [])));
+    p.deep = p.rot % 180 == 0 && !galleys.some(([x, y, w, h]) => p.x + back * 60 > x && p.x + back * 60 < x + w && p.y > y - 20 && p.y < y + h + 20) && !list.some((q) => q != p && (q.x - p.x) * back > 20 && (q.x - p.x) * back < 100 && Math.abs(q.y - p.y) < 62);
+  }
   return posts;
 }
 export const taperOf = (F) => (x) => { const [long, much] = F.tail, u = (x - F.LEN + long) / long; return u > 0 ? much * u ** 2.6 : 0; };
@@ -210,7 +228,7 @@ export function build(id) {
     const left = n % 2 == 0, deep = Math.floor(n / 2); jumps[c] = twin ? { x: d + (T.door == 1 ? 36 : -36), y: left ? W - 34 - deep * 37 - taper(d) : 34 + deep * 37 + taper(d), rot: T.door == 1 ? 180 : 0 } : { x: d + (T.door == 1 ? 26 : -24), y: left ? W - 30 : 30, rot: T.door == 1 ? 180 : 0 };
     return named(rows.find((r) => r.n >= T.r0)?.cls || "eco");
   });
-  spaced(posts);
+  stations(posts, boxes.filter((b) => b[0] == "gal").map((b) => (b.at = b.slice(1))), D);
   const two = twin ? D[1] : D.at(-1), half = rows[Math.floor(rows.length / 2)].x, board = doors.length > 1 ? ["1L", (twin ? 2 : doors.length) + "L"] : ["1L"];
   const span = (T) => { const same = team.filter((q) => q.a == T.a), i = same.findIndex((q) => q.r0 == T.r0), lo = i ? X(T.r0) - 60 : -1e9, after = same.find((q) => q.r0 > T.r1); return [lo, after ? X(after.r0) - 60 : 1e9]; };
   const L = {

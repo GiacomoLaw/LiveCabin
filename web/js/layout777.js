@@ -1,6 +1,6 @@
 // British Airways' 777s from its seat maps, in centimetres like the others: 590 wide with two aisles, x from the nose. Both have the same
 // parts, further apart in the longer one: First, Club Suites that face half sideways with a door to each, World Traveller Plus, World Traveller
-import { spaced } from "./fleet.js";
+import { stations } from "./fleet.js";
 const W = 590, MID = 295, between = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const PLAN = {
   // 8 in First, 76 in Club, 40 in World Traveller Plus and 132 in World Traveller, with nine toilets and five doors a side
@@ -51,7 +51,8 @@ export function b777(id, kind) {
 
   const posts = {}, jumps = {}, put = (o, list) => list.slice(0, P.crew).forEach(([x, y, rot], i) => (o["cc" + (i + 1)] = { x, y, rot })), g2 = D[1], end = D.at(-1), wt = D.at(-2);
   put(posts, [[596, 220, 180], [596, 266, 180], [g2 - 25, 335, 180], [g2 - 25, 255, 180], [g2 + 27, 335, 0], [g2 + 27, 255, 0], [end - 2, 330, 180], [end - 2, 260, 180], ...[398, 357, 234, 193, 316, 275].map((y) => [end + 38, y, 0])]);
-  spaced(posts);
+  const galleys = [[451, 60, 104, 128], [451, 190, 74, 92], [662, 236, 40, 118], ...P.galleys.map((g) => g.slice(0, 4)), [P.lavs.aft - 6, 346, 236, 90], [P.lavs.aft - 6, 154, 236, 90]];
+  stations(posts, galleys, D);
   put(jumps, [[712, 545, 180], [712, 45, 180], [g2 - 82, 560, 0], [g2 - 82, 30, 0], [wt - 62, 560, 0], [wt - 62, 30, 0], [end - 66, 530, 0], [end - 66, 60, 0], [end - 66, 488, 0], [end - 66, 102, 0], ...(D.length > 4 ? [[D[2] - 78, 560, 0], [D[2] - 78, 30, 0], [D[2] + 84, 560, 180], [D[2] + 84, 30, 180]] : [[712, 508, 180], [712, 82, 180]])]);
   if (kind == "b772") { jumps.cc3 = { x: g2 - 48, y: 560, rot: 0 }; jumps.cc4 = { x: g2 - 48, y: 30, rot: 0 }; }
   // (the trolleys all come from the galleys in the tail, and work their way back to them)
@@ -61,7 +62,7 @@ export function b777(id, kind) {
   return {
     id, aircraft: kind, name: P.name, W, LEN, lane: 22, aisles: 2, ay, turns: turn, cross: P.cross, bounds: { x0: -30, x1: LEN + 640, y0: -34, y1: W + 34 }, smoking: false, view: [-60, -34, LEN + 740, W + 68], wing: P.wing, finest: 1.8, suites: true, fit: P, pilots: [[285, 352], [285, 238]],
     end: end - 60, rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: Q.club[1], front: 2, lavs,
-    doors: D.flatMap((x, i) => { const k = taper(LEN, x); return [{ id: i + 1 + "L", x, y: W - k, w: 107, in: k }, { id: i + 1 + "R", x, y: 0, w: 107, in: k }]; }), posts, jumps, firstX: rows[0].x, lastX: rows.at(-1).x,
+    doors: D.flatMap((x, i) => { const k = taper(LEN, x); return [{ id: i + 1 + "L", x, y: W - k, w: 107, in: k }, { id: i + 1 + "R", x, y: 0, w: 107, in: k }]; }), posts, galleys, jumps, firstX: rows[0].x, lastX: rows.at(-1).x,
     board: ["1L", "2L"], second: (x) => x > g2,
     banks: { fwd: { x: 505, spot: (i) => [690 + i * 46, 435], rot: 180 }, mid: { x: V.mid + 52, spot: (i) => [V.mid + 142 + i * 46, 435], rot: 180 }, door: { x: V.door + 52, spot: (i) => [V.door - 24 - i * 46, 435], rot: 0 }, aft: { x: V.aft + 50, spot: (i) => [end - 28 - i * 46, 413.5], rot: 0 } },
     bankOf: (s) => (s.cls == "first" ? ["fwd"] : s.cls == "biz" ? ["mid"] : s.cls == "plus" ? ["door"] : s.x < first + 420 ? ["door", "aft"] : ["aft", "door"]),

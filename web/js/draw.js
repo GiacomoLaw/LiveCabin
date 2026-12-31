@@ -17,7 +17,7 @@ const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect
 // ---------- pictures ----------
 // Pictures of people and things together take up no more than this, and go when they have not been shown for longest. The whole aircraft is
 // kept only at the size it is being shown.
-const kept = new Map(), MOST = 34e6, shown = new Set();
+const STAYS = /^(back |bed\||duvet\|)/, kept = new Map(), MOST = 34e6, shown = new Set();
 let held = 0, tidied = 0;
 export const memory = () => ({ pictures: [...kept.values()].filter((x) => x.img && !x.big).length, held: Math.round(held / 1e6), aircraft: [...kept.values()].filter((x) => x.img && x.big).reduce((a, x) => a + (x.img.width * x.img.height * 4) / 1e6, 0), strips: [...shown].map((s) => (s.strips.length * 384 * s.high * 8) / 1e6) });
 function tidy() {
@@ -27,12 +27,12 @@ function tidy() {
   // (what is left over from making them is a great deal, which the browser does not see as such: the app lets the page clear it away)
   if (globalThis.gc && !making && !queue.length && made && now - swept > (made > 25 ? 3500 : now - lately > 2500 ? 8000 : 30000)) { made = 0; swept = now; globalThis.gc({ type: "major", execution: "async" }); }
   for (const [k, x] of kept) if (x.big && x.img && now - x.at > 2500) { x.img.close?.(); kept.delete(k); }
-  // (never one that is part of what is on the screen)
+  // (never one that is part of what is on the screen, nor the backs and beds of those lying down: without theirs the seat would come up again)
   const used = new Set(), sizes = new Set(); for (const s of shown) { sizes.add(s.now); for (const m of s.men?.values() || []) used.add(m.f.img); }
   // those of a size nothing is shown at any more
   for (const [k, x] of kept) if (x.img && !x.big && !sizes.has(x.px) && !used.has(x.img) && now - x.at > 4000) { held -= x.size; x.img.close?.(); kept.delete(k); }
   if (held < MOST) return;
-  for (const [k, x] of [...kept].filter(([, x]) => x.img && !x.big && !used.has(x.img)).sort((a, b) => a[1].used - b[1].used)) {
+  for (const [k, x] of [...kept].filter(([k, x]) => x.img && !x.big && !used.has(x.img) && !STAYS.test(k) && now - x.at > 2000).sort((a, b) => a[1].used - b[1].used)) {
     if (held < MOST * 0.75) break;
     held -= x.size; x.img.close?.(); kept.delete(k);
   }
@@ -100,7 +100,7 @@ const PLATE = (y, f) => `<circle cx="29" cy="${y}" r="7.200" class="cv-plate"/>$
   // what is in front of whoever is at work in a galley: an open oven with the trays in it, a trolley being filled, or a row of glasses
   AT_WORK = { oven: '<rect x="20" y="-19" width="26" height="38" rx="3" fill="#20252d" stroke="#0008"/><rect x="23" y="-16" width="20" height="32" rx="2" fill="#ff9c3f" opacity=".38"/><path d="M24 -10H42M24 -2H42M24 6H42M24 13H42" stroke="#d8dde3" stroke-width="3.500"/><rect x="13" y="-19" width="7" height="38" rx="2" fill="#aab2bd" stroke="#0005"/>', trolley: '<rect x="20" y="-17" width="30" height="34" rx="4" fill="#c3cad2" stroke="#0007"/><rect x="24" y="-13" width="22" height="26" rx="2" fill="#7f8893"/><path d="M26 -8H44M26 -1H44M26 6H44" stroke="#eef1f4" stroke-width="4"/>', glasses: '<rect x="20" y="-20" width="20" height="40" rx="2" fill="#cfd5dc" stroke="#0004"/>' + [-14, -5, 4, 13].flatMap((y) => [26, 34].map((x) => `<circle cx="${x}" cy="${y}" r="3.500" class="cv-glassful"/>`)).join("") },
   HOLDS = { linen: '<rect x="19" y="-13" width="17" height="26" rx="2" fill="#fbfaf6" stroke="#0004"/><path d="M27.500 -13V13M19 0H36" stroke="#0002"/>', plates: PLATE(-8, FOOD(-8)) + PLATE(8, FOOD(8)), empty: '<rect x="18" y="-14" width="20" height="28" rx="3" fill="#aab2bd" stroke="#0005"/>' + PLATE(-5, "") + '<circle cx="31" cy="9" r="3.200" class="cv-glassful"/>', glasses: `<rect x="18" y="-14" width="19" height="28" rx="3" fill="#cfd5dc" stroke="#0005"/>${[[23, -8], [32, -6], [24, 2], [32, 8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.400" class="cv-glassful"/>`).join("")}` },
-  LAID = '<rect x="20" y="-19" width="24" height="38" rx="1.500" fill="#fbfaf6"/><path d="M31 -13V-6M34 -13V-6M31 6V13M35 6V13" stroke="#9aa3ad" stroke-width="1.500" stroke-linecap="round"/><rect x="24" y="-3.500" width="4" height="7" rx="1" fill="#d9d2c3"/><circle cx="39.500" cy="-13" r="3" class="cv-glassful"/>';
+  LAID = '<rect x="23" y="-19" width="21" height="38" rx="1.500" fill="#fbfaf6"/><path d="M31 -13V-6M34 -13V-6M31 6V13M35 6V13" stroke="#9aa3ad" stroke-width="1.500" stroke-linecap="round"/><rect x="24" y="-3.500" width="4" height="7" rx="1" fill="#d9d2c3"/><circle cx="39.500" cy="-13" r="3" class="cv-glassful"/>';
 const working = (p) => (!p.crew || p.cart || p.path?.length || p.item != "galley" ? "" : /oven/.test(p.act) ? "oven" : /oading the trolley|trolley ready/.test(p.act) ? "trolley" : /^(Filling the jugs|Pouring|Getting the glasses)/.test(p.act) ? "glasses" : "");
 function pose(p) {
   if (p.crew) {
@@ -137,7 +137,7 @@ function pose(p) {
   return ["seat", SEATED[p.k] || "belted"];
 }
 const TABLED = ["laptop", "crossword", "sudoku", "journal", "papers", "stickers", "draw", "eat", "eatgreens", "snack"];
-const TABLE = '<rect x="17" y="-22" width="30" height="44" rx="4" class="cv-under"/><rect x="19" y="-20" width="26" height="40" rx="3" class="cv-table"/><path class="cv-joint" d="M21 0H43"/>',
+const TABLE = '<rect x="20" y="-21.500" width="27" height="43" rx="4" class="cv-under"/><rect x="22" y="-20" width="23" height="40" rx="3" class="cv-table"/><path class="cv-joint" d="M24 0H43"/>',
   VEST = '<path d="M-9 -13H8M-9 13H8" stroke="#eef58a" stroke-width="4.500" stroke-linecap="round" fill="none"/>', HAT = '<circle cx="-1" r="11" fill="#f4f1ea" stroke="#0003"/><path d="M8 -7Q15 0 8 7Z" fill="#f4f1ea" stroke="#0003"/>',
   SCARF = (p) => `${p.batik ? '<path d="M-9 -15q3 3 0 6M-3 -18q3 3 0 6M-10 9q3 3 0 6M-3 12q3 3 0 6M-13 -4q3 4 0 8" stroke="#f3e2b0" stroke-opacity=".75" stroke-width="1.800" fill="none" stroke-linecap="round"/>' : ""}${p.trim ? `<path d="M-11 -17H4M-11 17H4" stroke="${p.trim}" stroke-width="1.800" stroke-linecap="round"/>` : ""}<path d="M2 -14.500L12.500 -9L6 -4H13L16.500 0L13 4H6L12.500 9L2 14.500L-1 10V-10Z" fill="${p.scarf || "#c9463d"}" stroke="#0004" stroke-width=".7"/>`;
 // amount is how far through its little movement it is: 0 to 1, or from one foot ahead to the other, -1 to 1, for whoever walks
@@ -183,9 +183,9 @@ function face(p, t, px, close) {
   if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
   return { img, at };
 }
-function person(c, p, t, px, close, { img, at } = face(p, t, px, close), rot = p.crew && !p.name ? p.rot : facing(p, t).rot) {
+function person(c, p, t, px, close, { img, at } = face(p, t, px, close), rot = p.crew && !p.name ? p.rot : facing(p, t).rot, tilt = p.tilt || 0) {
   c.save();
-  c.translate(p.x + (at[0] == "seat" && !p.crew ? -3 + (p.tilt || 0) * 7 : 0), p.y);
+  c.translate(p.x + (at[0] == "seat" && !p.crew ? -3 + tilt * 7 : 0), p.y);
   c.rotate((rot * Math.PI) / 180);
   c.scale(0.9, 0.9);
   if (img) put(c, img, PLACE);
@@ -358,13 +358,14 @@ function seats(still, S, L, t, seen, calm) {
   still.seated = t;
   const { men, px, close } = still, again = [];
   let few = 24;
+  const backOf = (o) => picture(`back ${L.built || L.aircraft == "b747" || L.dye ? L.id : L.kin || L.aircraft} ${o.cls}|${px}`, () => (L.built ? backBuilt(L, o) : L.suites ? seatBack777(o.cls) : L.aircraft == "b747" ? seatBack747(o.cls != "eco", clothOf(o)) : L.dye ? dye(L.dye[o.cls == "biz" ? "biz" : "eco"], seatBack(o.cls == "biz")) : seatBack(o.cls == "biz")), BACK, px);
   // (beds are only there once their pictures are)
   const made = (L.suites || L.beds) && Boolean(picture(`bed|${px}`, bed, BED, px) && picture(`duvet|${px}`, duvet, BED, px)), flat = (p) => made && (p.k == "sleep" || p.k == "bed") && p.tilt > 0;
   for (const p of S.people) {
     const was = men.get(p.id), on = p.st == "seat" && !p.hidden && p.x > still.x0 - 60 && p.x < still.x1 + 60 && t - facing(p, t).since > SETTLE;
     if (!on) { if (was) { men.delete(p.id); again.push(was); } continue; }
     if (was && was.p == p && !(was.f.img && !was.f.img.width) && (few <= 0 || !seen(p.x))) continue;
-    const f = face(p, t, px, close), tilt = p.tilt || 0;
+    const f = face(p, t, px, close), o = L.byId[p.seat], tilt = p.tilt > 0 && !o.suite && !backOf(o) ? 0 : p.tilt || 0;
     if (was && was.f.img == f.img && was.tilt == tilt && was.p == p && was.flat == flat(p)) continue;
     if (was) few--;
     const now = { p, f, tilt, flat: flat(p), x: p.x, y: p.y };
@@ -373,12 +374,15 @@ function seats(still, S, L, t, seen, calm) {
   if (!again.length) return;
   const all = [...men.values()].sort((a, b) => a.x - b.x || a.y - b.y), near = (a, b) => { const w = a.flat || b.flat; return Math.abs(a.x - b.x) < (w ? 215 : 135) && Math.abs(a.y - b.y) < (w ? 165 : 90); };
   const those = (c, list) => {
-    // the backs of seats that are reclined, a little further aft, with whoever is in them
-    for (const { p, tilt } of list) if (tilt > 0) { const o = L.byId[p.seat], biz = o.cls == "biz";
-      // a suite's seat goes flat
-      if (o.suite) { if (p.k == "sleep" || p.k == "bed") turned(c, p, picture(`bed|${px}`, bed, BED, px), BED, o.slim); continue; }
-      const img = picture(`back ${L.built || L.aircraft == "b747" || L.dye ? L.id : L.kin || L.aircraft} ${o.cls}|${px}`, () => (L.built ? backBuilt(L, o) : L.suites ? seatBack777(o.cls) : L.aircraft == "b747" ? seatBack747(o.cls != "eco", clothOf(o)) : L.dye ? dye(L.dye[biz ? "biz" : "eco"], seatBack(biz)) : seatBack(biz)), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
-    for (const { p, f, tilt } of list) { person(c, p, t, px, close, f, p.rot); if (tilt > 0 && p.k == "sleep" && L.byId[p.seat].suite) turned(c, p, picture(`duvet|${px}`, duvet, BED, px), BED, L.byId[p.seat].slim); }
+    // (a suite's seat goes flat)
+    for (const { p, tilt } of list) if (tilt > 0 && L.byId[p.seat].suite && (p.k == "sleep" || p.k == "bed")) turned(c, p, picture(`bed|${px}`, bed, BED, px), BED, L.byId[p.seat].slim);
+    // From the tail forward, so that a back that is reclined, a little further aft, goes over the table of whoever sits behind it
+    for (let i = list.length - 1; i >= 0; i--) {
+      const { p, f, tilt } = list[i], o = L.byId[p.seat], img = tilt > 0 && !o.suite && backOf(o);
+      if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); }
+      person(c, p, t, px, close, f, p.rot, tilt);
+      if (tilt > 0 && p.k == "sleep" && o.suite) turned(c, p, picture(`duvet|${px}`, duvet, BED, px), BED, o.slim);
+    }
   };
   if (again.length > 40) return still.redo([still.x0, still.y0, still.x1, still.y1], (c) => those(c, all));
   for (const a of again) { const around = a.flat ? WIDE : AROUND, list = all.filter((b) => near(a, b)); still.redo([a.x - around[0], a.y - around[1], a.x + around[2], a.y + around[3]], (c) => those(c, list)); }
@@ -430,7 +434,7 @@ function upstairs(c, S, L, { t, px, close, picked, lod }) {
   if (near && up.includes(near)) at(near, () => chosen(c, near.x, near.y, t));
   for (const l of L.lavs) if (above(l.x)) at(l, () => { c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = S.lavs[l.id] ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, 4, 0, TAU); c.fill(); });
   for (const k of S.carts) if (above(k.x) && k.x != k.home) at(k, () => pushed(c, L, k, px));
-  for (const p of [...up].sort((a, b) => (a.st == "seat") < (b.st == "seat") ? 1 : -1)) at(p, () => {
+  for (const p of [...up].sort((a, b) => (b.st == "seat") - (a.st == "seat") || b.x - a.x)) at(p, () => {
     const o = !p.crew && p.st == "seat" && p.tilt > 0 && L.byId[p.seat], img = o && picture(`back ${L.id} ${o.cls}|${px}`, () => seatBack747(true, clothOf(o)), BACK, px);
     if (img) { c.save(); c.translate(p.x + p.tilt * 10, p.y); put(c, img, BACK); c.restore(); }
     if (p.st != "seat") luggage(c, p, px);

@@ -29,16 +29,16 @@ export function babySeat(p, amount) {
     ${asleep ? '<path class="cv-lids" d="M3 -4.600q1.700 1.400 0 2.800M3 1.800q1.700 1.400 0 2.800"/>' : cries ? '<ellipse cx="5.500" rx="1.800" ry="2.600" fill="#7c2f34"/><path d="M2 -5L3.500 -2.500M2 5L3.500 2.500" stroke="#3a2a22" stroke-width="1.100"/><circle cx="4.500" cy="-5" r="1.200" fill="#8ec9ee"/><circle cx="4.500" cy="5" r="1.200" fill="#8ec9ee"/>' : `<circle cx="3.200" cy="-3.300" r="1" fill="#2a211c"/><circle cx="3.200" cy="3.300" r="1" fill="#2a211c"/>${n % 2 && !fed ? `<circle cx="7.300" r="2.500" fill="${BRIGHT[(n + 3) % 8]}" stroke="#0004" stroke-width=".6"/>` : ""}`}</g>${asleep ? ZZZ : ""}`;
 }
 // The figure of a grown-up made into a child of this age: smaller, with a bigger head for it, shorter legs, and clothes of their own.
-// legs and top are its two parts, table what is between them. Whoever stands is only made smaller
+// legs and top are its two parts, table what is between them: that is as big as anybody's, and they sit forward to reach it. Whoever stands is only made smaller
 export function grow(p, seated, legs, table, top) {
-  const k = stage(p), n = num(p), [body, head, leg] = BUILD[k], wear = LEGS[n % 4], small = k < 4, back = seated ? (table ? 0 : -18 * (1 - body)) : 0, i = top.indexOf("#H"), at = i < 0 ? -1 : Math.max(...[...top.slice(0, i).matchAll(/translate\(-?\d+ 0\) rotate\(/g)].map((m) => m.index), -1);
+  const k = stage(p), n = num(p), [body, head, leg] = BUILD[k], wear = LEGS[n % 4], small = k < 4, back = seated ? (table ? 21 * (1 - body) : -18 * (1 - body)) : 0, i = top.indexOf("#H"), at = i < 0 ? -1 : Math.max(...[...top.slice(0, i).matchAll(/translate\(-?\d+ 0\) rotate\(/g)].map((m) => m.index), -1);
   if (at >= 0) top = top.slice(0, at) + top.slice(at).replace(/^(translate\(-?\d+ 0\)) /, `$1 scale(${(head / body).toFixed(3)}) `);
   // what they wear, over the shoulders and under the arms
   top = top.replace(/(<ellipse(?: cx="(-?[\d.]+)")?[^>]*class="cv-round"\/>)/, (m, all, cx = 0) => all + `<g transform="translate(${+cx + 10} 0)">${k <= 2 ? `<path d="M-19 -9H-2M-19 9H-2" stroke="${wear}" stroke-width="5.500"/><rect x="-5" y="-12" width="8" height="24" rx="3" fill="${wear}"/><circle cx="-3" cy="-9" r="1.700" fill="#f0d98a"/><circle cx="-3" cy="9" r="1.700" fill="#f0d98a"/>` : k == 3 ? '<path d="M-16 -17V17M-9 -20V20M-2 -16V16" stroke="#fff" stroke-opacity=".5" stroke-width="3.200"/>' : k == 4 ? '<ellipse cx="-17" rx="7" ry="13" fill="#0000003a" stroke="#0005" stroke-width=".8"/>' : ""}</g>`);
   if (p.long && small) top = top.replace("[long]", (n % 2 ? [[-3, -12.5], [-3, 12.5]] : [[-14, 0]]).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n % 2 ? 4.6 : 5.4}" fill="#H" stroke="#0003" stroke-width=".7"/><circle cx="${x + (n % 2 ? 0.8 : 3.5)}" cy="${y * 0.76}" r="1.900" fill="${BRIGHT[(n + 4) % 8]}"/>`).join(""));
   if (seated) legs = `<g transform="translate(-10 0) scale(${leg} 1) translate(10 0)">${small ? legs.replaceAll('class="cv-leg"', `fill="${wear}"`) : legs}${small ? [-8.5, 8.5].map((y) => `<ellipse cx="31" cy="${y}" rx="5.500" ry="6" fill="${SHOES[n % 4]}" stroke="#0005" stroke-width="1"/>`).join("") : ""}</g>`;
   const g = (x) => `<g transform="translate(${back.toFixed(1)} 0) scale(${body})">${x}</g>`;
-  return g(legs) + (table ? `<g transform="translate(${(-23 * (1 - body)).toFixed(1)} 0)">${table}</g>` : "") + g(top) + (hugs(p) ? RABBIT : "");
+  return g(legs) + table + g(top) + (hugs(p) ? RABBIT : "");
 }
 // one with no seat of their own: in the arms while small, and later sitting up on the lap
 export const lapLook = (p) => `lap ${p.lap.months < 9 ? 1 : 2} ${p.skin} ${p.hair} ${p.lap.months % 4} ${p.cry > 0 ? 1 : 0}`;

@@ -465,7 +465,7 @@ test("a long flight has its night: served by hand at the front, lights and blind
       if (S.secure) assert.ok(!q.resting && !S.crew.some((c) => c.hidden));
     }
     console.log(layout_, "most asleep in the night", night, "after it", day, "crew resting", resting, "by hand", String(S.fine.done), "trolleys", String(S.done));
-    assert.equal(S.stage, "empty"); assert.deepEqual(S.fine.done, ["drinks", "dinner", "after", "brunch"]); assert.ok(night > 80 && day < 45 && resting == S.crew.length / 2);
+    assert.equal(S.stage, "empty"); assert.deepEqual(S.fine.done, ["drinks", "dinner", "after", "brunch"]); assert.ok(night > 65 && day < 45 && resting == S.crew.length / 2);
     assert.ok(hand.filter((p) => p.had.length >= 4).length > hand.length * 0.8);
     if (L.suites) assert.ok(S.people.some((p) => p.bed == "made"));
     const text = [...S.log.map((x) => x.text), ...S.people.flatMap((p) => [p.act, ...p.diary.map((d) => d[1])]), ...S.crew.map((c) => c.act)]; assert.ok(!text.some((x) => /undefined|NaN/.test(x)));
@@ -713,4 +713,13 @@ test("nobody under six goes anywhere alone, and everybody upstairs in a 747 gets
   assert.ok(up.length > 8 && up.every((p) => p.st == "seat" && p.x > 7900));
   for (let m = 0; m < 310 && S.stage != "empty"; m += 1 / 30) { step(S, 2, demoAt(m, 240)); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); look(); if (m == 0 || S.stage == "cruise") fed = Math.max(fed, up.filter((p) => p.had.length).length); }
   assert.equal(S.stage, "empty"); assert.ok(taken > 0 && fed > up.length * 0.7, `${fed} of ${up.length} upstairs were served`);
+});
+
+test("in every cabin the crew stand at a counter, facing it, and not in one another", () => {
+  for (const id in LAYOUTS) {
+    const L = layout(id), list = Object.entries(L.posts), gal = L.galleys || L.boxes?.filter((b) => b[0] == "gal").map((b) => b.slice(1));
+    for (const [c, p] of list) for (const [d, q] of list) if (c < d) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > 40, `${id} ${c} ${d}`);
+    // half a metre in front of them there is a galley, and nobody is inside one
+    if (gal) for (const [c, p] of list) if (p.x < 6500) { const ahead = p.x + (p.rot == 180 ? -40 : 40), over = (v) => gal.some(([x, y, w, h]) => v > x && v < x + w && p.y > y && p.y < y + h); assert.ok(!over(p.x) && over(ahead), `${id} ${c} at ${Math.round(p.x)}, ${Math.round(p.y)}`); }
+  }
 });

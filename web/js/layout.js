@@ -3,7 +3,7 @@
 // Every layout has a toilet and a galley ahead of the forward doors with a cupboard and a second galley behind them. At the back there are
 // two kinds: "flex", with the toilets and the galley all behind the aft doors, and "classic", with a toilet on each side ahead of them and a
 // galley right across behind.
-import { build, CABINS, spaced } from "./fleet.js";
+import { build, CABINS, ease, stations } from "./fleet.js";
 import { b777 } from "./layout777.js";
 export const LEN = 2751, W = 370, AISLE = 185;
 const SIX = { A: 337, B: 287, C: 237, D: 133, E: 83, F: 33 }, FOUR = { A: 322, C: 259, D: 111, F: 48 };
@@ -111,7 +111,7 @@ function a320(id) {
       ...mids.flatMap((x, i) => [{ id: i + 2 + "L", x, y: W, w: 76 }, { id: i + 2 + "R", x, y: 0, w: 76 }]), { id: "4L", x: 2526 + more, y: W, w: 82 }, { id: "4R", x: 2526 + more, y: 0, w: 82 },
     ],
     // where each works in the galley: two by the forward doors, two at the aft one
-    posts: spaced({ cc1: { x: 166, y: 74, rot: 0 }, cc2: { x: 52, y: 140, rot: 270 }, ...back.posts, ...(five ? { cc5: { x: (classic ? 2604 : 2584) + more, y: classic ? 185 : 70, rot: 0 } } : {}) }),
+    posts: ease({ cc1: { x: 166, y: 74, rot: 0 }, cc2: { x: 52, y: 140, rot: 270 }, ...back.posts, ...(five ? Object.fromEntries([["cc3", classic ? 236 : 126], ["cc4", classic ? 134 : 34], ["cc5", classic ? 185 : 80]].map(([k, y]) => [k, { x: (classic ? 2604 : 2584) + more, y, rot: 0 }])) : {}) }),
     // and where they sit for takeoff and landing
     jumps: { cc1: { x: 110, y: 330, rot: 0 }, cc2: { x: 110, y: 288, rot: 0 }, ...back.jumps, ...(five ? { cc5: { x: mids[0] + 26, y: 334, rot: 180 } } : {}) },
     firstX: rows[0].x, lastX: rows[rows.length - 1].x,
@@ -201,14 +201,15 @@ function b747(id, smoking) {
   [[948, 340, 0], [948, 270, 0], [1752, 330, 180], [1752, 280, 180], [1790, 305, 0], [3060, 305, 180], [4058, 330, 0], [4058, 280, 0], [4030, 360, 0], [4030, 250, 0], [1752, 230, 180], [948, 305, 0]].forEach((p, i) => put(posts, "cc" + (i + 1), ...p));
   [[868, 556, 0], [868, 54, 0], [1688, 568, 0], [1688, 42, 0], [2952, 568, 0], [2952, 42, 0], [3995, 570, 0], [3995, 40, 0], [5352, 520, 0], [5352, 90, 0], [1816, 568, 180], [1816, 42, 180]].forEach((p, i) => put(jumps, "cc" + (i + 1), ...p));
   if (plain) { put(posts, "cc13", ABOVE + 908, 214, 180); put(jumps, "cc13", ABOVE + 1402, 238, 180); }
-  spaced(posts);
+  const galleys = [[984, 215, 112, 180], [984, 16, 82, 104], [1836, 200, 124, 212], [3905, 212, 76, 186], [4096, 212, 210, 186]], { cc13, ...main } = posts;
+  stations(main, galleys, D); if (cc13) ease({ cc13 });
   const rowsAt = (a, from, to) => rows.filter((r) => r.n >= from && r.n <= to && seats.some((s) => s.row == r.n && s.a == a)).map((r) => r.n), X = (n) => rows.find((r) => r.n == n).x - 29;
   const who = jal ? [["Purser", "First", 0, 1, 8, 1], ["Cabin crew", "First", 1, 1, 8, 5], ["Cabin crew", "Business", 0, 10, 18, 10], ["Cabin crew", "Business", 1, 10, 18, 10], ["Cabin crew", "aft Business", 0, 19, 23, 19], ["Cabin crew", "aft Business", 1, 19, 23, 19], ["Cabin crew", "Economy", 0, 41, 47, 42], ["Cabin crew", "Economy", 1, 41, 47, 42], ["Cabin crew", "Economy", 0, 47, 53, 48], ["Cabin crew", "Economy", 1, 47, 53, 48], ["Cabin crew", "Business", 0, 10, 18, 15], ["Cabin crew", "Business", 1, 10, 18, 15]] : std ? [["Purser", "First", 0, 1, 7, 1], ["Cabin crew", "First", 1, 1, 7, 5], ["Cabin crew", "Business", 0, 10, 16, 10], ["Cabin crew", "Business", 1, 10, 16, 10], ["Cabin crew", "forward Economy", 0, 20, 36, 27], ["Cabin crew", "forward Economy", 1, 20, 36, 27], ["Cabin crew", "aft Economy", 0, 37, 44, 38], ["Cabin crew", "aft Economy", 1, 37, 44, 38], ["Cabin crew", "aft Economy", 0, 45, 53, 47], ["Cabin crew", "aft Economy", 1, 45, 53, 47], ["Cabin crew", "Business", 0, 10, 16, 14], ["Cabin crew", "Business", 1, 10, 16, 14]] : [["Purser", "First", 0, 1, 7, 1], ["Cabin crew", "First", 1, 1, 7, 5], ["Cabin crew", "Business", 0, 15, 25, 15], ["Cabin crew", "Business", 1, 15, 25, 15], ["Cabin crew", "forward Economy", 0, 27, 36, 27], ["Cabin crew", "forward Economy", 1, 27, 36, 27], ["Cabin crew", "aft Economy", 0, 37, 44, 38], ["Cabin crew", "aft Economy", 1, 41, 46, 41], ["Cabin crew", "aft Economy", 0, 45, 53, 47], ["Cabin crew", "aft Economy", 1, 47, 53, 47], ["Cabin crew", "Business", 0, 18, 25, 20], ["Cabin crew", "lounge and bar", 1, 1, 7, 20]];
   if (plain) who.push(["Cabin crew", "upper deck", 0, 81, 84, 82]);
   const L = {
     id, aircraft: "b747", name: "Boeing 747-200", W, LEN, lane: 22, aisles: 2, ay, bend: 800, turns: AT.map((q) => q[0]), nose, cross: D.slice(0, 4), bounds: { x0: 60, x1: LEN + 570, y0: -34, y1: W + 34 }, smoking, view: [50, -34, 6270, 678], wing: [1900, 2080, 2680, 3240, 3420, 640], finest: 1.8,
     end: 5500, rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: jal ? 23 : std ? 16 : 7, front: jal ? 8 : 7, lavs,
-    doors: D.flatMap((x, i) => [{ id: i + 1 + "L", x, y: W, w: 107 }, { id: i + 1 + "R", x, y: 0, w: 107 }]), posts, jumps, firstX: rows[0].x, lastX,
+    doors: D.flatMap((x, i) => [{ id: i + 1 + "L", x, y: W, w: 107 }, { id: i + 1 + "R", x, y: 0, w: 107 }]), posts, galleys, jumps, firstX: rows[0].x, lastX,
     board: ["1L", "2L"], second: (x) => x > 1720 && !above(x),
     banks: { fwd: { x: 1024, spot: (i) => [1190 + i * 46, 445], rot: 180 }, mid: { x: 2982, spot: (i) => [2900 - i * 46, 447], rot: 0 }, aft: { x: 5566, spot: (i) => [5484 - i * 46, 185], rot: 0 }, ...(plain ? { up: { x: ABOVE + 840, spot: (i) => [ABOVE + 936 + i * 46, 305], rot: 180 } } : {}) },
     bankOf: (s) => (above(s.x) ? ["up"] : s.x < 1700 ? ["fwd"] : s.cls == "biz" || s.x < 4000 ? ["mid"] : ["aft", "mid"]),

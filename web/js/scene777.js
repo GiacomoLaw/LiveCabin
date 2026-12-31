@@ -52,8 +52,8 @@ export function deck777(L) {
     ${middle}${suites.map((s) => `<use href="#${s.cls == "first" ? "sf" : "sc"}" transform="translate(${s.x} ${s.y.toFixed(1)}) rotate(${s.rot}) scale(1 ${s.rot < 180 ? 1 : -1})"/>`).join("")}
     ${plain.map((s) => under(s.x - 18, s.y - 22, 52, 44, 8)).join("")}<g transform="rotate(180)">${plain.map((s) => `<use href="#s${s.cls}" x="${-s.x}" y="${-s.y.toFixed(1)}"/>`).join("")}</g>
     ${L.rows.map((r) => [0, 1].filter((a) => L.seats.some((s) => s.row == r.n && s.a == a)).map((a) => `<text x="${r.x + 2}" y="${(L.ay(a, r.x) + 1).toFixed(0)}" style="font:600 13px Archivo,system-ui,sans-serif;fill:#ffffff5c;text-anchor:middle;dominant-baseline:middle">${r.n}</text>`).join("")).join("")}
-    ${parts}${galley(451, 60, 104, 128)}${galley(451, 190, 74, 92)}${galley(662, 236, 40, 118)}${closet(704, 215, 48, 160)}${P.galleys.map((g) => galley(...g)).join("")}${P.closets.map((g) => closet(...g)).join("")}
-    ${galley(L.fit.lavs.aft - 6, 346, 236, 90)}${galley(L.fit.lavs.aft - 6, 154, 236, 90)}
+    ${parts}${L.galleys.map((g) => galley(...g, g.open == 180)).join("")}${closet(704, 215, 48, 160)}${P.closets.map((g) => closet(...g)).join("")}
+    
     ${L.lavs.map((l) => (l.ahead ? `<g transform="translate(${2 * l.x + l.w} 0) scale(-1 1)">${lavatory(l)}</g>` : lavatory(l))).join("")}${Object.values(L.jumps).map(crewSeat).join("")}`;
 }
 

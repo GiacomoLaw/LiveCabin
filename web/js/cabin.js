@@ -759,13 +759,17 @@ export function nextService(S, env) {
   if (env.total > 280 && env.total <= 420 && !did("snack2") && time < 85 && fits("snack2")) return "snack2";
   return null;
 }
-// What there is to do in a galley before a service, each of them at something else: a little to one side and the other, until it is time
+// What there is to do in a galley before a service, each of them at something else along the counter; for a trolley they step back, and it
+// stands between them and the counter. Whoever has no place at a galley goes over the service with the others
+const standsBack = (post) => go(post.x + (post.rot == 180 ? 30 : -30), post.y, 40);
 function prepare_(S, c, k, secs) {
   if (k.startsWith("collect")) return [];
-  const L = L_(S), post = L.posts[c.id], turn = post.rot % 180 == 0, n = +c.id.slice(2), hot = /meal|snack|shop/.test(k), list = post.back ? ["Loading the trolley", "Counting the trays", ...(hot ? ["Checking the list of special meals"] : ["Counting the stock"])] : [...(hot ? ["Putting the trays in the oven", "Taking the trays out of the oven"] : []), "Loading the trolley", k == "tea" ? "Making coffee and tea" : "Filling the jugs", "Getting the glasses out", ...(/duty|gifts/.test(k) ? ["Counting the stock"] : ["Counting the trays"]), ...(hot ? ["Checking the list of special meals"] : ["Carrying ice from the drawer"])], out = [];
+  const post = L_(S).posts[c.id], n = +c.id.slice(2), hot = /meal|snack|shop/.test(k), out = [];
+  if (post.idle) return [wait(secs - 20, "Going over the service with the others", "", post.rot)];
+  const list = [...(hot ? ["Putting the trays in the oven", "Taking the trays out of the oven"] : []), ...(post.deep ? ["Loading the trolley"] : []), k == "tea" ? "Making coffee and tea" : "Filling the jugs", "Getting the glasses out", /duty|gifts/.test(k) ? "Counting the stock" : "Counting the trays", hot ? "Checking the list of special meals" : "Carrying ice from the drawer"];
   for (let t = 0, i = n; t < secs - 30; i++) {
-    const s = between(S, 24, 60), side = ((i % 3) - 1) * (post.free ?? 20); t += s + 3;
-    out.push(go(post.x + (turn ? 0 : side), post.y + (turn ? side : 0), 40), wait(s, list[i % list.length], "galley", post.rot));
+    const s = between(S, 24, 60), side = ((i % 3) - 1) * (post.free || 0), act = list[i % list.length]; t += s + 3;
+    out.push(act == "Loading the trolley" ? standsBack(post) : go(post.x + (post.rot % 180 ? side : 0), post.y + (post.rot % 180 ? 0 : side), 40), wait(s, act, "galley", post.rot));
   }
   return out;
 }
@@ -778,7 +782,7 @@ function services(S, dt, env) {
     if (working(S).some((c) => !free(c) && c.job != "idle")) return;
     S.svc = { k, st: "prep", until: S.t + SERVICES[k][3] };
     const L = L_(S);
-    working(S).forEach((c) => task(c, "service", [go(L.posts[c.id].x, L.posts[c.id].y), ...prepare_(S, c, k, SERVICES[k][3]), wait(1e9, k.startsWith("collect") ? "Getting the rubbish trolley out" : `The trolley ready, ${SERVICES[k][0].toLowerCase()}`, "galley", L.posts[c.id].rot)]));
+    working(S).forEach((c) => task(c, "service", [go(L.posts[c.id].x, L.posts[c.id].y), ...prepare_(S, c, k, SERVICES[k][3]), ...(L.posts[c.id].deep && !L.posts[c.id].idle ? [standsBack(L.posts[c.id])] : []), wait(1e9, k.startsWith("collect") ? "Getting the rubbish trolley out" : `The trolley ready, ${SERVICES[k][0].toLowerCase()}`, L.posts[c.id].deep && !L.posts[c.id].idle ? "galley" : "", L.posts[c.id].rot)]));
     say(S, `The crew get ready: ${SERVICES[k][0].toLowerCase()}`);
     return;
   }
