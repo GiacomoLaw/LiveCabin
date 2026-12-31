@@ -1,5 +1,6 @@
 // What makes a long flight long: First and Club served by hand from the galley, course by course, and beds made up for them; the lights and the
 // blinds down once everyone has eaten, half of the crew at a time off to rest, and the lights slowly up again before the last meal.
+import { plateOf } from "./children.js";
 import { cheer, free, go, inRow, L_, menuOf, nextService, partOf, pa, say, sober, task, wait } from "./cabin.js";
 import { fineMenu } from "./menus.js";
 import { between, pick, rnd } from "./people.js";
@@ -88,18 +89,22 @@ const course3 = (S, F, k, green) => { const list = (F.card || fineMenu(S.cfg.dep
 export function dish(S, id, course) {
   const F = S.fine, p = S.people[+id.slice(1)], k = course || (F?.k && ROUNDS[F.k][1][F.had[id] || 0]);
   if (F?.coming) delete F.coming[id];
+  let what = "";
   if (!k || p.st != "seat" || p.k == "sleep" || (p.have && !p.have.trash)) return;
   if (!course) F.had[id] = (F.had[id] || 0) + 1;
   if (k == "clear") { p.have = null; p.tray = false; return; }
   // (not everybody has everything)
   if ((k == "after" && rnd(S) < 0.4) || (k == "pudding" && rnd(S) < 0.15)) { p.have = null; if (k == "after" || k == "pudding") p.tray = false; return; }
-  let what, poor = "";
+  // (a baby has what was brought along for them, at the main course)
+  if (p.child && p.age < 2) { if (["main", "tray", "brunch"].includes(k)) { const milk = rnd(S) < 0.5; what = milk ? "a bottle of milk" : "a pouch of fruit"; Object.assign(p, { have: { k: "drinks", what, left: 8 * MIN, trash: false }, k: milk ? "drink" : "eat", act: milk ? `Drinking ${what}` : `Being fed ${what}`, left: 8 * MIN }); p.had.push(what); } return; }
+  let poor = "";
   const green = (+id.slice(1) * 37 + 5) % 100 < 8;
-  if (["main", "tray", "brunch"].includes(k)) {
+  if (["main", "tray", "brunch"].includes(k) && p.child && p.age < 9) what = plateOf(S, p);
+  else if (["main", "tray", "brunch"].includes(k)) {
     const list = F.menu || [], mine = green ? list.filter((x) => x.green) : list, r = rnd(S), want = green ? mine[0] || list[0] : list[r < 0.44 ? 0 : r < 0.8 ? 1 : 2] || list[0], got = want?.left > 0 ? want : list.find((x) => x.left > 0);
     if (!got) return;
     got.left--; what = got.what; if (got != want) poor = want.what;
-  } else what = k == "starter" || k == "pudding" ? course3(S, F, k, green) : k == "after" ? pick(S, p.child ? ["hot chocolate"] : sober(S, AFTER)) : k == "welcome" ? (p.child ? "orange juice" : pick(S, sober(S, WELCOME))) : p.child ? "apple juice" : pick(S, menuOf(S, "drinks"));
+  } else what = k == "starter" && p.child && p.age < 9 ? "a cup of melon" : k == "starter" || k == "pudding" ? course3(S, F, k, green) : k == "after" ? pick(S, p.child ? ["hot chocolate"] : sober(S, AFTER)) : k == "welcome" ? (p.child ? "orange juice" : pick(S, sober(S, WELCOME))) : p.child ? "apple juice" : pick(S, menuOf(S, "drinks"));
   const drink = ["drinks", "after", "welcome"].includes(k), left = between(S, ...COURSES[k][1]) * MIN;
   p.have = { k: k == "after" ? "tea" : drink ? "drinks" : "meal", what, left, trash: false };
   p.had.push(what); p.k = drink ? "drink" : "eat"; p.act = drink ? `Drinking ${what}${k == "drinks" ? ", with canapés" : ""}` : `Having ${what}`;

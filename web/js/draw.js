@@ -1,5 +1,6 @@
 // The drawing: the still parts (web/js/scene.js) and each person and thing (web/js/art.js) are SVG in PilotCentre's style, made into
 // pictures once and kept, so that a full aircraft costs little to draw beside the simulator.
+import { babySeat, grow, lapBaby, lapLook, lookOf, stage, topOf } from "./children.js";
 import { FIGURES } from "./art.js";
 import { L_ } from "./cabin.js";
 import { compsOf, DOLLY, sides } from "./hold.js";
@@ -111,7 +112,7 @@ function pose(p) {
   if (p.wheel && ["in", "off"].includes(p.st)) return ["seat", "none"];
   if (p.st != "seat") return atBin(p) ? ["stand", "stow", p.rot == 90 ? 1 : -1] : ["stand", p.path.length ? "walk" : "none"];
   if (p.sick) return ["seat", "sick"];
-  if (p.child && p.k == "read") return ["seat", "draw"];
+  if (p.child && p.age < 9 && p.k == "read") return ["seat", "draw"];
   if (p.k == "eat" && p.have?.k == "snack") return ["seat", "snack"];
   if (p.k == "eat" && p.sleepy > 0.6) return ["seat", "eatgreens"];
   if (p.k == "drink" && p.have?.k == "tea") return ["seat", "sip"];
@@ -125,12 +126,14 @@ const TABLE = '<rect x="17" y="-22" width="30" height="44" rx="4" class="cv-unde
   SCARF = '<path d="M6 -6L13 0L6 6Z" fill="#c9463d"/>';
 // amount is how far through its little movement it is: 0 to 1, or from one foot ahead to the other, -1 to 1, for whoever walks
 function figure(p, amount) {
-  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], tray = k == "seat" && !p.crew && (TABLED.includes(item) || ((p.have || p.tray) && item != "sleep")), size = p.child ? (p.age < 5 ? 0.72 : 0.84) : 1;
-  let s = `${f.legs}${tray ? TABLE : ""}${tray && p.have && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}${f.top}`;
-  s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", p.top).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
+  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], tray = k == "seat" && !p.crew && (TABLED.includes(item) || ((p.have || p.tray) && item != "sleep")), kid = stage(p);
+  if (kid == 1 && k == "seat") return babySeat(p, amount);
+  const table = `${tray ? TABLE : ""}${tray && p.have && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}`;
+  let s = kid ? grow(p, k == "seat", f.legs, table, f.top) : f.legs + table + f.top;
+  s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", topOf(p)).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
   if (p.vest) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${VEST}`) + HAT;
   else if (p.crew && !p.pilot) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${SCARF}`);
-  return size == 1 ? s : `<g transform="scale(${size})">${s}</g>`;
+  return s;
 }
 // How somebody moves: the feet in an even stride; those at work without a break; and in a seat a movement of about a second now and then,
 // each with a time of their own. In steps fine enough to look smooth, and few enough to keep a picture of each
@@ -157,7 +160,7 @@ function facing(p, t) {
 }
 function face(p, t, px, close) {
   const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), amount = motion(p, t, n, close), at = pose(p),
-    look = [at.join(), p.top, p.hair, p.skin, p.long, p.child ? (p.age < 5 ? 1 : 2) : 0, p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, p.tray ? 1 : 0].join("|"), key = `${look}|${amount}|${px}`;
+    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, p.tray ? 1 : 0].join("|"), key = `${look}|${amount}|${px}`;
   const img = picture(key, () => figure(p, amount), PLACE, px) || (p.last && kept.get(p.last)?.img);
   if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
   return { img, at };
@@ -169,14 +172,10 @@ function person(c, p, t, px, close, { img, at } = face(p, t, px, close), rot = p
   c.scale(0.9, 0.9);
   if (img) put(c, img, PLACE);
   else { c.fillStyle = p.top; c.beginPath(); c.ellipse(-8, 0, 12, 21, 0, 0, TAU); c.fill(); c.fillStyle = p.hair; c.beginPath(); c.arc(-6, 0, 10, 0, TAU); c.fill(); }
-  if (p.lap && close) baby(c, p);
+  if (p.lap && close) { const img = picture(`${lapLook(p)}|${px}`, () => lapBaby(p), PLACE, px); if (img) put(c, img, PLACE); }
   c.restore();
 }
-// a baby on a lap, or carried; and the wheelchair somebody is brought on board or fetched in
-function baby(c, p) {
-  c.fillStyle = "#f3e6c8"; c.strokeStyle = "#12161d"; c.lineWidth = 0.8; c.beginPath(); c.ellipse(13, 4, 6.5, 10, 0.35, 0, TAU); c.fill(); c.stroke();
-  c.fillStyle = p.skin; c.beginPath(); c.arc(11, -7, 5.6, 0, TAU); c.fill(); c.stroke();
-}
+// the wheelchair somebody is brought on board or fetched in
 const CHAIR = [-34, -30, 68, 60], chair = `<rect x="-22" y="-20" width="38" height="42" rx="6" fill="#0005"/><rect x="-24" y="-26" width="34" height="6" rx="3" fill="#23262d" stroke="#12161d"/><rect x="-24" y="20" width="34" height="6" rx="3" fill="#23262d" stroke="#12161d"/><rect x="-20" y="-19" width="34" height="38" rx="5" fill="#2f6f78" stroke="#12161d" stroke-width="1.4"/><rect x="-24" y="-18" width="7" height="36" rx="3" fill="#3c444f" stroke="#12161d"/><path d="M-24 -14H-31M-24 14H-31" stroke="#aab2bd" stroke-width="3" stroke-linecap="round"/><path d="M14 -12H24M14 12H24" stroke="#aab2bd" stroke-width="3"/><rect x="20" y="-15" width="8" height="12" rx="2" fill="#4b545f" stroke="#12161d"/><rect x="20" y="3" width="8" height="12" rx="2" fill="#4b545f" stroke="#12161d"/>`;
 function wheels(c, p, t, px) {
   if (!p.wheel || !["in", "off"].includes(p.st)) return;

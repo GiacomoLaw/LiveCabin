@@ -1,6 +1,7 @@
 // What happens in the cabin. S is the whole of it (plain data, so it can be kept and carried on), and step(S, dt, env)
 // moves it on by dt seconds. env is what the aircraft is doing, from X-Plane or the demo flight:
 //   { phase, alt, agl, gs, vs, belts, bump, dark, hour, toGo (minutes to landing), total (minutes), now (ms) }
+import { able, plateOf } from "./children.js";
 import { asleepNow, askBed, backToWork, bedDone, byHand, dish, fedByHand, fineStep, handCrew, handed, makeBed, nightStep, welcome } from "./longhaul.js";
 import { layout } from "./layout.js";
 import { load, startLoading, stepHold } from "./hold.js";
@@ -342,7 +343,7 @@ const said = (S, p, k, s) => { const act = words(S, p, k, beside(S, p, s).filter
 function choice(S, p, s, keys) {
   const ground = !UP.includes(S.stage), alone = p.kind == "alone" || p.kind == "work", h = S.hour, long = S.total > 170, fed = budget(S) || !long || (s.cls == "eco" || s.cls == "plus" || !handed(S) ? S.done.some((k) => k == "meal") : fedByHand(S)), list = [];
   for (const [k, base, fits] of PASTIMES) {
-    if (!keys.includes(k) || !may(S, p, k) || (fits && !fits(p, S))) continue;
+    if (!keys.includes(k) || !may(S, p, k) || (fits && !fits(p, S)) || (p.child && !able(p, k))) continue;
     let w = base * likes(p, k) * (BRIEF[k] ? 1 : taste(p, k));
     if (k == "window") w *= s.window ? (S.low ? 5 : 1) * (S.dark ? 0.3 : 1) * (asleepNow(S) ? 0.04 : 1) : 0;
     // more at the start than once everything has been said
@@ -353,7 +354,7 @@ function choice(S, p, s, keys) {
     // the screen in front, on a long flight; on a short one there is only what they brought, and no time for a whole film
     if (k == "film") w *= S.cfg.smoking ? (S.total > 170 && fed ? 2.5 : 0) : (long ? 1.7 : 1) * (UP.includes(S.stage) && S.toGo < 40 ? 0.3 : 1) * (ground ? 0.3 : 1) * (p.child ? (p.age < 3 ? 0.5 : 1.8) : 1);
     if (k == "phone") w *= ground ? 3 : 1;
-    if (p.child && ["mag", "puzzle", "rest", "read"].includes(k)) w *= 0.4;
+    if (p.child && p.age < 9 && ["mag", "puzzle", "rest", "read"].includes(k)) w *= 0.4;
     if (p.child && p.age < 5 && ["read", "phone"].includes(k)) w = 0;
     if (k == "ownfood" && budget(S)) w *= 3;
     if (w > 0) list.push([k, w]);
@@ -368,7 +369,7 @@ function chat(S, p, s, secs) {
   if (!mate) return false;
   p.k = "talk"; p.act = words(S, p, "talk", [mate]); if (S.cfg.smoking) p.act = ofThen(S, "talk", p.act);
   p.left = secs;
-  if (mate.k != "talk") { mate.k = "talk"; mate.act = `Talking with ${p.name.split(" ")[0]}`; mate.left = secs + between(S, 1, 9); }
+  if (mate.k != "talk") { mate.k = "talk"; mate.act = mate.child && mate.age < 4 ? `Listening to ${p.name.split(" ")[0]}` : p.child && p.age < 4 ? `Keeping ${p.name.split(" ")[0]} amused` : `Talking with ${p.name.split(" ")[0]}`; mate.left = secs + between(S, 1, 9); }
   return true;
 }
 // how readily somebody gets up: easily from the aisle, and least from the window, with others to climb over
@@ -398,7 +399,7 @@ function putAway(S, p) {
 }
 // up for something, and back when it is done
 function wander(S, p, s, trip) {
-  for (const q of past(S, p, s)) if (q.k != "sleep" && !(q.scared > 0)) { q.act = `Letting ${p.seat} out`; q.k = "rest"; q.left = 12; }
+  for (const q of past(S, p, s)) if (q.k != "sleep" && !(q.scared > 0)) { q.act = q.child && q.age < 5 ? `Lifted up, to let ${p.seat} out` : `Letting ${p.seat} out`; q.k = "rest"; q.left = 12; }
   Object.assign(p, { st: "roam", fetch: 0, k: "", act: trip.going, then: trip.there, face: trip.face, left: trip.secs, path: [...outOf(S, p), ...(trip.to ? L_(S).to({ x: legs(s), y: L_(S).ay(s.a, legs(s)) }, ...trip.to) : [])] });
 }
 // The seatbelt sign goes off, or a meal is cleared away: over the next few minutes some go to the toilet, and some get something down
@@ -436,6 +437,8 @@ function sitting(S, p, dt, env) {
   else if (p.smoker && catchUp(S, p, dt)) return;
   if ((p.left -= dt) <= 0) relax(S, p);
   // (most go before they board, and few more than once in four hours; those by the window hold on for longer)
+  // (the smallest are in nappies)
+  if (p.child && p.age < 3) { p.need = 0; p.rush = 0; return; }
   p.need += (dt / MIN) * (p.drip ??= 0.13 + (rnd(S) < 0.09 ? between(S, 0.45, 1) : 0.75 * rnd(S) ** 3.4) * (0.05 + ease(seatOf(S, p)))) * (p.k == "sleep" ? 0.85 : 1);
   if (p.k == "sleep" && p.need < 130) return;
   // (those by the window hold on for longer)
@@ -451,7 +454,7 @@ function sitting(S, p, dt, env) {
     if (S.carts.some((c) => c.a == s.a && (c.x - p.x) * (x - p.x) > -80 * Math.abs(x - p.x) && Math.abs(c.x - p.x) < Math.abs(x - p.x))) { if (rnd(S) < 0.2) p.act = "Waiting for the trolley to pass"; return; }
     // (and when the way out is clear for once, others in the row take the chance)
     for (const q of S.people) if (q != p && seated(q) && q.k != "sleep" && q.need > 70 && seatOf(S, q).row == s.row && seatOf(S, q).blk == s.blk && Math.abs(q.y - L.ay(s.a, s.x)) > Math.abs(p.y - L.ay(s.a, s.x)) && rnd(S) < 0.25) q.rush = S.t + between(S, 2, 8);
-    for (const q of over) { q.act = `Letting ${p.seat} out`; q.k = "rest"; q.left = 12; if (q.asleepNow) cheer(q, -1); }
+    for (const q of over) { q.act = q.child && q.age < 5 ? `Lifted up, to let ${p.seat} out` : `Letting ${p.seat} out`; q.k = "rest"; q.left = 12; if (q.asleepNow) cheer(q, -1); }
     S.q[to].push(p.id);
     Object.assign(p, { st: "up", rush: 0, out: true, to, k: "", act: "Going to the lavatory", path: outOf(S, p) });
   }
@@ -736,7 +739,7 @@ function serve(S, p, k, mins) {
   if (k == "gifts") { if (!p.child && rnd(S) < 0.05) { const what = pick(S, ["a scratch card", "a model aircraft", "perfume", "a phone charger"]); p.had.push(what); S.svc.sold = (S.svc.sold || 0) + 1; cheer(p, 1, `Bought ${what}`); } return; }
   if (k.startsWith("shop")) {
     // most have brought their own or go without
-    if (rnd(S) > (k == "shop" ? 0.42 : 0.2)) return;
+    if (rnd(S) > (k == "shop" ? 0.42 : 0.2) || (p.child && p.age < 2)) return;
     const eat = rnd(S) < 0.5, what = !eat && p.child ? pick(S, ["apple juice", "water"]) : pick(S, shopOf(S, eat));
     p.have = { k: eat ? "snack" : /^(tea|coffee|hot)/.test(what) ? "tea" : "drinks", what, left: between(S, mins * 0.6, mins * 1.2) * MIN, trash: false };
     p.had.push(what);
@@ -750,10 +753,17 @@ function serve(S, p, k, mins) {
     return;
   }
   if (rnd(S) < 0.07) return;
+  // (a baby has what was brought along for them)
+  if (p.child && p.age < 2) {
+    if (rnd(S) < 0.4) return;
+    const milk = ["drinks", "tea"].includes(k) || rnd(S) < 0.4, what = milk ? "a bottle of milk" : "a pouch of fruit";
+    Object.assign(p, { have: { k: "drinks", what, left: between(S, 5, 12) * MIN, trash: false }, k: milk ? "drink" : "eat", act: milk ? `Drinking ${what}` : `Being fed ${what}` }); p.had.push(what); p.left = p.have.left;
+    return;
+  }
   if (k == "meal2") k = "meal";
   // (at the front it is a proper meal where the back has snacks)
   if (k == "snack" && seatOf(S, p).cls != "eco") { k = "meal"; mins = 24; }
-  const plate = ["meal", "meal2", "snack", "snack2"].includes(k) ? choose(S, p, k.replace("2", "")) : null;
+  const own = k == "meal" && plateOf(S, p), plate = own ? { what: own } : ["meal", "meal2", "snack", "snack2"].includes(k) ? choose(S, p, k.replace("2", "")) : null;
   if (!plate && ["meal", "meal2", "snack", "snack2"].includes(k) && S.trio) return;
   const list = menuOf(S, k == "snack2" ? "snack" : k), what = plate ? plate.what : p.child && ["drinks", "tea"].includes(k) ? pick(S, ["apple juice", "water"]) : pick(S, list);
   p.have = { k: k == "snack2" ? "snack" : k, what, left: between(S, mins * 0.6, mins * 1.2) * MIN, trash: false };
@@ -977,7 +987,7 @@ function weather(S, dt, env) {
   S.shake = b;
   if (b > 0.09) {
     for (const p of S.people) if (seated(p) && !(p.scared > 0) && rnd(S) < dt * (p.nervous ? 0.2 : b * 0.03)) {
-      p.scared = between(S, 20, 70); p.k = "scared"; p.act = p.nervous ? "Holding on tight, eyes shut" : "Holding the armrests";
+      p.scared = between(S, 20, 70); p.k = "scared"; p.act = p.nervous ? "Holding on tight, eyes shut" : p.child && p.age < 2 ? "Wide awake, all of a sudden" : p.child && p.age < 9 ? "Holding a grown-up's hand" : "Holding the armrests";
       cheer(p, p.nervous ? -5 : -2, "The turbulence was unsettling");
       if (!p.child && rnd(S) < b * 0.015 && !p.call) { p.sick = true; p.call = S.t; p.ask = "a sick bag"; p.act = "Feeling sick"; p.scared = 240; S.calls.push(p.id); }
     }

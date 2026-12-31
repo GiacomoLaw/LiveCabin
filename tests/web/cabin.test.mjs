@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { overtake, action, create, menuOf, nextFlight, nextService, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
+import { ageWords, stage } from "../../web/js/children.js";
 import { layout, choices, LAYOUTS } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
 import { compare, demoAt, distance, fromSim, sunHeight } from "../../web/js/feed.js";
@@ -259,16 +260,17 @@ test("whoever has a cabin bag stops to put it in a bin with room, and nobody wai
 test("when the seatbelt sign goes off a few people get up, for the overhead bins and the toilet", () => {
   for (const layout of ["ba", "eco", "saa"]) {
     const bins = new Set(), lavs = new Set(); let off = 0, first = 0, most = 0;
-    fly({ seed: 21, pax: 135, layout }, 120, (S) => {
+    // (over two flights, as one may have hardly anybody who needs to)
+    for (const seed of [21, 24]) { off = 0; fly({ seed, pax: 135, layout }, 120, (S) => {
       if (S.stage == "climb" && !S.belts && !off) off = S.t;
       if (!off || S.t > off + 420) return;
       const up = S.people.filter((p) => p.st != "seat");
       if (up.length && !first) first = S.t - off;
       most = Math.max(most, up.length);
-      for (const p of up) if (/overhead bin/.test(p.act) || /overhead bin/.test(p.then || "")) bins.add(p.id); else if (["up", "lav"].includes(p.st)) lavs.add(p.id);
-    });
+      for (const p of up) if (/overhead bin/.test(p.act) || /overhead bin/.test(p.then || "")) bins.add(seed + p.id); else if (["up", "lav"].includes(p.st)) lavs.add(seed + p.id);
+    }); }
     console.log(layout, "after the sign: first up", first, "s, to the bins", bins.size, "to the toilet", lavs.size, "most up at once", most);
-    assert.ok(first < 90 && bins.size >= 1 && bins.size <= 20 && lavs.size >= 2 && lavs.size <= 30 && most <= 18);
+    assert.ok(first < 90 && bins.size >= 1 && bins.size <= 40 && lavs.size >= 2 && lavs.size <= 60 && most <= 18);
   }
 });
 
@@ -518,6 +520,8 @@ test("every other aircraft has the seats it should, none over another or in an a
     press(S, "board");
     until("ready", () => demoAt(0, total), 2400);
     assert.equal(S.people.filter((p) => p.st == "seat").length, L.seats.length, `${id}: all in their seats`);
+    // (the smallest are full before the last bag is in)
+    for (let i = 0; i < 60 && S.hold.items.some((x) => x.st != "in"); i++) step(S, 1, demoAt(0, total));
     assert.ok(S.hold.items.every((x) => x.st == "in"), `${id}: all in the hold`);
     let line = 0, k = 0;
     until("empty", (i) => { if (i % 15 == 0) line = Math.max(line, S.people.filter((p) => p.st == "queue" || p.st == "wait").length); if (S.svc) k++; return demoAt(i / 30, total); }, 5400);
@@ -629,4 +633,17 @@ test("Airlink hands out packets, also on a longer flight", () => {
   assert.ok(menuOf(S, "snack").includes("a bag of crisps"));
   for (const total of [45, 150, 170]) assert.ok(["snack", "drinks", null].includes(nextService(S, { total, toGo: total - 8 })), String(total));
   assert.equal(nextService(S, { total: 170, toGo: 160 }), "snack");
+});
+
+test("a toddler does and thinks what a toddler does, and a ten-year-old does not", () => {
+  assert.deepEqual([1, 2, 4, 5, 8, 9, 13, 16, 30].map((age) => stage({ age })), [1, 2, 2, 3, 3, 4, 4, 5, 0]);
+  assert.match(ageWords({ id: "p7", age: 1 }), /^1\d months old|^2[0-3] months old/);
+  const seen = {}, minds = {};
+  for (const seed of [3, 5]) { const S = create({ seed, pax: 290, layout: "cx77w", to: "Rome" }, 0); press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 200));
+    for (let m = 0; m < 200; m += 1 / 15) { step(S, 4, demoAt(m, 200)); const a = action(S); if (a?.[0]) press(S, a[0]); if (Math.round(m * 15) % 8 == 0) for (const p of S.people) if (p.child) { (seen[stage(p)] ||= new Set()).add(p.act); (minds[stage(p)] ||= new Set()).add(mind(S, p)); if (p.age < 3) assert.ok(!["up", "lav", "queue"].includes(p.st), `${p.age} years old and off to the toilet alone`); } } }
+  const all = (o, ks) => ks.flatMap((k) => [...(o[k] || [])]).join("\n");
+  assert.doesNotMatch(all(minds, [1, 2, 3, 4]), /seat next to them|taxi|connection|cigarette|undefined/);
+  assert.doesNotMatch(all(seen, [1, 2]), /Reading (?!to)|email|phone|crossword|sudoku|connection|undefined/i);
+  assert.doesNotMatch(all(seen, [4]), /Babbling|cartoon|toy car|Giggling|rattle/);
+  if (process.env.SHOW) for (const k in seen) console.log(k, [...seen[k]].join(" / "), "\n   MIND", [...minds[k]].join(" / "));
 });

@@ -1,6 +1,7 @@
 // Who the people are, beyond a name and a seat: what they do, why they are on this flight, what they are like, what they say they are
 // doing, and the small things that happen between them. Meant to be what you would really see on an ordinary flight.
 import { L_ } from "./cabin.js";
+import { kidMind, kidWords, likeOf } from "./children.js";
 import { thinks } from "./events.js";
 import { between, pick, rnd } from "./people.js";
 
@@ -21,7 +22,6 @@ const TRAITS = {
   frequent: ["Flies most weeks", "Could do the safety demonstration themselves", "Knows which overhead bin has the most room"], kind: ["First to help with a bag", "Swaps seats without being asked", "Always thanks the crew by name"],
   joker: ["Makes the whole row laugh", "Has a pun for every announcement", "Claps when the plane lands"], first: ["On a first ever flight"], nervous: ["Counts the minutes until landing", "Not a fan of any of this", "Holds the armrest for takeoff"],
 };
-const KID = { excited: ["Has been awake since four", "Would like to sit in every seat"], shy: ["Hides behind the seat when spoken to", "Will not let go of a soft rabbit"], chatterbox: ["Has a question about everything", "Has told the crew their whole life story"], dreamer: ["Off in a world of their own", "Singing something very quietly"] };
 const BOOKS = ["a crime novel", "a battered paperback", "a guide to {to}", "a biography", "volume three of a fantasy saga", "a cookbook", "a history of lighthouses", "a love story", "a book everyone else has already read"],
   SHOWS = ["a comedy, trying not to laugh out loud", "a crime series", "a documentary about octopuses", "a superhero film", "an old favourite", "a baking competition", "a sad film, blinking a lot"],
   TOYS = ["dinosaur", "rocket", "horse", "digger", "mermaid", "very long train"];
@@ -34,7 +34,7 @@ export function personality(S) {
     const { kind } = list[0], trip = TRIPS[kind] && pick(S, TRIPS[kind]);
     for (const p of list) {
       p.book = pick(S, BOOKS).replace("{to}", S.cfg.to || "the city"); p.show = pick(S, SHOWS); p.toy = pick(S, TOYS); p.diary = [];
-      if (p.child) { p.trait = pick(S, p.age < 4 ? ["excited", "shy", "dreamer"] : Object.keys(KID)); p.job = ""; p.trip = trip; continue; }
+      if (p.child) { p.trait = pick(S, p.age < 4 ? ["excited", "shy", "dreamer"] : ["excited", "shy", "chatterbox", "dreamer"]); p.job = ""; p.trip = trip; continue; }
       if (trip) { p.job = p.age > 67 ? "Retired " + pick(S, JOBS).toLowerCase() : p.age < 22 ? "Student" : pick(S, JOBS); p.trip = trip; }
       else { const fits = (kind == "work" ? WORK : ALONE), who = pick(S, fits); p.job = who[0]; p.trip = who[1]; p.age = Math.round(between(S, who[2], who[3])); }
       // (the same age, the same hair as before unless it has turned)
@@ -44,7 +44,7 @@ export function personality(S) {
       if (p.trait == "restless") p.need += 20;
     }
   }
-  for (const p of S.people) p.like = pick(S, (p.child ? KID : TRAITS)[p.trait]);
+  for (const p of S.people) p.like = p.child ? likeOf(S, p) : pick(S, TRAITS[p.trait]);
   S.crew.forEach((c, i) => { c.years = Math.round(i ? between(S, 1, 16) : between(S, 9, 27)); c.trait = CREW[(Math.floor(rnd(S) * 2) + i * 2) % CREW.length]; });
   // a handful of the small things that can happen, so that no two flights have the same
   const all = Object.keys(MOMENTS).map((k) => [rnd(S), k]).sort((a, b) => a[0] - b[0]);
@@ -90,17 +90,7 @@ export function roams(S, p, s, by) {
 export function words(S, p, k, near) {
   const say = (...list) => pick(S, list), to = S.cfg.to || "the city", ground = !["climb", "cruise", "descent", "approach"].includes(S.stage), mate = near.find((q) => q.group == p.group), other = near.find((q) => q.group != p.group);
   p.times = { ...p.times, [k]: (p.times?.[k] || 0) + 1 };
-  if (p.child) {
-    if (k == "read") return p.age < 5 ? "Turning the pages of a picture book" : say(`Colouring in a ${p.toy}`, `Drawing a ${p.toy}`, "Filling in a sticker book");
-    if (k == "talk") return p.trait == "shy" ? "Whispering to a grown-up" : p.age < 4 ? "Babbling happily at the ceiling" : say("Asking if we are nearly there", "Asking how planes stay up", "Asking what that button does", "Playing I spy", `Explaining all about the ${p.toy}`);
-    if (k == "window") return ground ? "Counting the other planes" : S.dark ? "Looking for the moon" : say("Nose pressed to the window", "Looking for boats", "Waving at the clouds");
-    if (k == "film") return say("Watching cartoons", "Watching the same cartoon again");
-    if (k == "music") return "Listening to a story on headphones";
-    if (k == "phone") return "Playing a game on a borrowed phone";
-    if (k == "sleep") return mate ? "Asleep against the next seat" : "Fast asleep";
-    if (k == "rest") return "Kicking their feet";
-    if (k == "mag") return "Looking at the pictures in the magazine";
-  }
+  const kid = p.child && kidWords(S, p, k, ground, mate); if (kid) return kid;
   switch (k) {
     case "podcast": return say("Listening to a podcast about history", "Listening to a podcast, smiling now and then", "Learning a few phrases before landing", "Listening to an audiobook");
     case "pictures": return say("Scrolling through holiday photos", "Deleting blurry photos", `Making an album of ${p.age > 60 ? "the grandchildren" : "last summer"}`);
@@ -145,6 +135,7 @@ export function words(S, p, k, near) {
 // what is on their mind, for the card of whoever is picked
 export function mind(S, p) {
   if (p.st == "gone" || p.k == "sleep") return "";
+  if (p.child) return kidMind(S, p);
   if (p.k == "yawn") return S.hour < 10 ? "That alarm was far too early." : "Could fall asleep right here.";
   if (p.crew) return "";
   if (p.smoker && p.k != "smoke" && (p.crave || 0) > (p.every || 60)) return S.smokeSign ? "Waiting for the no smoking sign to go off." : "Could do with a cigarette.";
@@ -155,7 +146,7 @@ export function mind(S, p) {
   const now = thinks(S, p); if (now) return now;
   if (p.need > 95 && p.st == "seat") return S.belts ? "Really needs that seatbelt sign to go off." : "Weighing up the queue for the toilet.";
   if (["parked", "leaving"].includes(S.stage)) return p.kind == "work" ? "Already thinking about the taxi queue." : p.trait == "frequent" ? "Has never understood why everyone stands up at once." : "Checking the seat pocket one last time.";
-  if (S.stage == "descent" || S.stage == "approach") return p.child ? "Ears feel funny." : p.trait == "nervous" ? "Nearly there. Nearly there." : `Looking forward to ${S.cfg.to || "getting there"}.`;
+  if (S.stage == "descent" || S.stage == "approach") return p.trait == "nervous" ? "Nearly there. Nearly there." : `Looking forward to ${S.cfg.to || "getting there"}.`;
   if (p.trait == "first") return S.stage == "cruise" ? "Cannot believe it is this smooth." : "Trying to look as if they do this all the time.";
   if (p.trait == "nervous") return "Listening to every noise the engines make.";
   if (S.stage == "boarding") return p.trait == "organised" ? "Passport, phone, charger. All there." : p.bag ? "Glad there was still room in the overhead bin." : "Hoping the seat next to them stays empty.";
