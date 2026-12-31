@@ -61,8 +61,9 @@ const MORNING = [["a fruit plate with yoghurt", "fresh pastries", "bircher muesl
 // a lighter one before landing, when it is not the morning
 const LIGHTER = ["a warm chicken salad", "a plate of smoked fish", "a tomato and mozzarella tart"];
 // the menu at the front: { starter, main, pudding }, or for the last meal just main
-export function fineMenu(icao, early, light) {
-  const [starter, main, pudding] = FINE[kitchen(icao)] || PLAIN;
+// (with an airline's own beside it: its starters and desserts, and two of the three main courses)
+export function fineMenu(icao, early, light, own) {
+  const local = FINE[kitchen(icao)] || PLAIN, [starter, main, pudding] = own ? [[own[0][0], own[0][1], local[0].find((x) => !own[0].includes(x) && x != local[0][0]) || local[0][1]], [own[1][0], local[1].slice(0, 2).find((x) => x != own[1][0]), own[1][1]], [...own[2], local[2].find((x) => !own[2].includes(x))]] : local;
   return early ? { starter: MORNING[0], main: MORNING[1], pudding: MORNING[0] } : { starter, main: light ? LIGHTER : main, pudding };
 }
 // (the longest start of the code that is listed is the one that counts: LT is Turkey, FA South Africa, and any other F the rest of Africa)
@@ -71,9 +72,9 @@ export const kitchen = (icao = "") => { const c = String(icao || "").toUpperCase
 export const menuFrom = (icao) => MENUS[kitchen(icao)] || ANY;
 // no alcohol is carried out of these
 export const dry = (icao = "") => /^(OE|OK|OI|OP|OA|HL)/.test(String(icao || "").toUpperCase());
-export const ALCOHOL = /beer|lager|ale$|pilsner|wine|Bordeaux|Rioja|prosecco|Assyrtiko|pinotage|chenin|sauvignon|Malbec|gin and|rum/;
+export const ALCOHOL = /Singapore Sling|martini|cava|beer|lager|ale$|pilsner|wine|Bordeaux|Rioja|prosecco|Assyrtiko|pinotage|chenin|sauvignon|Malbec|gin and|rum/;
 // what has meat or fish in it
-const MEAT = /stuffed cabbage|green curry|farmer|open rye|chicken|beef|lamb|ham\b|bacon|sausage|turkey|biltong|boerewors|steak|goulash|schnitzel|meat|fish|cod\b|salmon|barramundi|chorizo|pancetta|merguez|sucuk|reindeer|burger|köfte|kofta|moussaka|lasagne|coq au vin|cottage pie|bobotie|full English|cooked breakfast|rendang|biryani|jollof|satay|dim sum|nasi lemak|curry puff|roast|jerk|bibimbap|machboos|pie, |croque|quiche|merguez|harissa|bourguignon|cottage|spring rolls|crisps and/;
+const MEAT = /stuffed cabbage|green curry|farmer|open rye|chicken|beef|lamb|ham\b|bacon|sausage|turkey|biltong|boerewors|steak|goulash|schnitzel|meat|fish|cod\b|salmon|barramundi|chorizo|pancetta|merguez|sucuk|reindeer|burger|köfte|kofta|moussaka|lasagne|coq au vin|cottage pie|bobotie|full English|cooked breakfast|rendang|biryani|jollof|satay|dim sum|nasi lemak|curry puff|roast|jerk|bibimbap|machboos|pie, |croque|quiche|merguez|harissa|bourguignon|cottage|spring rolls|crisps and|pork|prawn|lobster|dan dan|duck|snoek/;
 export const meatless = (x) => !MEAT.test(x);
 // Three of a list, one of them at least without meat: what is loaded for one meal of one flight. r() gives a number from 0 to 1
 export function three(list, r) {

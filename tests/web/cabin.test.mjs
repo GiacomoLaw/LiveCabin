@@ -6,6 +6,7 @@ import { overtake, action, create, menuOf, nextFlight, nextService, press, resum
 import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
 import { against, review } from "../../web/js/review.js";
+import { airlineOf } from "../../web/js/airlines.js";
 import { ageWords, stage } from "../../web/js/children.js";
 import { layout, choices, LAYOUTS } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
@@ -186,7 +187,7 @@ test("the state can be kept and carried on, and a sim reading is understood", ()
 });
 
 test("a budget airline sells its food and drinks, and nothing is given away", () => {
-  for (const [total, second] of [[95, false], [210, true]]) {
+  for (const [total, second] of [[108, false], [210, true]]) {
     const { S } = fly({ seed: 5, pax: 170, layout: "eco", service: "budget" }, total), fed = S.people.filter((p) => p.had.length).length;
     assert.deepEqual(S.done.slice(0, 3), ["shop", "collect", "gifts"]);
     assert.equal(S.done.includes("shop2"), second);
@@ -670,4 +671,24 @@ test("the summary of a flight adds up, and is put beside the flights before it",
   assert.equal(against(R, []), null);
   const B = against({ mood: 80, wait: 2 }, [{ mood: 70, wait: 3 }, { mood: 74, wait: null }, { mood: 60, wait: 4 }]);
   assert.deepEqual(B, { of: 3, mood: 12, wait: -1.5, best: true });
+});
+
+test("an airline has its own crew, food and words, by its cabin or its flight number", () => {
+  assert.equal(airlineOf({ layout: "cx321" }).name, "Cathay Pacific"); assert.equal(airlineOf({ layout: "a320", number: "IBE312" }).name, "Iberia"); assert.equal(airlineOf({ layout: "a320", number: "SQ22" }).name, "Singapore Airlines");
+  assert.equal(airlineOf({ layout: "a320", number: "DLH4" }).name, ""); assert.equal(airlineOf({ layout: "cx321", number: "BAW1" }).name, "Cathay Pacific");
+  const S = create({ seed: 4, pax: 240, layout: "sq77w", dep: "EGLL", from: "London", to: "Singapore" }, 0); S.hour = 13;
+  assert.ok(menuOf(S, "meal").includes("prawn laksa") && menuOf(S, "meal").includes("fish pie"));
+  assert.equal(new Set(S.crew.map((c) => c.name.split(" ")[0])).size, S.crew.length);
+  press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 300));
+  for (let i = 0; i < 10; i++) step(S, 1, demoAt(0, 300));
+  assert.match(S.said.text, /Selamat datang.*Singapore Airlines/);
+});
+
+test("a call bell is answered within minutes, whatever the crew are at", () => {
+  for (const [layoutId, pax] of [["a321", 180], ["b77w", 320]]) {
+    const S = create({ seed: 5, pax, layout: layoutId, dep: "EGLL", to: "Rome" }, 0), waits = []; press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 260));
+    for (let m = 0; m < 215; m += 1 / 60) { step(S, 1, demoAt(m, 260)); const a = action(S); if (a?.[0]) press(S, a[0]); }
+    const T = S.tally; console.log(layoutId, "bells", T.calls, "average", (T.wait / T.calls / 60).toFixed(1), "min, too slow", T.slow);
+    assert.ok(T.calls > 5 && T.wait / T.calls < 130 && T.slow <= T.calls * 0.06);
+  }
 });

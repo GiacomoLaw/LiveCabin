@@ -44,6 +44,8 @@ Every aircraft has a layout called **Standard**, which is what it opens with. Th
 <tr><td rowspan="1" valign="top"><b>Embraer 195</b></td><td>Standard</td><td>116</td><td>Embraer's standard cabin</td></tr>
 </table>
 
+Each airline has its own crew: what they wear, their names and how they welcome everyone, and food of its own beside what is from the airport it leaves from. In a Standard or full economy cabin the flight number says whose it is (BAW, SAA, IBE, CPA, SIA, ANA, JAL and LNK, or BA, SA, IB, CX, SQ, NH, JL and 4Z). The colours of Singapore Airlines, Cathay Pacific, Japan Airlines and Iberia are as they are described; the others, and the food, are close to theirs or a guess. They are in `airlines.js`.
+
 On most of these where each toilet, galley and cupboard is, and what the holds are like, is partly estimated.
 
 On the 747 **smoking permitted** can be ticked. About three in ten of the grown-ups smoke, and nearly all sit in the rows the map gives them: 6 and 7 in First, 23 to 25 in Business, 47 to 53 in Economy. They smoke in their seats or in the lounge only, never with the no smoking sign on, and nobody on board has a phone or a laptop.

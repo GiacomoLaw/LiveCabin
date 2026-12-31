@@ -403,13 +403,23 @@ function start(f, asDemo = false, kept = null) {
   flight = f;
   demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null;
   strays = false; diverting = false;
-  S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && layout(f.layout).aircraft == "b747", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
+  S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && layout(f.layout).aircraft == "b747", number: f.number || "", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
   env = null; picked = null; last = performance.now();
   view.x = 520; view.k = 0;
   airports = [];
   $("setup").hidden = true; $("setup").innerHTML = ""; $("next").dataset.was = ""; editing = false; $("flight").hidden = false;
   view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, $("view").clientHeight / tall()); setFollow(true);
   panel(); updates();
+}
+// A small plan of a cabin, to choose it by: the outline and every seat, in a colour for its class
+const KIND = { first: "First", biz: "Business", club: "Club", plus: "Premium Economy", eco: "Economy" };
+const classesOf = (k) => { const L = layout(k), n = {}; for (const s of L.seats) n[s.cls] = (n[s.cls] || 0) + 1; return Object.keys(KIND).filter((c) => n[c]).map((c) => [c, L.names?.[c] || (L.suites ? { biz: "Club", plus: "World Traveller Plus", eco: "World Traveller" }[c] : "") || KIND[c], n[c]]); };
+const plans = {};
+function plan(k) {
+  if (plans[k]) return plans[k];
+  const L = layout(k), { W } = L, x0 = L.bounds.x0, x1 = L.bounds.x1, nose = Math.min(W * 1.5, L.rows[0].x - x0 + W * 0.2), tail = L.lastX + 90, by = {};
+  for (const s of L.seats) (by[s.cls] ||= []).push(`M${(s.x - 24).toFixed(0)} ${s.y.toFixed(0)}h48`);
+  return (plans[k] = `<svg viewBox="${x0} -14 ${x1 - x0} ${W + 28}" aria-hidden="true"><path class="hull" d="M${x0} ${W / 2}C${x0 + nose * 0.18} ${W * 0.12} ${x0 + nose * 0.6} 0 ${x0 + nose} 0H${tail}C${tail + (x1 - tail) * 0.5} 0 ${x1 - 60} ${W * 0.36} ${x1} ${W * 0.42}V${W * 0.58}C${x1 - 60} ${W * 0.64} ${tail + (x1 - tail) * 0.5} ${W} ${tail} ${W}H${x0 + nose}C${x0 + nose * 0.6} ${W} ${x0 + nose * 0.18} ${W * 0.88} ${x0} ${W / 2}Z"/>${Object.entries(by).map(([c, d]) => `<path class="${c}" d="${d.join("")}"/>`).join("")}</svg>`);
 }
 let form = { layout: "a320", pax: 136, number: "", dep: null, arr: null, quick: false, both: false, service: "full", smoking: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 };
 // what the place is called in a sentence: "Nice", not "Nice Cote D'Azur Airport"
@@ -553,8 +563,8 @@ function setup() {
     <label>To<input id="arr" value="${esc(form.arr?.icao || "")}" placeholder="ICAO code or city" /><span class="hint" id="arrh"></span></label>
     <label>Flight number<input id="number" value="${esc(form.number)}" maxlength="10" placeholder="Optional" /></label>
     <label>Passengers<input id="pax" type="number" min="1" max="${seats}" value="${Math.min(form.pax, seats)}" required /></label>
-    <label>Aircraft<select id="craft">${Object.entries(AIRCRAFT).map(([k, { name: w }]) => `<option value="${k}"${k == craft() ? " selected" : ""}>${w}</option>`).join("")}</select></label>
-    <label>Layout<select id="layout">${choices(LAYOUTS[form.layout]?.aircraft || "a320").map((k) => [k, LAYOUTS[k]]).map(([k, l]) => `<option value="${k}"${k == form.layout ? " selected" : ""}>${l.name}: ${layout(k).seats.length} seats${l.front ? `, ${l.front} to row ${layout(k).ahead}` : ""}</option>`).join("")}</select></label>
+    <label class="all">Aircraft<select id="craft">${["Airbus", "Boeing", "Embraer"].map((maker) => `<optgroup label="${maker}">${Object.entries(AIRCRAFT).filter(([, a]) => a.name.startsWith(maker)).sort((a, b) => a[1].name.localeCompare(b[1].name, "en", { numeric: true })).map(([k, { name: w }]) => { const n = choices(k).length; return `<option value="${k}"${k == craft() ? " selected" : ""}>${w}${n > 1 ? ` (${n} cabins)` : ""}</option>`; }).join("")}</optgroup>`).join("")}</select></label>
+    <fieldset class="all cabins"><legend>Cabin</legend>${choices(craft()).map((k) => `<label class="cabin"><input type="radio" name="cabin" value="${k}"${k == form.layout ? " checked" : ""} /><span class="n">${esc(LAYOUTS[k].name)}</span><b>${layout(k).seats.length} seats</b>${plan(k)}<span class="cls">${classesOf(k).map(([c, name, n]) => `<span><i class="${c}"></i>${n} ${esc(name)}</span>`).join("")}</span></label>`).join("")}<input type="hidden" id="layout" value="${form.layout}" /></fieldset>
     <label class="all">Type of airline<select id="service">${Object.entries(AIRLINES).map(([k, w]) => `<option value="${k}"${k == form.service ? " selected" : ""}>${w}</option>`).join("")}</select></label>
     <label>Checked bags<input id="bags" type="number" min="0" max="${AIRCRAFT[craft()].most[0]}" value="${form.bags ?? ""}" placeholder="Worked out for you" /></label>
     <label>Cargo, kg<input id="cargo" type="number" min="0" max="${AIRCRAFT[craft()].most[1]}" value="${form.cargo}" /></label>
@@ -563,7 +573,7 @@ function setup() {
     <label class="tick"><input type="checkbox" id="smoking"${form.smoking ? " checked" : ""} /> Smoking permitted, as it was then</label>` : ""}
     <label class="tick"><input type="checkbox" id="quick"${form.quick ? " checked" : ""} /> Quick boarding and loading</label>
     <p id="len" class="all hint"></p>
-    <div class="all row"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button>${prefs.review ? '<button type="button" data-do="review">Your last flight</button>' : ""}</div>
+    <div class="all row begin"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button>${prefs.review ? '<button type="button" data-do="review">Your last flight</button>' : ""}</div>
     <details class="all mute" id="about"><summary>Licences and credits</summary><pre></pre></details></form>`;
   $("about").ontoggle = async () => { const p = $("about").querySelector("pre"); if (!p.textContent) p.textContent = await fetch("third-party.txt").then((r) => r.text()).catch(() => ""); };
   suggest();
@@ -573,7 +583,7 @@ function setup() {
     setup(); $("craft").focus();
   };
   // (with as many on board as before, for its size)
-  $("layout").onchange = () => { const to = $("layout").value, was = layout(form.layout).seats.length, n = layout(to).seats.length, full = Math.min(1, (+$("pax").value || 1) / was); $("pax").max = n; $("pax").value = Math.max(1, Math.round(full * n)); form.layout = to; };
+  el.querySelector(".cabins").onchange = (e) => { const to = $("layout").value = e.target.value, was = layout(form.layout).seats.length, n = layout(to).seats.length, full = Math.min(1, (+$("pax").value || 1) / was); $("pax").max = n; $("pax").value = Math.max(1, Math.round(full * n)); form.layout = to; };
   $("sbgo").onclick = () => simbrief().then((note) => { if (note.done) setup(); hints(note); });
   el.querySelector("form").onsubmit = (e) => { e.preventDefault(); read(); start({ ...form, mins: airTime() }); };
   $("demo").onclick = () => { read(); start({ ...form, number: "DEMO", dep: find("EGKK"), arr: find("LFMN"), mins: 95 }, true); press(S, "board"); };

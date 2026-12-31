@@ -1,3 +1,4 @@
+import { airlineOf, HIM, wears } from "./airlines.js";
 // Who is on board: names, ages, who travels with whom, and what they like to do.
 const FIRST = "Amelia Oliver Isla George Ava Noah Mia Arthur Freya Leo Grace Theo Ella Jack Sofia Luca Marta Pablo Lucia Mateo Emma Louis Chloe Hugo Lena Felix Hanna Jonas Giulia Marco Chiara Paolo Aisha Omar Priya Arjun Yuki Haruto Mei Wei Zoe Adam Ines Tomas Klara Emil Nora Erik Fatima Yusuf Alice Henry Rosa Diego Anya Ivan Ruth Samuel Orla Finn".split(" ");
 const LAST = "Hughes Carter Bennett Shaw Rossi Ferrari Moreau Lefevre Garcia Torres Schmidt Weber Novak Kowalski Jensen Lindgren Murphy Walsh Khan Patel Sharma Tanaka Sato Chen Wong Okafor Mensah Silva Costa Dubois Keller Fischer Ward Ellis Price Marsh Reid Fox Lowe Grant".split(" ");
@@ -64,8 +65,13 @@ export function passengers(S, L, count) {
 }
 
 export function crewOf(S, L) {
-  return L.team.map((T, i) => ({
-    id: T.id, crew: true, name: `${pick(S, FIRST)} ${pick(S, LAST)}`, role: T.role, zone: T.zone, top: i ? "#26365a" : "#6b2436", hair: pick(S, HAIR.slice(0, 5)), skin: pick(S, SKIN), long: rnd(S) < 0.6,
-    x: 0, y: 0, rot: 180, path: [], ops: [], job: "", act: "Getting the cabin ready", st: "seated",
-  }));
+  const A = airlineOf(S.cfg), names = A.first?.split(" ") || FIRST, last = A.last?.match(/van \w+|\S+/g) || LAST, used = new Set();
+  return L.team.map((T, i) => {
+    let name = pick(S, names); for (let k = 0; used.has(name) && k < names.length; k++) name = names[(names.indexOf(name) + 1) % names.length]; used.add(name);
+    const him = HIM.has(name), long = rnd(S) < (him ? 0.05 : 0.8);
+    return {
+      id: T.id, crew: true, name: `${name} ${pick(S, last)}`, role: T.role, zone: T.zone, ...wears(A, i, him), hair: pick(S, A.hair || HAIR.slice(0, 5)), skin: pick(S, A.skin || SKIN), long,
+      x: 0, y: 0, rot: 180, path: [], ops: [], job: "", act: "Getting the cabin ready", st: "seated",
+    };
+  });
 }

@@ -1,5 +1,6 @@
 // What makes a long flight long: First and Club served by hand from the galley, course by course, and beds made up for them; the lights and the
 // blinds down once everyone has eaten, half of the crew at a time off to rest, and the lights slowly up again before the last meal.
+import { airlineOf } from "./airlines.js";
 import { ranOut, tally } from "./review.js";
 import { plateOf } from "./children.js";
 import { cheer, free, go, inRow, L_, menuOf, nextService, partOf, pa, say, sober, task, wait } from "./cabin.js";
@@ -44,7 +45,7 @@ export function fineStep(S, env) {
     if (["dinner", "tray", "brunch"].includes(k)) {
       const n = S.people.filter((p) => byHand(S).some((r) => r.a == seatOf(S, p).a && r.rows.includes(seatOf(S, p).row))).length;
       // (their own menu: the last main course is the one without meat or fish)
-      const card = fineMenu(S.cfg.dep, partOf(S.hour) == "morning", k == "brunch" || env.total < 100);
+      const card = fineMenu(S.cfg.dep, partOf(S.hour) == "morning", k == "brunch" || env.total < 100, airlineOf(S.cfg).fine);
       F.card = card; F.menu = card.main.map((what, i) => ({ what, green: i == 2, left: Math.ceil(n * [0.46, 0.38, 0.32][i]) + 1 }));
       say(S, `On the menu in ${where(S)}: ${F.menu.map((x) => x.what).join(", ").replace(/, ([^,]*)$/, " or $1")}`);
     }

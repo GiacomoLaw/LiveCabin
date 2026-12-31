@@ -129,7 +129,7 @@ function pose(p) {
 const TABLED = ["laptop", "crossword", "sudoku", "journal", "papers", "stickers", "draw", "eat", "eatgreens", "snack"];
 const TABLE = '<rect x="17" y="-22" width="30" height="44" rx="4" class="cv-under"/><rect x="19" y="-20" width="26" height="40" rx="3" class="cv-table"/><path class="cv-joint" d="M21 0H43"/>',
   VEST = '<path d="M-9 -13H8M-9 13H8" stroke="#eef58a" stroke-width="4.500" stroke-linecap="round" fill="none"/>', HAT = '<circle cx="-1" r="11" fill="#f4f1ea" stroke="#0003"/><path d="M8 -7Q15 0 8 7Z" fill="#f4f1ea" stroke="#0003"/>',
-  SCARF = '<path d="M6 -6L13 0L6 6Z" fill="#c9463d"/>';
+  SCARF = (p) => `${p.batik ? '<path d="M-9 -15q3 3 0 6M-3 -18q3 3 0 6M-10 9q3 3 0 6M-3 12q3 3 0 6M-13 -4q3 4 0 8" stroke="#f3e2b0" stroke-opacity=".75" stroke-width="1.800" fill="none" stroke-linecap="round"/>' : ""}${p.trim ? `<path d="M-11 -17H4M-11 17H4" stroke="${p.trim}" stroke-width="1.800" stroke-linecap="round"/>` : ""}<path d="M2 -14.500L12.500 -9L6 -4H13L16.500 0L13 4H6L12.500 9L2 14.500L-1 10V-10Z" fill="${p.scarf || "#c9463d"}" stroke="#0004" stroke-width=".7"/>`;
 // amount is how far through its little movement it is: 0 to 1, or from one foot ahead to the other, -1 to 1, for whoever walks
 function figure(p, amount) {
   const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], tray = k == "seat" && !p.crew && (TABLED.includes(item) || ((p.have || p.tray) && item != "sleep")), kid = stage(p);
@@ -139,7 +139,7 @@ function figure(p, amount) {
   s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", topOf(p)).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
   if (carried(p)) s += HOLDS[carried(p)];
   if (p.vest) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${VEST}`) + HAT;
-  else if (p.crew && !p.pilot) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${SCARF}`);
+  else if (p.crew && !p.pilot) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, (m) => m + SCARF(p));
   return s;
 }
 // How somebody moves: the feet in an even stride; those at work without a break; and in a seat a movement of about a second now and then,
@@ -167,7 +167,7 @@ function facing(p, t) {
 }
 function face(p, t, px, close) {
   const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), amount = motion(p, t, n, close), at = pose(p),
-    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p)].join("|"), key = `${look}|${amount}|${px}`;
+    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? p.scarf || 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p)].join("|"), key = `${look}|${amount}|${px}`;
   const img = picture(key, () => figure(p, amount), PLACE, px) || (p.last && kept.get(p.last)?.img);
   if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
   return { img, at };
