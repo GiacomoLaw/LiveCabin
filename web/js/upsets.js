@@ -42,7 +42,7 @@ export function unwell(S, p, dt) {
   if ((p.left -= dt) > 0) return true;
   if (p.k == "sick") { p.queasy = Math.min(p.queasy, 0.78); p.bagged = false; if (!p.call) { p.sick = true; p.call = S.t; p.ask = "somebody to take the bag, and some water"; S.calls.push(p.id); } act(p, "queasy", "Pale, eyes closed, a little better for it", between(S, 90, 240)); return true; }
   if (p.ill < 2 && p.queasy > 0.66 && !p.call && !p.child) { p.ill = 2; p.sick = true; p.call = S.t; p.ask = "a sick bag"; S.calls.push(p.id); act(p, "queasy", "Holding the bag from the seat pocket, just in case", between(S, 60, 160)); return true; }
-  act(p, "queasy", p.child && rnd(S) < 0.6 ? pick(S, ["Saying that their tummy hurts", "Leaning on a grown-up, very quiet", "Holding a bag that a grown-up gave them"]) : pick(S, ["Feeling queasy, eyes on the horizon", "Breathing slowly, with the air vent on full", "Forehead against the seat in front", "Feeling queasy, and not reading any more", "Sitting very still, hands on the armrests", "Sipping water, a little at a time"]), between(S, 50, 200));
+  act(p, "queasy", p.child && (p.age < 9 || rnd(S) < 0.5) ? pick(S, ["Saying that their tummy hurts", "Leaning on a grown-up, very quiet", "Holding a bag that a grown-up gave them"]) : pick(S, ["Feeling queasy, eyes on the horizon", "Breathing slowly, with the air vent on full", "Forehead against the seat in front", "Feeling queasy, and not reading any more", "Sitting very still, hands on the armrests", "Sipping water, a little at a time"]), between(S, 50, 200));
   return true;
 }
 function better(p) { if (p.well) p.skin = p.well; Object.assign(p, { ill: 0, well: null, bagged: false, sick: false }); }

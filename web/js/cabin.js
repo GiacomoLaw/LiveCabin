@@ -99,12 +99,12 @@ export function create(cfg, now = Date.now()) {
 // whatever is new since then is filled in, and all that was there stays. Nothing if it cannot be carried on.
 // (what one of the crew was doing in a galley is done where they stand in it now: that may be somewhere else than it was)
 function replaced(S, c) {
-  const post = L_(S).posts[c.id], late = (o) => o?.wait != null && o.item == "galley" && !/\bbed\b/.test(o.act);
+  const post = L_(S).posts[c.id], j = L_(S).jumps[c.id], sits = (o) => o?.wait != null && o.item == "sit" && !/^Resting/.test(o.act), late = (o) => sits(o) || (o?.wait != null && o.item == "galley" && !/\bbed\b/.test(o.act));
   if (!post || c.cart || !c.ops) return;
-  const spot = (o) => (post.deep && !post.idle && /oading the trolley|trolley ready/.test(o.act) ? standsBack(post) : go(post.x, post.y)), out = [];
+  const spot = (o) => (sits(o) ? go(j.x, j.y) : post.deep && !post.idle && /oading the trolley|trolley ready/.test(o.act) ? standsBack(post) : go(post.x, post.y)), out = [];
   if (!c.path.length && late(c.ops[0])) out.push(spot(c.ops[0]));
   else if (c.path.length && late(c.ops[0])) { c.path = []; out.push(spot(c.ops[0])); }
-  c.ops.forEach((o, i) => { out.push(o.go && late(c.ops[i + 1]) ? { ...o, ...spot(c.ops[i + 1]), act: o.act } : late(o) ? { ...o, rot: post.rot } : o); });
+  c.ops.forEach((o, i) => { out.push(o.go && late(c.ops[i + 1]) ? { ...o, ...spot(c.ops[i + 1]), act: o.act } : late(o) ? { ...o, rot: sits(o) ? j.rot : post.rot } : o); });
   c.ops = out;
 }
 export function resume(kept) {
@@ -1007,16 +1007,16 @@ function idling(S, env) {
     if (S.hush && makeBed(S, c)) continue;
     if (L.upper?.bar && c.id == "cc12" && S.stage == "cruise" && !S.svc && !S.told[40]) { task(c, "idle", [go(...L.upper.foot), { ...wait(between(S, 6, 14) * MIN, "Looking after the bar in the lounge", "up", 90), at: [L.upper.bar[0], L.upper.bar[1] - 42] }]); continue; }
     const post = L.posts[c.id], r = rnd(S);
-    if (r < 0.34) task(c, "idle", [go(post.x, post.y), wait(between(S, 90, 260), pick(S, asleepNow(S) ? ["Tidying the galley", "Counting the stock", "Pouring water for the next round", "Checking the list for the morning"] : ["Tidying the galley", "Counting the stock", "Making coffee", "Carrying ice from the drawer", "Wiping down the galley", "Getting the glasses out"]), "galley", post.rot)]);
-    else if (r < 0.46 && S.people.some((p) => nervy(p) && mine(p))) {
+    if (r < 0.46) task(c, "idle", [go(post.x, post.y), wait(between(S, 90, 260), pick(S, asleepNow(S) ? ["Tidying the galley", "Counting the stock", "Pouring water for the next round", "Checking the list for the morning"] : ["Tidying the galley", "Counting the stock", "Making coffee", "Carrying ice from the drawer", "Wiping down the galley", "Getting the glasses out"]), "galley", post.rot)]);
+    else if (r < 0.55 && S.people.some((p) => nervy(p) && mine(p))) {
       const p = S.people.find((p) => nervy(p) && mine(p)), s = seatOf(S, p);
       p.calmed = true;
       task(c, "call", [{ ...go(legs(s), L.ay(s.a, legs(s))), act: `Going to see how ${p.seat} is doing` }, wait(between(S, 35, 70), `Reassuring ${p.name.split(" ")[0]} in ${p.seat}, a nervous flyer`, "", face(s)), { done: "calm", id: p.id }]);
     }
-    else if (r < 0.62) task(c, "idle", sweepOps(S, c, asleepNow(S) ? pick(S, ["Walking quietly through the cabin", "Coming round with water in the dark"]) : S.dark ? "Walking quietly through the cabin" : pick(S, ["Walking through the cabin", "Offering water", "Checking on everyone"]), 32));
-    else if (r < 0.74 && T.lav && !S.lavs[T.lav]) task(c, "idle", [go(...L.lavs.find((l) => l.id == T.lav).way[0]), wait(40, "Checking the lavatory", "", T.lavRot)]);
-    else if (r < 0.82 && c.id == "cc1") task(c, "idle", [go(...L.cockpit), wait(100, pick(S, ["On the flight deck with coffee for the pilots", "On the flight deck, seeing whether the pilots need anything", "Telling the pilots how the cabin is"]), L.upper ? "up" : "", 180)]);
-    else { const j = L.jumps[c.id]; task(c, "idle", [go(j.x, j.y), wait(between(S, 150, 400), pick(S, ["Having a short break", "Having a cup of tea", "Filling in the cabin log", ...(() => { const o = S.crew.find((x) => x != c && teamOf(S, x).calls[0] == T.calls[0]); return !o ? [] : [`Comparing days off with ${o.name.split(" ")[0]}`, `Telling ${o.name.split(" ")[0]} about the last hotel`]; })()]), "sit", 0)]); }
+    else if (r < 0.71) task(c, "idle", sweepOps(S, c, asleepNow(S) ? pick(S, ["Walking quietly through the cabin", "Coming round with water in the dark"]) : S.dark ? "Walking quietly through the cabin" : pick(S, ["Walking through the cabin", "Offering water", "Checking on everyone"]), 32));
+    else if (r < 0.8 && T.lav && !S.lavs[T.lav]) task(c, "idle", [go(...L.lavs.find((l) => l.id == T.lav).way[0]), wait(40, "Checking the lavatory", "", T.lavRot)]);
+    else if (r < 0.87 && c.id == "cc1") task(c, "idle", [go(...L.cockpit), wait(100, pick(S, ["On the flight deck with coffee for the pilots", "On the flight deck, seeing whether the pilots need anything", "Telling the pilots how the cabin is"]), L.upper ? "up" : "", 180)]);
+    else { const j = L.jumps[c.id]; task(c, "idle", [go(j.x, j.y), wait(between(S, 150, 400), pick(S, ["Having a short break", "Having a cup of tea", "Filling in the cabin log", ...(() => { const o = S.crew.find((x) => x != c && teamOf(S, x).calls[0] == T.calls[0]); return !o ? [] : [`Comparing days off with ${o.name.split(" ")[0]}`, `Telling ${o.name.split(" ")[0]} about the last hotel`]; })()]), "sit", j.rot)]); }
   }
 }
 
@@ -1303,7 +1303,7 @@ function tick(S, dt, env) {
     }
   }
   if (S.stage == "turn") { turnStep(S, dt); for (const c of [...(S.turn?.staff || [])]) ops(S, c, dt); }
-  if (S.stage == "empty") for (const c of S.crew) if (free(c) && c.job == "tidy") task(c, "rest", [go(L_(S).jumps[c.id].x, L_(S).jumps[c.id].y), wait(1e9, "Finished, and having a sit down", "sit", 0)]);
+  if (S.stage == "empty") for (const c of S.crew) if (free(c) && c.job == "tidy") task(c, "rest", [go(L_(S).jumps[c.id].x, L_(S).jumps[c.id].y), wait(1e9, "Finished, and having a sit down", "sit", L_(S).jumps[c.id].rot)]);
   if (slow && !["parked", "leaving", "empty", "turn"].includes(S.stage)) for (const p of S.people) if (seated(p)) sitting(S, p, slow, env);
   walkers(S, dt);
   for (const c of S.crew) ops(S, c, dt);

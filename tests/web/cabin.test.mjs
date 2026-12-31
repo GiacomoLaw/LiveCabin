@@ -770,3 +770,21 @@ test("somebody who drinks too much is told so, then refused, and it ends; never 
   }
   console.log("flights with one", some, "dealt with", dealt); assert.ok(some >= 1 && some <= 12 && dealt >= some - 1);
 });
+
+test("every crew seat is against something, facing the door it is for, clear of seats, aisles and toilets, and no door is left without", () => {
+  for (const id in LAYOUTS) {
+    const L = layout(id), J = Object.values(L.jumps).filter((j) => j.x < 6500), hits = (j, [x, y, w, h]) => j.x + 11 > x && j.x - 23 < x + w && j.y + 16 > y && j.y - 16 < y + h, seen = new Set();
+    for (const j of J) {
+      const back = j.x + (j.rot == 180 ? 29 : -29), name = `${id} at ${Math.round(j.x)}, ${Math.round(j.y)}`;
+      for (const s of L.seats) assert.ok(Math.abs(s.x - j.x) > 40 || Math.abs(s.y - j.y) > 36, `${name} on ${s.id}`);
+      for (let a = 0; a < L.aisles; a++) assert.ok(Math.abs(L.ay(a, j.x) - j.y) > 25, `${name} in the aisle`);
+      for (const o of J) assert.ok(o == j || Math.abs(o.x - j.x) > 38 || Math.abs(o.y - j.y) > 35, `${name} in another`);
+      for (const l of L.lavs) assert.ok(!hits({ x: j.x, y: j.y }, [l.x + 14, l.y + 4, l.w - 28, l.h - 8]), `${name} in a toilet`);
+      // facing the door, and never far from it
+      const d = L.doors.reduce((a, b) => (Math.abs(b.x - j.x) + Math.abs(b.y - j.y) * 0.2 < Math.abs(a.x - j.x) + Math.abs(a.y - j.y) * 0.2 ? b : a)); seen.add(Math.round(d.x));
+      assert.ok(Math.abs(d.x - j.x) < 95 && (j.rot == 180 ? d.x < back : d.x > back), `${name} faces away from the door`);
+      if (L.built) assert.ok(L.bulk.some(([x, y]) => Math.abs(x - back) < 3 && y == j.y) || L.lavs.some((l) => back > l.x - 6 && back < l.x + l.w + 6 && j.y > l.y && j.y < l.y + l.h) || L.boxes.some(([, x, y, w, h]) => back > x - 6 && back < x + w + 6 && j.y > y && j.y < y + h) || L.walls.some((x) => Math.abs(x - back) < 9), `${name} has nothing behind it`);
+    }
+    if (L.aisles == 2 && J.length >= L.doors.length) assert.equal(seen.size, new Set(L.doors.map((d) => Math.round(d.x))).size, `${id}: a door with nobody`);
+  }
+});

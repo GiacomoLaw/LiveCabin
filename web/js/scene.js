@@ -83,7 +83,7 @@ export function cabinScene(L) {
     ${under(190, 236, 44, W - 240, 3)}${box(190, 236, 44, W - 240, 3, "cv-cut")}${[0, 1, 2].map((i) => box(195, 241 + i * 41, 34, 37, 2, "cv-cut2") + line(`M193 ${252 + i * 41}v12`, "#6d7781", 2)).join("")}
     <g transform="translate(${more} 0)">${L.back == "flex" ? `${under(2610, 4, 137, 126, 3)}${box(2610, 4, 137, 126, 3, "cv-wood")}${box(2699, 6, 48, 122, 2, "cv-stone")}<g transform="translate(2747 7) rotate(90) scale(.8 .76)">${GALLEY.short}</g>${[0, 1, 2, 3].map((i) => `<g transform="translate(2697 ${7 + i * 30.5}) rotate(90)">${stowed(0, 0, 29, 83)}</g>`).join("")}` : `${under(2630, 4, 117, W - 8, 3)}${box(2630, 4, 117, W - 8, 3, "cv-wood")}${box(2699, 6, 48, W - 12, 2, "cv-stone")}<g transform="translate(2747 8) rotate(90) scale(1.52 .76)">${GALLEY.long}</g>${Array.from({ length: 11 }, (_, i) => `<g transform="translate(2697 ${8 + i * 32.3}) rotate(90)">${stowed(0, 0, 30.5, 64)}</g>`).join("")}`}</g>
     ${wall(0, 0, 150)}${wall(0, 220, W)}${L.back == "flex" ? wall(end - 2, 4, 108) + wall(end - 2, 262, W - 4) : ""}
-    ${Object.values(L.jumps).map((j) => `<g class="cv-crewseat" transform="translate(${j.x} ${j.y}) rotate(${j.rot})">${under(-22, -17, 30, 34, 5)}${box(-16, -17, 28, 34, 6, "cv-cush")}${box(-24, -18, 11, 36, 4, "cv-back")}</g>`).join("")}`;
+    ${(L.bulk || []).map(([x, y]) => box(x - 4, y - 19, 8, 38, 1.5, "cv-cut")).join("")}${Object.values(L.jumps).map((j) => `<g class="cv-crewseat" transform="translate(${j.x} ${j.y}) rotate(${j.rot})">${under(-24, -18, 17, 36, 4)}${box(-24, -18, 10, 36, 3.5, "cv-back")}${box(-15, -15, 6, 30, 2.5, "cv-cush")}</g>`).join("")}`;
 }
 
 // the hold: frames and floor panels, with the wing box, the main gear and the avionics between the compartments

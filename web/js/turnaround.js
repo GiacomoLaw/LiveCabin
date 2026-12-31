@@ -93,7 +93,7 @@ export function turnStep(S, dt) {
   if (T.ready && T.next && !T.hold) { S.stage = "waiting"; S.turn = null; for (const c of S.crew) task(c, "", []); return; }
   for (const c of S.crew) if (free(c)) {
     const post = L_(S).posts[c.id], j = L_(S).jumps[c.id];
-    task(c, "break", !T.ready && c.id == "cc1" && !catered(T) ? [go(post.x, post.y), wait(60, "Checking the catering against the list", "galley", post.rot)] : [go(j.x, j.y), wait(60, c.id == "cc2" ? "Reading through the next flight's passengers" : "Having a break before the next flight", "sit", 0)]);
+    task(c, "break", !T.ready && c.id == "cc1" && !catered(T) ? [go(post.x, post.y), wait(60, "Checking the catering against the list", "galley", post.rot)] : [go(j.x, j.y), wait(60, c.id == "cc2" ? "Reading through the next flight's passengers" : "Having a break before the next flight", "sit", j.rot)]);
   }
 }
 // moved off before it was all done

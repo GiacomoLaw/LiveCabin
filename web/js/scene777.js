@@ -54,7 +54,7 @@ export function deck777(L) {
     ${L.rows.map((r) => [0, 1].filter((a) => L.seats.some((s) => s.row == r.n && s.a == a)).map((a) => `<text x="${r.x + 2}" y="${(L.ay(a, r.x) + 1).toFixed(0)}" style="font:600 13px Archivo,system-ui,sans-serif;fill:#ffffff5c;text-anchor:middle;dominant-baseline:middle">${r.n}</text>`).join("")).join("")}
     ${parts}${L.galleys.map((g) => galley(...g, g.open == 180)).join("")}${closet(704, 215, 48, 160)}${P.closets.map((g) => closet(...g)).join("")}
     
-    ${L.lavs.map((l) => (l.ahead ? `<g transform="translate(${2 * l.x + l.w} 0) scale(-1 1)">${lavatory(l)}</g>` : lavatory(l))).join("")}${Object.values(L.jumps).map(crewSeat).join("")}`;
+    ${L.bulk.map(([x, y]) => wall(x, y - 19, y + 19)).join("")}${L.lavs.map((l) => (l.ahead ? `<g transform="translate(${2 * l.x + l.w} 0) scale(-1 1)">${lavatory(l)}</g>` : lavatory(l))).join("")}${Object.values(L.jumps).map(crewSeat).join("")}`;
 }
 
 export function hold777(L) {

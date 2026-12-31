@@ -5,7 +5,7 @@ import { babySeat, grow, heldChild, heldLook, lapBaby, lapLook, lookOf, stage, t
 import { FIGURES } from "./art.js";
 import { L_ } from "./cabin.js";
 import { compsOf, DOLLY, sides } from "./hold.js";
-import { clothOf, deck747, hold747, inside747, insideUpper, seatBack747, upper747, windows747 } from "./scene747.js";
+import { clothOf, crewPan, deck747, hold747, inside747, insideUpper, seatBack747, upper747, windows747 } from "./scene747.js";
 import { BED, bed, cloth777, deck777, duvet, hold777, inside777, seatBack777, windows777 } from "./scene777.js";
 import { blinds } from "./longhaul.js";
 import { backBuilt, deckBuilt, holdBuilt, insideBuilt, windowsBuilt } from "./scenefleet.js";
@@ -17,7 +17,7 @@ const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect
 // ---------- pictures ----------
 // Pictures of people and things together take up no more than this, and go when they have not been shown for longest. The whole aircraft is
 // kept only at the size it is being shown.
-const STAYS = /^(back |bed\||duvet\|)/, kept = new Map(), MOST = 34e6, shown = new Set();
+const STAYS = /^(back |top |crew seat|bed\||duvet\|)/, kept = new Map(), MOST = 34e6, shown = new Set();
 let held = 0, tidied = 0;
 export const memory = () => ({ pictures: [...kept.values()].filter((x) => x.img && !x.big).length, held: Math.round(held / 1e6), aircraft: [...kept.values()].filter((x) => x.img && x.big).reduce((a, x) => a + (x.img.width * x.img.height * 4) / 1e6, 0), strips: [...shown].map((s) => (s.strips.length * 384 * s.high * 8) / 1e6) });
 function tidy() {
@@ -426,6 +426,31 @@ function smoke(c, S, L, people, t, seen) {
   }
 }
 const armful = (q, p) => { if (q && q.arms_ != p) Object.defineProperty(q, "arms_", { value: p, writable: true, configurable: true, enumerable: false }); };
+// what stands out on the worktops: trays before a meal, glasses and bottles before drinks, something to help yourself to in the night
+const TOPS = { trays: [0, 1, 2].map((i) => `<rect x="${-9 + i * 1.2}" y="${-10 + i * 1.2}" width="17" height="20" rx="2" fill="${["#aeb6bf", "#bcc4cc", "#cbd2d9"][i]}" stroke="#0004" stroke-width=".7"/>`).join("") + '<rect x="-3" y="-4" width="7" height="6" rx="1" fill="#e08a3c"/><circle cx="5" cy="6" r="2.400" fill="#fff"/>',
+  bread: '<rect x="-9" y="-10" width="18" height="20" rx="5" fill="#a9793f" stroke="#0005"/><path d="M-8 -5H8M-8 0H8M-8 5H8" stroke="#8a5f2e" stroke-width="1"/><ellipse cx="-3" cy="-4" rx="3.800" ry="3" fill="#dcae6b"/><ellipse cx="3" cy="1" rx="3.800" ry="3" fill="#d2a05a"/><ellipse cx="-2" cy="5" rx="3.800" ry="3" fill="#e0b675"/>',
+  pots: '<circle cy="-5" r="5.500" fill="#c9d0d7" stroke="#0006"/><circle cy="-5" r="2" fill="#59616d"/><path d="M5 -5h5" stroke="#c9d0d7" stroke-width="2.500"/><circle cy="7" r="5.500" fill="#dfe5ea" stroke="#0006"/><circle cy="7" r="2" fill="#7a4a2b"/><path d="M5 7h5" stroke="#dfe5ea" stroke-width="2.500"/>',
+  bottles: '<circle cx="-4" cy="-7" r="3.600" fill="#3f7d53" stroke="#0005"/><circle cx="4" cy="-6" r="3.600" fill="#7c2f34" stroke="#0005"/><circle cx="-3" cy="2" r="3.600" fill="#e6c25a" stroke="#0005"/><circle cx="5" cy="3" r="3.600" fill="#9fd0ea" stroke="#0005"/><circle cx="-4" cy="-7" r="1.200" fill="#fff8"/><circle cx="4" cy="-6" r="1.200" fill="#fff8"/><circle cx="0" cy="10" r="3" fill="#e4f0f8" stroke="#8b949d" stroke-width=".7"/>',
+  snacks: '<rect x="-9" y="-11" width="18" height="22" rx="4" fill="#b98a4e" stroke="#0005"/><rect x="-7" y="-9" width="6" height="8" rx="1" fill="#d8574a"/><rect x="1" y="-8" width="6" height="7" rx="1" fill="#4b9be0"/><circle cx="-3" cy="4" r="3.200" fill="#7fb05a"/><circle cx="4" cy="5" r="3.200" fill="#e0913c"/>',
+  water: '<circle cx="-3" cy="-6" r="4.200" fill="#9fd0ea" stroke="#0005"/><circle cx="-3" cy="-6" r="1.500" fill="#2f66a8"/><circle cx="4" cy="1" r="3" fill="#fff" stroke="#8b949d" stroke-width=".8"/><circle cx="-2" cy="5" r="3" fill="#fff" stroke="#8b949d" stroke-width=".8"/>',
+  cloth: '<rect x="-7" y="-9" width="14" height="17" rx="2" fill="#dfe5ea" stroke="#0003" transform="rotate(12)"/><path d="M-6 -3L7 0M-6 2L6 5" stroke="#8fb4d6" stroke-width="1.500"/>' };
+function tops(S) {
+  const k = S.svc?.k || S.fine?.k || "";
+  if (/meal|snack|dinner|brunch|shop/.test(k)) return ["trays", "bread", "trays", "water", "trays", "bottles"];
+  if (/collect|clear/.test(k)) return ["trays", "cloth", "", "trays", "", "cloth"];
+  if (k == "tea") return ["pots", "water", "pots", "bread", "pots", "cloth"];
+  if (/drinks|after/.test(k)) return ["bottles", "water", "bottles", "bread", "bottles", "water"];
+  if (S.hush && !S.wake) return ["snacks", "water", "", "snacks", "water", ""];
+  if (["waiting", "boarding"].includes(S.stage)) return ["trays", "", "bottles", "trays", "", "water"];
+  if (S.secure || ["ready", "taxi", "takeoff", "taxiin", "climb"].includes(S.stage) && !S.free) return [];
+  return ["water", "", "pots", "", "cloth", "bottles"];
+}
+function worktops(c, S, L, px, seen) {
+  // (the front of each worktop that is open to the space by a door)
+  const all = (L.tops ||= (L.galleys || (L.boxes || []).filter((b) => b[0] == "gal").map((b) => b.at)).flatMap((g, n) => { const [x, y, w, h] = g, f = Math.min(13, w * 0.16) + 11, k = Math.max(1, Math.floor((h - 10) / 40)); return Array.from({ length: k }, (_, i) => ({ x: g.open == 180 ? x + w - f : x + f, y: y + 5 + ((h - 10) * (i + 0.5)) / k, turn: g.open == 180, i: i + n * 2 })); }));
+  const list = tops(S); if (!list.length) return;
+  for (const o of all) { const k = list[o.i % list.length]; if (!k || !seen(o.x)) continue; const img = picture(`top ${k}|${px}`, () => TOPS[k], [-14, -14, 28, 28], px); if (img) { c.save(); c.translate(o.x, o.y); if (o.turn) c.rotate(Math.PI); put(c, img, [-14, -14, 28, 28]); c.restore(); } }
+}
 // a trolley in the aisle
 function pushed(c, L, k, px) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, L.ay(k.a, k.x)); if (img) put(c, img, CART); c.restore(); }
 // what shows over somebody in the dark, or when they want something: a screen or a lamp, a call bell, and crying
@@ -582,6 +607,9 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
     return;
   }
   const near = who(S, picked);
+  if (close) worktops(c, S, L, px, seen);
+  // (a crew seat is folded up until somebody sits on it)
+  for (const p of S.crew) if (p.item == "sit" && !p.path.length && !p.deck && !p.hidden && seen(p.x)) { const j = L.jumps[p.id]; if (j && Math.abs(j.x - p.x) + Math.abs(j.y - p.y) < 8) turned(c, j, picture(`crew seat|${px}`, () => crewPan, [-18, -20, 34, 40], px), [-18, -20, 34, 40]); }
   for (const p of pilotsOf(L)) if (seen(p.x)) person(c, p, t, px, close);
   if (near && !near.deck && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
   for (const k of S.carts) if (seen(k.x) && k.x != k.home) pushed(c, L, k, px);

@@ -53,8 +53,10 @@ export function b777(id, kind) {
   put(posts, [[596, 220, 180], [596, 266, 180], [g2 - 25, 335, 180], [g2 - 25, 255, 180], [g2 + 27, 335, 0], [g2 + 27, 255, 0], [end - 2, 330, 180], [end - 2, 260, 180], ...[398, 357, 234, 193, 316, 275].map((y) => [end + 38, y, 0])]);
   const galleys = [[451, 60, 104, 128], [451, 190, 74, 92], [662, 236, 40, 118], ...P.galleys.map((g) => g.slice(0, 4)), [P.lavs.aft - 6, 346, 236, 90], [P.lavs.aft - 6, 154, 236, 90]];
   stations(posts, galleys, D);
-  put(jumps, [[712, 545, 180], [712, 45, 180], [g2 - 82, 560, 0], [g2 - 82, 30, 0], [wt - 62, 560, 0], [wt - 62, 30, 0], [end - 66, 530, 0], [end - 66, 60, 0], [end - 66, 488, 0], [end - 66, 102, 0], ...(D.length > 4 ? [[D[2] - 78, 560, 0], [D[2] - 78, 30, 0], [D[2] + 84, 560, 180], [D[2] + 84, 30, 180]] : [[712, 508, 180], [712, 82, 180]])]);
-  if (kind == "b772") { jumps.cc3 = { x: g2 - 48, y: 560, rot: 0 }; jumps.cc4 = { x: g2 - 48, y: 30, rot: 0 }; }
+  // (against the cupboards and partitions by each door, or a partition of their own: bulk)
+  const five = D.length > 4;
+  put(jumps, [[700, 545, 180], [700, 45, 180], ...(five ? [[g2 - 85, 560, 0], [g2 - 85, 30, 0]] : [[g2 - 47, 556, 0], [g2 - 47, 34, 0]]), [wt - 58, 560, 0], [wt - 58, 30, 0], [end - 66, 530, 0], [end - 66, 60, 0], [end - 66, 490, 0], [end - 66, 100, 0], ...(five ? [[3261, 562, 0], [3261, 28, 0], [3319, 520, 180], [3319, 70, 180]] : [[700, 507, 180], [700, 83, 180]])]);
+  const bulk = [[729, 545], [729, 45], ...(five ? [] : [[g2 - 76, 34], [729, 507], [729, 83]]), [wt - 87, 560], [wt - 87, 30], ...[530, 60, 490, 100].map((y) => [end - 95, y])];
   // (the trolleys all come from the galleys in the tail, and work their way back to them)
   const X = (n) => rows.find((r) => r.n >= n).x - 29, rowsAt = (a, [from, to]) => rows.filter((r) => r.n >= from && r.n <= to && seats.some((s) => s.row == r.n && s.a == a)).map((r) => r.n), Q = P.split, half = ([a, b]) => Math.round((a + b) / 2);
   const parts = [["First", Q.fwd, 0], ["First and Club", Q.fwd, 1], ["Club", Q.club, 0], ["Club", Q.club, 1], ["Club", [half(Q.club), Q.club[1]], 0], ["Club", [half(Q.club), Q.club[1]], 1], ["World Traveller Plus", Q.plus, 0], ["World Traveller Plus", Q.plus, 1], ["World Traveller", Q.eco, 0], ["World Traveller", Q.eco, 1], ["aft World Traveller", Q.aft, 0], ["aft World Traveller", Q.aft, 1], ["aft World Traveller", [half(Q.aft), Q.aft[1]], 0], ["aft World Traveller", [half(Q.aft), Q.aft[1]], 1]].slice(0, P.crew);
@@ -62,7 +64,7 @@ export function b777(id, kind) {
   return {
     id, aircraft: kind, name: P.name, W, LEN, lane: 22, aisles: 2, ay, turns: turn, cross: P.cross, bounds: { x0: -30, x1: LEN + 640, y0: -34, y1: W + 34 }, smoking: false, view: [-60, -34, LEN + 740, W + 68], wing: P.wing, finest: 1.8, suites: true, fit: P, pilots: [[285, 352], [285, 238]],
     end: end - 60, rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: Q.club[1], front: 2, lavs,
-    doors: D.flatMap((x, i) => { const k = taper(LEN, x); return [{ id: i + 1 + "L", x, y: W - k, w: 107, in: k }, { id: i + 1 + "R", x, y: 0, w: 107, in: k }]; }), posts, galleys, jumps, firstX: rows[0].x, lastX: rows.at(-1).x,
+    doors: D.flatMap((x, i) => { const k = taper(LEN, x); return [{ id: i + 1 + "L", x, y: W - k, w: 107, in: k }, { id: i + 1 + "R", x, y: 0, w: 107, in: k }]; }), posts, galleys, jumps, bulk, firstX: rows[0].x, lastX: rows.at(-1).x,
     board: ["1L", "2L"], second: (x) => x > g2,
     banks: { fwd: { x: 505, spot: (i) => [690 + i * 46, 435], rot: 180 }, mid: { x: V.mid + 52, spot: (i) => [V.mid + 142 + i * 46, 435], rot: 180 }, door: { x: V.door + 52, spot: (i) => [V.door - 24 - i * 46, 435], rot: 0 }, aft: { x: V.aft + 50, spot: (i) => [end - 28 - i * 46, 413.5], rot: 0 } },
     bankOf: (s) => (s.cls == "first" ? ["fwd"] : s.cls == "biz" ? ["mid"] : s.cls == "plus" ? ["door"] : s.x < first + 420 ? ["door", "aft"] : ["aft", "door"]),

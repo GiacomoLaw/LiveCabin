@@ -113,7 +113,7 @@ function a320(id) {
     // where each works in the galley: two by the forward doors, two at the aft one
     posts: ease({ cc1: { x: 166, y: 74, rot: 0 }, cc2: { x: 52, y: 140, rot: 270 }, ...back.posts, ...(five ? Object.fromEntries([["cc3", classic ? 236 : 126], ["cc4", classic ? 134 : 34], ["cc5", classic ? 185 : 80]].map(([k, y]) => [k, { x: (classic ? 2604 : 2584) + more, y, rot: 0 }])) : {}) }),
     // and where they sit for takeoff and landing
-    jumps: { cc1: { x: 110, y: 330, rot: 0 }, cc2: { x: 110, y: 288, rot: 0 }, ...back.jumps, ...(five ? { cc5: { x: mids[0] + 26, y: 334, rot: 180 } } : {}) },
+    jumps: { cc1: { x: 118, y: 346, rot: 0 }, cc2: { x: 118, y: 308, rot: 0 }, ...back.jumps, ...(five ? { cc5: { x: mids[0] + 22, y: 344, rot: 180 } } : {}) }, bulk: five ? [[mids[0] + 50, 344]] : [],
     firstX: rows[0].x, lastX: rows[rows.length - 1].x,
   };
   const post = (id) => [L.posts[id].x, L.posts[id].y];
@@ -199,7 +199,9 @@ function b747(id, smoking) {
   if (plain) lavs.push({ id: "upA", bank: "up", name: "upstairs", x: ABOVE + 794, y: 352, w: 88, h: 98, up: false, way: [[ABOVE + 910, 396], [ABOVE + 846, 402]], gap: [ABOVE + 879.5, 372, 5, 48], mark: [ABOVE + 882, 430] });
   const posts = {}, jumps = {}, put = (o, k, x, y, rot) => (o[k] = { x, y, rot });
   [[948, 340, 0], [948, 270, 0], [1752, 330, 180], [1752, 280, 180], [1790, 305, 0], [3060, 305, 180], [4058, 330, 0], [4058, 280, 0], [4030, 360, 0], [4030, 250, 0], [1752, 230, 180], [948, 305, 0]].forEach((p, i) => put(posts, "cc" + (i + 1), ...p));
-  [[868, 556, 0], [868, 54, 0], [1688, 568, 0], [1688, 42, 0], [2952, 568, 0], [2952, 42, 0], [3995, 570, 0], [3995, 40, 0], [5352, 520, 0], [5352, 90, 0], [1816, 568, 180], [1816, 42, 180]].forEach((p, i) => put(jumps, "cc" + (i + 1), ...p));
+  // (against the toilet, the partitions and the cupboards by each door, or a partition of their own)
+  [[958, 570, 180], [884, 50, 0], [1751, 560, 0], [1751, 50, 0], [3065, 565, 0], [3065, 45, 0], [4017, 566, 0], [4017, 44, 0], [5488, 455, 180], [5488, 155, 180], [1751, 522, 0], [958, 532, 180]].forEach((p, i) => put(jumps, "cc" + (i + 1), ...p));
+  const bulk = [[855, 50], ...(jal ? [] : [[3988, 566], [3988, 44]])];
   if (plain) { put(posts, "cc13", ABOVE + 908, 214, 180); put(jumps, "cc13", ABOVE + 1402, 238, 180); }
   const galleys = [[984, 215, 112, 180], [984, 16, 82, 104], [1836, 200, 124, 212], [3905, 212, 76, 186], [4096, 212, 210, 186]], { cc13, ...main } = posts;
   stations(main, galleys, D); if (cc13) ease({ cc13 });
@@ -209,7 +211,7 @@ function b747(id, smoking) {
   const L = {
     id, aircraft: "b747", name: "Boeing 747-200", W, LEN, lane: 22, aisles: 2, ay, bend: 800, turns: AT.map((q) => q[0]), nose, cross: D.slice(0, 4), bounds: { x0: 60, x1: LEN + 570, y0: -34, y1: W + 34 }, smoking, view: [50, -34, 6270, 678], wing: [1900, 2080, 2680, 3240, 3420, 640], finest: 1.8,
     end: 5500, rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: jal ? 23 : std ? 16 : 7, front: jal ? 8 : 7, lavs,
-    doors: D.flatMap((x, i) => [{ id: i + 1 + "L", x, y: W, w: 107 }, { id: i + 1 + "R", x, y: 0, w: 107 }]), posts, galleys, jumps, firstX: rows[0].x, lastX,
+    doors: D.flatMap((x, i) => [{ id: i + 1 + "L", x, y: W, w: 107 }, { id: i + 1 + "R", x, y: 0, w: 107 }]), posts, galleys, jumps, bulk, firstX: rows[0].x, lastX,
     board: ["1L", "2L"], second: (x) => x > 1720 && !above(x),
     banks: { fwd: { x: 1024, spot: (i) => [1190 + i * 46, 445], rot: 180 }, mid: { x: 2982, spot: (i) => [2900 - i * 46, 447], rot: 0 }, aft: { x: 5566, spot: (i) => [5484 - i * 46, 185], rot: 0 }, ...(plain ? { up: { x: ABOVE + 840, spot: (i) => [ABOVE + 936 + i * 46, 305], rot: 180 } } : {}) },
     bankOf: (s) => (above(s.x) ? ["up"] : s.x < 1700 ? ["fwd"] : s.cls == "biz" || s.x < 4000 ? ["mid"] : ["aft", "mid"]),

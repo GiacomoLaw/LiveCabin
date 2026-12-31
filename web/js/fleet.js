@@ -143,6 +143,19 @@ export function ease(posts, galleys = []) {
   }
   return posts;
 }
+// Where the crew sit for takeoff and landing: on folding seats against something that stands beside their door, facing the door, the first
+// ones nearest the side of the aircraft. solids are [x0, y0, x1, y1]; want is [the crew's id, their door's x, whether on the left]. Whoever
+// finds nothing has a partition of their own (bulk)
+export function crewSeats(solids, doors, want, clear) {
+  const slots = [], jumps = {}, bulk = [];
+  for (const [x0, y0, x1, y1, mid] of solids) for (const d of doors) for (const [x, rot, off] of [[x0 - 24, 180, x0 - d], [x1 + 24, 0, d - x1]]) if (off > 30 && off < 92) {
+    const n = Math.floor((y1 - y0 + 3) / 38); for (let k = 0; k < n; k++) { const left = (y0 + y1) / 2 > clear.mid, y = mid ? (y0 + y1) / 2 + (k - (n - 1) / 2) * 38 : left ? y1 - 19 - k * 38 : y0 + 19 + k * 38; if (clear.at(x, y)) slots.push({ x, y, rot, d, left, cost: k * 30 + (mid ? 70 : 0) + off * 0.3 }); }
+  }
+  const pairs = want.flatMap(([id, d, left]) => slots.map((s) => [Math.abs(s.d - d) + s.cost + (s.left == left ? 0 : 24), id, s])).sort((a, b) => a[0] - b[0]);
+  for (const [cost, id, s] of pairs) if (!jumps[id] && cost < 500 && !Object.values(jumps).some((o) => Math.abs(o.x - s.x) < 40 && Math.abs(o.y - s.y) < 36)) jumps[id] = { x: s.x, y: s.y, rot: s.rot };
+  for (const [id, d, left] of want) if (!jumps[id]) { const fore = d == doors[0], x = d + (fore ? 34 : -34); for (let k = 0; k < 5; k++) { const y = clear.edge(x, left) + (left ? -1 : 1) * (19 + k * 38); if (!Object.values(jumps).some((o) => Math.abs(o.x - x) < 40 && Math.abs(o.y - y) < 36)) { jumps[id] = { x, y, rot: fore ? 180 : 0 }; bulk.push([x + (fore ? 29 : -29), y]); break; } } }
+  return { jumps, bulk };
+}
 export const taperOf = (F) => (x) => { const [long, much] = F.tail, u = (x - F.LEN + long) / long; return u > 0 ? much * u ** 2.6 : 0; };
 export const halfOf = (F) => { const t = taperOf(F), h = F.W / 2 + 14, N = F.nose; return (x) => h * (x < N ? Math.max(0, 1 - ((N - x) / (N + 20)) ** 1.9) ** 0.75 : 1) - t(x); };
 
@@ -221,20 +234,29 @@ export function build(id) {
     const crew = []; for (let i = 0; i < more; i++) { team.push({ a, r0, r1, door, hand }); crew.push("cc" + team.length); }
     const list = rowsAt(a, r0, r1), home = D[door - 1] ?? end; if (list.length) runs.push({ id: name + a, a, home: door == doors.length && doors.length > 1 ? home + (twin ? 14 : 0) : home, rows: !twin && home > X(r1) ? list : list, crew, hand: Boolean(hand) });
   }
-  const posts = {}, jumps = {}, count = {};
+  const posts = {}, count = {}, sat = [];
   const names = team.map((T, i) => {
     const d = D[T.door - 1] ?? end, n = (count[T.door] = (count[T.door] ?? -1) + 1), c = "cc" + (i + 1), all = team.filter((q) => q.door == T.door).length;
     const y0 = twin ? ay(1, d) + 40 : 0, y1 = twin ? ay(0, d) - 40 : 0; posts[c] = twin ? { x: d + (T.door == 1 ? -30 : 30), y: all < 2 ? MID : y0 + ((y1 - y0) * n) / (all - 1), rot: T.door == 1 || T.door == 2 ? 180 : 0 } : { x: d + (T.door == 1 ? -26 : 26), y: ay(0, d) + (n % 2 ? 50 : -50), rot: T.door == 1 ? 180 : 0 };
-    const left = n % 2 == 0, deep = Math.floor(n / 2); jumps[c] = twin ? { x: d + (T.door == 1 ? 36 : -36), y: left ? W - 34 - deep * 37 - taper(d) : 34 + deep * 37 + taper(d), rot: T.door == 1 ? 180 : 0 } : { x: d + (T.door == 1 ? 26 : -24), y: left ? W - 30 : 30, rot: T.door == 1 ? 180 : 0 };
+    sat.push([c, d, n % 2 == 0]);
     return named(rows.find((r) => r.n >= T.r0)?.cls || "eco");
   });
+  // (somebody beside every door where there are enough of them, and those left over at the last doors; each the nearest to where they work)
+  if (twin && sat.length >= 2 * D.length) {
+    const at = D.flatMap((d) => [[d, true], [d, false]]); for (let i = 0; at.length < sat.length; i++) at.push([D.at(-1 - (i >> 1)), i % 2 == 0]);
+    at.sort((a, b) => a[0] - b[0]); [...sat].sort((a, b) => a[1] - b[1] || +a[0].slice(2) - +b[0].slice(2)).forEach((q, i) => { [q[1], q[2]] = at[i]; });
+  }
+  // (what there is to sit against: toilets, cupboards, and the partitions between the cabins)
+  const side = (v) => skin(v) - 17, solids = [...lavs.map((l) => [l.x, l.y, l.x + l.w, l.y + l.h, twin && l.y > ay(1, l.x) && l.y + l.h < ay(0, l.x)]), ...boxes.filter((b) => b[0] == "clo").map(([, v, y, w, h]) => [v, y, v + w, y + h, twin && y > ay(1, v) && y + h < ay(0, v)]),
+    ...walls.flatMap((v) => { const g = (twin ? [ay(1, v), ay(0, v)] : [ay(0, v)]), h = side(v); return [[v - 5, MID - h, v + 5, g[0] - 27], ...(twin ? [[v - 5, g[0] + 27, v + 5, g[1] - 27, true]] : []), [v - 5, g.at(-1) + 27, v + 5, MID + h]]; })];
+  const { jumps, bulk } = crewSeats(solids, D, sat, { mid: MID, edge: (v, left) => MID + (left ? 1 : -1) * side(v), at: (v, y) => Math.abs(y - MID) < side(v) - 15 && !(twin ? [0, 1] : [0]).some((q) => Math.abs(y - ay(q, v)) < 40) && !seats.some((q) => Math.abs(q.x - v) < 58 && Math.abs(q.y - y) < 40) && !boxes.some((b) => v + 14 > b[1] && v - 14 < b[1] + b[3] && y + 16 > b[2] && y - 16 < b[2] + b[4]) });
   stations(posts, boxes.filter((b) => b[0] == "gal").map((b) => (b.at = b.slice(1))), D);
   const two = twin ? D[1] : D.at(-1), half = rows[Math.floor(rows.length / 2)].x, board = doors.length > 1 ? ["1L", (twin ? 2 : doors.length) + "L"] : ["1L"];
   const span = (T) => { const same = team.filter((q) => q.a == T.a), i = same.findIndex((q) => q.r0 == T.r0), lo = i ? X(T.r0) - 60 : -1e9, after = same.find((q) => q.r0 > T.r1); return [lo, after ? X(after.r0) - 60 : 1e9]; };
   const L = {
     id, aircraft: C.aircraft, name: F.name, built: true, names: C.names || {}, cloth: C.cloth, frame: F, W, LEN, lane: 22, aisles: twin ? 2 : 1, ay: (a, v) => ay(twin ? a : 0, v), turns: path.filter((p, i) => i && Math.abs(p[1][0] - path[i - 1][1][0]) > 2).flatMap((p) => { const i = path.indexOf(p); return [path[i - 1][0], p[0]]; }).filter((v, i, l) => l.indexOf(v) == i).sort((a, b) => a - b), cross: twin ? D : [], bounds: { x0: -30, x1: LEN + (twin ? 640 : 330), y0: -34, y1: W + 34 }, smoking: false, view: [-60, -34, LEN + (twin ? 740 : 420), W + 68], wing: F.wing, finest: F.finest, suites: false, beds: Boolean(C.beds),
     pilots: twin ? [[285, MID + Math.min(57, W * 0.11)], [285, MID - Math.min(57, W * 0.11)]] : [[F.start - 108, MID + Math.min(46, W * 0.2)], [F.start - 108, MID - Math.min(46, W * 0.2)]], end: Math.max(end - 60, rows.at(-1).x + 42), rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: Math.max(0, ...rows.filter((r) => ["first", "biz"].includes(r.cls)).map((r) => r.n)), front: 1, lavs, boxes, walls, floor,
-    doors: doors.flatMap(({ n, x: v }) => { const k2 = taper(v); return [{ id: n + "L", x: v, y: W - k2, w: twin ? 107 : 78, in: k2 }, { id: n + "R", x: v, y: 0, w: twin ? 107 : 78, in: k2 }]; }), posts, jumps, firstX: rows[0].x, lastX: rows.at(-1).x, board, second: (v) => v > (twin ? two : half), banks,
+    doors: doors.flatMap(({ n, x: v }) => { const k2 = taper(v); return [{ id: n + "L", x: v, y: W - k2, w: twin ? 107 : 78, in: k2 }, { id: n + "R", x: v, y: 0, w: twin ? 107 : 78, in: k2 }]; }), posts, jumps, bulk, firstX: rows[0].x, lastX: rows.at(-1).x, board, second: (v) => v > (twin ? two : half), banks,
     bankOf: (s) => { const ids = Object.keys(banks).sort((p, q) => Math.abs(banks[p].x - s.x) - Math.abs(banks[q].x - s.x)), ahead = ids.find((b) => banks[b].ahead), only = twin && ahead && ids.length > 2; if (only && s.cls == "first") return [ahead]; const open = only && s.cls != "biz" ? ids.filter((b) => b != ahead) : ids; return open.slice(0, 2); },
     team: team.map((T, i) => {
       const c = "cc" + (i + 1), at = [posts[c].x, posts[c].y], hello = i == 0 ? top : twin && i == 2 ? two : 0, low = X(T.r0), high = X(T.r1), mid = X(Math.round((T.r0 + T.r1) / 2)), greet = (both) => hello && (i == 0 || both), door = [hello, W - (twin ? 74 : 62)], aft = !twin && T.door == doors.length && doors.length > 1 && !T.spare;

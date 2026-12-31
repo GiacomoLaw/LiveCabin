@@ -35,7 +35,7 @@ export function deckBuilt(L) {
     ${seats}
     ${L.rows.map((r) => Array.from({ length: L.aisles }, (_, a) => a).filter((a) => L.seats.some((s) => s.row == r.n && s.a == a)).map((a) => `<text x="${(r.x + 2).toFixed(0)}" y="${(L.ay(a, r.x) + 1).toFixed(0)}" style="font:600 13px Archivo,system-ui,sans-serif;fill:#ffffff5c;text-anchor:middle;dominant-baseline:middle">${r.n}</text>`).join("") + (r.exit ? [-1, 1].map((q) => { const y = MID + q * (half(r.x) - 6); return fill(r.x - 62, y - 3, 44, 6, 1, "#2f9e55"); }).join("") : "")).join("")}
     ${L.walls.map((x) => { const h = half(x) - 16, gaps = Array.from({ length: L.aisles }, (_, a) => L.ay(a, x)).sort((a, b) => a - b); let y = MID - h; const out = []; for (const g of gaps) { out.push(wall(x, y, g - 27)); y = g + 27; } return out.join("") + wall(x, y, MID + h); }).join("")}
-    ${L.boxes.map(({ at, ...b }) => [Object.values(b), at?.open]).map(([[what, x, y, w, h], open]) => (what == "gal" && w > 55 && h > 78 ? galley(x, y, w, h, open == 180) : closet(x, y, w, h))).join("")}${L.lavs.map(lavatory).join("")}${Object.values(L.jumps).map(crewSeat).join("")}`;
+    ${L.boxes.map(({ at, ...b }) => [Object.values(b), at?.open]).map(([[what, x, y, w, h], open]) => (what == "gal" && w > 45 && h > 60 ? galley(x, y, w, h, open == 180) : closet(x, y, w, h))).join("")}${L.lavs.map(lavatory).join("")}${L.bulk.map(([x, y]) => wall(x, y - 19, y + 19)).join("")}${Object.values(L.jumps).map(crewSeat).join("")}`;
 }
 
 export function holdBuilt(L) {
