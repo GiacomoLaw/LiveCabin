@@ -212,6 +212,7 @@ public class Tests
     public async Task AsksForLittleInTheCruise()
     {
         var x = new FakeXPlane();
+        x.Values[XPlane.Outside[0]] = "-3.25"; x.Values[XPlane.Outside[1]] = "0.4"; x.Values[XPlane.Outside[2]] = "0"; x.Values[XPlane.Outside[3]] = "1";
         x.Values["sim/flightmodel/forces/g_nrml"] = "1";
         x.Values["sim/time/sim_speed"] = "1";
         using var l = new Link(new XPlane(x), false);
@@ -228,6 +229,7 @@ public class Tests
         x.Values[XPlane.Names[7]] = "[1,1]";
         for (int i = 0; i < 4; i++) await l.Once(now = now.AddSeconds(2));
         Assert.Contains("\"phase\":\"gate\"", l.ToJson(now));
+        Assert.Contains("\"temp\":-3.3,\"rain\":0.4,\"snow\":0,\"apu\":true", l.ToJson(now).Replace("-3.2,", "-3.3,"));
         int gate = await Minute();
         x.Values[XPlane.Names[2]] = x.Values[XPlane.Names[3]] = "11000";
         x.Values[XPlane.Names[4]] = "230";

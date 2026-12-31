@@ -16,6 +16,8 @@ namespace LiveCabin.Core
         // whether the seatbelt sign is lit; null where the aircraft does not say
         public bool? Belts;
         public DateTime? Clock;
+        // outside: degrees, and how hard it rains or snows from 0 to 1; and whether the APU runs. Null where X-Plane does not say
+        public double? Temp, Rain, Snow, Apu;
 
         // the same a little later
         public Sample At(DateTime now)
@@ -47,6 +49,10 @@ namespace LiveCabin.Core
         };
         // Each looked for by itself, as X-Plane answers a list with a name it does not know with an error for all of it.
         public static readonly string[] Extras = { "sim/flightmodel/forces/g_nrml", "sim/time/sim_speed", "sim/time/zulu_time_sec", "sim/time/local_date_days" };
+        // the weather and the APU, looked at twice a minute
+        public static readonly string[] Outside = { "sim/weather/aircraft/temperature_ambient_deg_c", "sim/weather/aircraft/precipitation_on_aircraft_ratio", "sim/weather/aircraft/snow_on_aircraft_ratio", "sim/cockpit2/electrical/APU_running" };
+        readonly double?[] outside = new double?[4];
+        DateTime outsideLooked;
         // The seatbelt sign: the ToLiss Airbuses are taken to say whether theirs is lit under a name of their own; others
         // use X-Plane's switch (1 on, 0 off, 2 automatic). Looked for again now and then, as an aircraft may be changed.
         public const string ToLissBelts = "AirbusFBW/SeatBeltSignsOn", PlainBelts = "sim/cockpit2/switches/fasten_seat_belts";
@@ -111,8 +117,8 @@ namespace LiveCabin.Core
             var map = Found(found).GroupBy(x => x.Key).ToDictionary(g => g.Key, g => g.First().Value);
             if (Names.Any(n => !map.ContainsKey(n))) return false;
             extra.Clear();
-            foreach (var n in Extras) extra[n] = await Find(n).ConfigureAwait(false);
-            beltsLooked = DateTime.MinValue;
+            foreach (var n in Extras.Concat(Outside)) extra[n] = await Find(n).ConfigureAwait(false);
+            beltsLooked = outsideLooked = DateTime.MinValue;
             ids = map;
             return true;
         }
@@ -183,6 +189,12 @@ namespace LiveCabin.Core
                 if (secs >= 0 && secs <= 86400 && days >= 0 && days <= 366)
                     s.Clock = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(Math.Floor(days.Value)).AddSeconds(Math.Floor(secs.Value));
                 s.Belts = await Belts(s.AltFt, now).ConfigureAwait(false);
+                if (now - outsideLooked >= TimeSpan.FromSeconds(30))
+                {
+                    outsideLooked = now;
+                    for (int i = 0; i < Outside.Length; i++) outside[i] = await Extra(Outside[i]).ConfigureAwait(false);
+                }
+                s.Temp = outside[0]; s.Rain = outside[1]; s.Snow = outside[2]; s.Apu = outside[3];
                 return s;
             }
             catch (Exception)

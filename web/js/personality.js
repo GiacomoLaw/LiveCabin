@@ -1,6 +1,7 @@
 // Who the people are, beyond a name and a seat: what they do, why they are on this flight, what they are like, what they say they are
 // doing, and the small things that happen between them. Meant to be what you would really see on an ordinary flight.
 import { L_ } from "./cabin.js";
+import { thinks } from "./events.js";
 import { between, pick, rnd } from "./people.js";
 
 // ---------- who they are ----------
@@ -151,6 +152,7 @@ export function mind(S, p) {
   if (p.sick) return "Really hoping this settles down.";
   if (p.scared > 0) return p.trait == "nervous" ? "This is exactly what they were dreading." : "That was a bump.";
   if (p.call) return S.t - p.call > 300 ? "Wondering whether anyone saw the light." : "";
+  const now = thinks(S, p); if (now) return now;
   if (p.need > 95 && p.st == "seat") return S.belts ? "Really needs that seatbelt sign to go off." : "Weighing up the queue for the toilet.";
   if (["parked", "leaving"].includes(S.stage)) return p.kind == "work" ? "Already thinking about the taxi queue." : p.trait == "frequent" ? "Has never understood why everyone stands up at once." : "Checking the seat pocket one last time.";
   if (S.stage == "descent" || S.stage == "approach") return p.child ? "Ears feel funny." : p.trait == "nervous" ? "Nearly there. Nearly there." : `Looking forward to ${S.cfg.to || "getting there"}.`;

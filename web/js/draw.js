@@ -108,6 +108,7 @@ function pose(p) {
   }
   if (p.deck && p.up == 3) return ["seat", { smoke: "yawn", drink: "drink", mag: "magazine" }[p.k] || "talk"];
   if (p.st == "roam" && !p.path.length) return ["stand", /overhead bin/.test(p.act) ? "stow" : /talk|water/.test(p.act) ? "talk" : "stretch", p.rot == 90 ? 1 : -1];
+  if (p.wheel && ["in", "off"].includes(p.st)) return ["seat", "none"];
   if (p.st != "seat") return atBin(p) ? ["stand", "stow", p.rot == 90 ? 1 : -1] : ["stand", p.path.length ? "walk" : "none"];
   if (p.sick) return ["seat", "sick"];
   if (p.child && p.k == "read") return ["seat", "draw"];
@@ -168,7 +169,19 @@ function person(c, p, t, px, close, { img, at } = face(p, t, px, close), rot = p
   c.scale(0.9, 0.9);
   if (img) put(c, img, PLACE);
   else { c.fillStyle = p.top; c.beginPath(); c.ellipse(-8, 0, 12, 21, 0, 0, TAU); c.fill(); c.fillStyle = p.hair; c.beginPath(); c.arc(-6, 0, 10, 0, TAU); c.fill(); }
+  if (p.lap && close) baby(c, p);
   c.restore();
+}
+// a baby on a lap, or carried; and the wheelchair somebody is brought on board or fetched in
+function baby(c, p) {
+  c.fillStyle = "#f3e6c8"; c.strokeStyle = "#12161d"; c.lineWidth = 0.8; c.beginPath(); c.ellipse(13, 4, 6.5, 10, 0.35, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = p.skin; c.beginPath(); c.arc(11, -7, 5.6, 0, TAU); c.fill(); c.stroke();
+}
+const CHAIR = [-34, -30, 68, 60], chair = `<rect x="-22" y="-20" width="38" height="42" rx="6" fill="#0005"/><rect x="-24" y="-26" width="34" height="6" rx="3" fill="#23262d" stroke="#12161d"/><rect x="-24" y="20" width="34" height="6" rx="3" fill="#23262d" stroke="#12161d"/><rect x="-20" y="-19" width="34" height="38" rx="5" fill="#2f6f78" stroke="#12161d" stroke-width="1.4"/><rect x="-24" y="-18" width="7" height="36" rx="3" fill="#3c444f" stroke="#12161d"/><path d="M-24 -14H-31M-24 14H-31" stroke="#aab2bd" stroke-width="3" stroke-linecap="round"/><path d="M14 -12H24M14 12H24" stroke="#aab2bd" stroke-width="3"/><rect x="20" y="-15" width="8" height="12" rx="2" fill="#4b545f" stroke="#12161d"/><rect x="20" y="3" width="8" height="12" rx="2" fill="#4b545f" stroke="#12161d"/>`;
+function wheels(c, p, t, px) {
+  if (!p.wheel || !["in", "off"].includes(p.st)) return;
+  const img = picture(`wheelchair|${px}`, () => chair, CHAIR, px); if (!img) return;
+  c.save(); c.translate(p.x, p.y); c.rotate((facing(p, t).rot * Math.PI) / 180); put(c, img, CHAIR); c.restore();
 }
 // a cabin bag: pulled along behind whoever is walking, or going into the open bin beside them
 const CASE = [-20, -15, 40, 30], cabinBag = (f) => `<rect x="-15.500" y="-9" width="34" height="22" rx="4" fill="#0005"/><rect x="-17" y="-11" width="34" height="22" rx="4" fill="${f}" stroke="#12161d" stroke-width="1.2"/><path d="M-9 -10V10M9 -10V10" stroke="#fff" stroke-opacity=".25" stroke-width="1.5"/><rect x="-5" y="-2.500" width="10" height="5" rx="2.500" fill="#12161d"/>`,
@@ -195,6 +208,7 @@ function helpers(c, S, t, px, close, seen) {
   }
 }
 function luggage(c, p, px) {
+  if (p.wheel && p.st != "roam") return;
   const fetches = p.st == "roam" && !p.path.length && /overhead bin/.test(p.act);
   if (!fetches && (!p.bag || (p.bin === null && p.st == "stow"))) return;
   const at = fetches || atBin(p), carried = p.st == "in" || (p.st == "stow" && p.path.length) || p.st == "off" || (p.st == "stand" && !p.path.length && p.left <= 0);
@@ -267,7 +281,7 @@ function hold(c, S, { picked, t, seen, px, lod }) {
     c.fillStyle = "#0002"; c.fillRect(k.door - k.w / 2, -16, 4, TOP + 8); c.fillRect(k.door + k.w / 2 - 4, -16, 4, TOP + 8);
     if (lod) continue;
     // the loader, and the dollies with their tug
-    const mine = H.items.filter((x) => x.comp == k.id), on = H.st == "loading", big = H.uld && k.id != "bulk", w = big ? 172 : 64, y0 = big ? DOLLY + 126 : DOLLY + 48, y1 = 16;
+    const mine = H.items.filter((x) => x.comp == k.id), on = H.st != "unloading" && !H.off, big = H.uld && k.id != "bulk", w = big ? 172 : 64, y0 = big ? DOLLY + 126 : DOLLY + 48, y1 = 16;
     c.fillStyle = "#0005"; rr(c, k.door - w / 2 - 14, y0 - 4, w + 32, y1 - y0 + 12, 9); c.fill();
     c.fillStyle = "#1c1f25"; for (const y of [y0 + 14, y1 - 50]) for (const x of [k.door - w / 2 - 17, k.door + w / 2 + 6]) { rr(c, x, y, 11, 30, 4); c.fill(); }
     let g = c.createLinearGradient(k.door - w / 2 - 12, 0, k.door + w / 2 + 12, 0); g.addColorStop(0, "#f0c659"); g.addColorStop(0.5, "#dba92c"); g.addColorStop(1, "#b98718");
@@ -505,7 +519,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   if (near && !near.deck && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
   // (and whoever is just sitting down, until they are settled)
   for (const p of people) if (p.st == "seat" && t - facing(p, t).since <= SETTLE) person(c, p, t, px, close);
-  for (const p of people) if (p.st != "seat") { luggage(c, p, px); person(c, p, t, px, close); }
+  for (const p of people) if (p.st != "seat") { luggage(c, p, px); wheels(c, p, t, px); person(c, p, t, px, close); }
   for (const p of S.crew) if (seen(p.x) && !p.deck && !p.hidden) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   if (S.turn) helpers(c, S, t, px, close, seen);
   if (L.smoking) smoke(c, S, L, people, t, seen);

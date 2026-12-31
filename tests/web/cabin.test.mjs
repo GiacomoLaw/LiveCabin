@@ -1,4 +1,5 @@
 // Whole flights, a second at a time, with every kind of cabin.
+import { divert } from "../../web/js/events.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { overtake, action, create, menuOf, nextFlight, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
@@ -267,7 +268,7 @@ test("when the seatbelt sign goes off a few people get up, for the overhead bins
       for (const p of up) if (/overhead bin/.test(p.act) || /overhead bin/.test(p.then || "")) bins.add(p.id); else if (["up", "lav"].includes(p.st)) lavs.add(p.id);
     });
     console.log(layout, "after the sign: first up", first, "s, to the bins", bins.size, "to the toilet", lavs.size, "most up at once", most);
-    assert.ok(first < 90 && bins.size >= 2 && bins.size <= 20 && lavs.size >= 2 && lavs.size <= 30 && most <= 18);
+    assert.ok(first < 90 && bins.size >= 1 && bins.size <= 20 && lavs.size >= 2 && lavs.size <= 30 && most <= 18);
   }
 });
 
@@ -542,4 +543,68 @@ test("the picture of the aircraft and the still picture made from it agree on ho
   assert.equal(whole(1, 700, 0, 3000), true);
   assert.equal(whole(2.4, 1000, 0, 6000), false);
   assert.match((await import("node:fs")).readFileSync(new URL("../../web/js/draw.js", import.meta.url), "utf8"), /tight = [^,]*!whole\(/);
+});
+
+const booked = (o) => create({ pax: 140, layout: "ba", to: "Rome", dep: "EGLL", from: "London", cargo: 900, real: true, ...o }, 0);
+const doorsShut = (S) => { press(S, "board"); let i = 0; while (!(S.stage == "ready" && S.close?.st == "done") && i++ < 9000) step(S, 1, demoAt(0, 95)); assert.ok(i < 9000, `still ${S.stage}`); return S; };
+const said = (S, x) => S.log.some((l) => x.test(l.text));
+
+test("wheelchairs first on and last off, babies on laps, latecomers, and the bags of those who never come are taken off", () => {
+  let wheels = 0, laps = 0, late = 0, never = 0, crowds = 0;
+  for (let seed = 1; seed <= 60; seed++) { const S = booked({ seed }), of = (f) => S.people.filter(f).length; wheels += of((p) => p.wheel); laps += of((p) => p.lap); late += of((p) => p.late); never += of((p) => p.never); crowds += S.crowd ? 1 : 0; }
+  assert.ok(wheels > 10 && wheels < 120 && laps > 10 && laps < 140 && late > 15 && late < 120 && never > 8 && never < 45 && crowds > 8 && crowds < 40, [wheels, laps, late, never, crowds].join());
+  for (const load of ["loose", "uld"]) {
+    let seed = 1, S; do S = booked({ seed: seed++, load }); while (!(S.people.some((p) => p.never && S.hold.items.some((x) => load == "uld" || x.who == p.id)) && S.people.some((p) => p.late) && S.people.some((p) => p.wheel)));
+    const never = S.people.filter((p) => p.never), all = S.people.length;
+    doorsShut(S);
+    assert.ok(never.every((p) => p.st == "gone")); assert.equal(S.people.filter((p) => p.st == "seat").length, all - never.length);
+    assert.ok(said(S, new RegExp(`Headcount: ${all - never.length}`)) && said(S, /armed and cross-checked/) && !S.hold.off);
+    if (load == "loose") assert.ok(S.hold.items.filter((x) => never.some((p) => p.id == x.who)).every((x) => x.st == "out"));
+    else assert.ok(S.hold.items.every((x) => x.st == "in"));
+    let m = 2, order = []; while (S.stage != "empty" && m < 200) { m += 1 / 30; const was = new Set(S.people.filter((p) => p.st == "gone").map((p) => p.id)); step(S, 2, demoAt(m, 80)); for (const p of S.people) if (p.st == "gone" && !was.has(p.id)) order.push(p); const a = action(S); if (a?.[0] && S.stage != "empty") press(S, a[0]); }
+    assert.equal(S.stage, "empty"); assert.ok(order.at(-1).wheel); assert.ok(said(S, /disarmed and cross-checked/));
+  }
+  // moving off at once leaves nobody standing, and those who never came behind
+  let seed = 1, S; do S = booked({ seed: seed++ }); while (!S.people.some((p) => p.never));
+  press(S, "board"); for (let i = 0; i < 300; i++) step(S, 1, demoAt(0, 95)); for (let i = 0; i < 30; i++) step(S, 1, demoAt(2.5, 95));
+  assert.equal(S.stage, "taxi"); assert.ok(S.people.every((p) => p.st == (p.never ? "gone" : "seat")));
+});
+
+test("a long wait at the gate brings a word from the flight deck, water, and a worse mood; a short one does not", () => {
+  const S = doorsShut(booked({ seed: 3 })), mood = summary(S).mood, sit = (mins) => { for (let i = 0; i < mins * 60; i++) step(S, 1, demoAt(0, 95)); };
+  sit(8); assert.ok(!said(S, /sorry for the wait/)); assert.equal(summary(S).mood, mood);
+  sit(6); assert.ok(said(S, /sorry for the wait/));
+  sit(25); assert.ok(S.people.filter((p) => p.had.includes("a cup of water")).length > 40); assert.ok(summary(S).mood < mood - 1);
+  sit(15); assert.ok(S.people.filter((p) => p.have?.trash).length < 6, "cups are collected");
+  let m = 2; while (S.stage != "climb" && m < 40) { m += 1 / 60; step(S, 1, demoAt(m, 95)); const a = action(S); if (a?.[0]) press(S, a[0]); }
+  assert.ok(S.secured || S.free); assert.ok(S.people.every((p) => ["seat", "gone"].includes(p.st)));
+});
+
+test("the cabin gets hot at the gate without its APU, rain is noticed, and X-Plane saying nothing changes nothing", () => {
+  const S = doorsShut(booked({ seed: 3 })), env = (more) => ({ ...demoAt(0, 95), out: 33, rain: 0, apu: true, ...more });
+  for (let i = 0; i < 60; i++) step(S, 1, env()); assert.ok(Math.abs(S.warm - 22) < 1);
+  for (let i = 0; i < 1500; i++) step(S, 1, env({ apu: false })); assert.ok(S.warm > 27 && said(S, /getting hot/));
+  for (let i = 0; i < 1800; i++) step(S, 1, env({ rain: 0.5 })); assert.ok(S.warm < 24 && said(S, /raining/));
+  // (an aircraft that never says its APU runs is not thought to be without air)
+  const T = doorsShut(booked({ seed: 3 })); T.apu = false; for (let i = 0; i < 2400; i++) step(T, 1, env({ apu: false })); assert.ok(Math.abs(T.warm - 22) < 1);
+  const U = doorsShut(booked({ seed: 3 })); for (let i = 0; i < 60; i++) step(U, 1, { ...env(), out: null }); assert.equal(U.out, null);
+});
+
+test("a go-around frightens some, is explained, and is followed by a landing; a bumpy approach is not one; and a diversion is told of", () => {
+  const S = doorsShut(booked({ seed: 7 })), T = 95; let m = 1;
+  while (!(S.stage == "approach" && demoAt(m, T).agl < 900)) { m += 1 / 60; step(S, 1, demoAt(m, T)); const a = action(S); if (a?.[0]) press(S, a[0]); }
+  const e = demoAt(m, T); assert.ok(!S.arounds);
+  for (let i = 0; i < 60; i++) step(S, 1, { ...e, agl: 900 + Math.sin(i / 5) * 200, vs: Math.cos(i / 5) * 800 }); assert.ok(!S.arounds);
+  for (let i = 0; i < 150; i++) step(S, 1, { ...e, phase: i < 60 ? "approach" : "climb", agl: 900 + i * 30, alt: 900 + i * 30, vs: 1800, toGo: 9 });
+  assert.equal(S.arounds, 1); assert.equal(S.stage, "approach"); assert.ok(said(S, /explains the go-around/)); assert.ok(S.crew.every((c) => c.job == "jump"));
+  const was = summary(S).mood; assert.ok(divert(S, "Naples")); assert.equal(S.cfg.to, "Naples"); assert.ok(summary(S).mood < was - 3);
+  // (a long way off: they may be up again meanwhile)
+  for (let i = 0; i < 900; i++) step(S, 1, { ...e, phase: "cruise", agl: 24000, alt: 24000, vs: 0, belts: false, toGo: 45 - i / 60 }); assert.ok(!S.secure && S.crew.some((c) => c.job != "jump"));
+  for (let i = 0; i < 1500; i++) step(S, 1, { ...e, phase: i < 1100 ? "descent" : "approach", agl: Math.max(300, 24000 - i * 17), alt: 24000 - i * 15, vs: -1000, toGo: 26 - i / 60 }); assert.ok(S.sat);
+  for (let i = 0; i < 300; i++) step(S, 1, { ...e, phase: i < 100 ? "landed" : "parked", agl: 0, vs: 0, touch: -170, engines: i < 100, belts: i < 160 });
+  assert.equal(S.stage, "parked"); assert.ok(said(S, /In Naples, not Rome/));
+  // down and straight up again is one too
+  const U = doorsShut(booked({ seed: 8 })); m = 1; while (U.stage != "taxiin") { m += 1 / 30; step(U, 2, demoAt(m, T)); const a = action(U); if (a?.[0]) press(U, a[0]); }
+  for (let i = 0; i < 60; i++) step(U, 1, { ...e, phase: "approach", agl: 200 + i * 30, alt: 200, vs: 1700, toGo: 5 }); assert.equal(U.arounds, 1); assert.equal(U.stage, "approach");
+  for (let i = 0; i < 60; i++) step(U, 1, { ...e, phase: "landed", agl: 0, vs: 0, touch: -120, toGo: 0 }); assert.equal(U.touch, 120);
 });

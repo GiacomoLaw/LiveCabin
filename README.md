@@ -36,6 +36,11 @@ When everyone is off, **Start a turnaround** carries on with the same aircraft a
 It follows the flight from there: boarding and loading, the safety demonstration, the cabin check, takeoff, the services, turbulence, the landing, disembarking and unloading. **Try a demo flight** flies one without X-Plane, at up to 30 times the speed.
 
 - **Cabin / Hold** switches between the two layers. In the hold, watch bags and cargo go up the loaders, and click a bag to see whose it is.
+- **No two flights are the same.** Wheelchair users come on first and are helped off last, babies travel on laps, and now and then a team, a choir or a school trip is on board. Some run in late. If somebody never comes, the gate closes without them and their bag comes off the hold before the doors shut.
+- **The doors**: the crew count heads, hand over the papers, close, arm and cross-check the doors and tell the flight deck. After landing they disarm them.
+- **A long wait** at the gate (from 12 minutes after the doors close), on the taxiways or for a gate makes people restless. The flight deck says sorry, and at the gate the crew bring water round and people may use the toilet.
+- **Outside**: rain, snow and the temperature come from X-Plane. The cabin warms or cools at the gate if the APU and engines are off, once the aircraft has been seen to say that its APU runs.
+- **Go-arounds** are noticed by themselves. **Divert** tells the cabin you are landing somewhere else; if you do not press it, that is noticed on the approach, more than 45 miles from where you were going.
 - **Drag** to move, **scroll** to zoom, **click** anyone to follow them and see who they are, what they are up to and what is on their mind. **Follow** keeps what is going on in view.
 - **Seatbelts** follows the switch in the cockpit. Press it to switch it by hand, and **Automatic** to follow X-Plane again.
 - The blue button is what you can ask of the crew next. Left alone, they still do it in time; only boarding and disembarking wait for you.
@@ -75,7 +80,7 @@ It is made to leave X-Plane's frame rate alone:
 - `src/App`: the window, on .NET Framework 4.8 with WebView2. The page and the WebView2 files are inside the one `.exe`.
 - The only thing it asks of the internet is your SimBrief plan, when you press the button. The flight open is kept on the PC and carries on when the window is opened again.
 
-To add an airline's layout of the A320: add it to `LAYOUTS` in `layout.js`. To add an aircraft: describe its body and its cabin, part by part, in `fleet.js`, which works out the seats, aisles, crew posts and trolleys; `scenefleet.js` draws any of them. The A320, 747 and BA 777s are done by hand instead: give `layout.js` its rows, toilets, doors, crew posts and crew seats, `scene.js` its drawing, and `hold.js` its compartments. Some positions in `cabin.js` are still the A320's own and need to move to the layout first.
+To add an airline's layout of the A320: add it to `LAYOUTS` in `layout.js`. `events.js` has the late passengers, doors, delays, weather, go-arounds and diversions. To add an aircraft: describe its body and its cabin, part by part, in `fleet.js`, which works out the seats, aisles, crew posts and trolleys; `scenefleet.js` draws any of them. The A320, 747 and BA 777s are done by hand instead: give `layout.js` its rows, toilets, doors, crew posts and crew seats, `scene.js` its drawing, and `hold.js` its compartments. Some positions in `cabin.js` are still the A320's own and need to move to the layout first.
 
 ## Developing
 

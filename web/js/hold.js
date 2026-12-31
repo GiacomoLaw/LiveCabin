@@ -47,7 +47,7 @@ export function load(S) {
     const p = order[i % order.length], odd = i < order.length && rnd(S) < 0.035;
     bags.push({ what: odd ? pick(S, ["Golf clubs", "Guitar case", "Pair of skis", "Surfboard bag"]) : pick(S, ["Suitcase", "Suitcase", "Suitcase", "Holdall", "Rucksack"]), odd, kg: Math.round(between(S, 9, 23)), who: p.id, colour: pick(S, COLOURS), w: 56, h: 38 });
   }
-  const last = S.people.filter((p) => p.child && p.age < 4).map((p) => ({ what: "Pushchair", odd: true, kg: Math.round(between(S, 6, 11)), who: p.id, colour: "#56606e", w: 58, h: 36 }));
+  const last = S.people.filter((p) => (p.child && p.age < 4) || p.lap).map((p) => ({ what: "Pushchair", odd: true, kg: Math.round(between(S, 6, 11)), who: p.id, colour: "#56606e", w: 58, h: 36 }));
   if (S.people.length > 40 && rnd(S) < 0.3) { const p = pick(S, adults); last.push({ what: pick(S, ["Dog in a travel crate", "Cat in a carrier"]), pet: true, odd: true, kg: Math.round(between(S, 8, 32)), who: p.id, colour: "#b9bec6", w: 58, h: 42 }); }
   const cargo = [];
   for (let kg = Math.max(0, cfg.cargo ?? 900); kg > 0; ) { const n = Math.min(kg, Math.round(between(S, 45, 120))); cargo.push({ what: pick(S, FREIGHT), cargo: true, kg: Math.max(1, n), colour: pick(S, ["#b98d57", "#c9a26d", "#a57b48"]), w: 58, h: 44 }); kg -= n; }
@@ -89,6 +89,28 @@ function carry(x, dt, speed) {
   }
   return !x.path.length;
 }
+// The bags of whoever did not turn up come off again before the aircraft may leave. From a container, that is brought back out and opened
+export function offload(S, who, say) {
+  const H = S.hold, list = H.uld ? H.items.filter((x) => x.uld && !x.cargo).slice(-1) : H.items.filter((x) => who.includes(x.who));
+  if (!list.length) return say("They had checked nothing in");
+  H.off = { list: list.map((x) => x.id), n: list.length };
+  say(H.uld ? "The container with their bags in has to come out" : `${list.length == 1 ? "Their bag has" : `Their ${list.length} bags have`} to come off`);
+}
+function pullOff(S, dt, say) {
+  const H = S.hold, O = H.off, x = H.items.find((x) => x.id == O.list[0]), c = x && compsOf(S).find((c) => c.id == x.comp), mid = (sides(S)[0] + sides(S)[1]) / 2;
+  if (!x || !c) { H.off = null; return; }
+  H.doors = { [c.id]: true };
+  const b = [c.door, mid - (x.uld ? 0 : 70)], a = [c.door, DOLLY], to = [x.to.x, x.to.y];
+  if (!O.st) { O.st = "out"; O.wait = 25; x.st = "in"; }
+  if ((O.wait -= dt) > 0) return;
+  if (x.st == "in" && O.st == "out") { x.st = "go"; x.path = [[to[0], b[1]], b, a]; }
+  if (!carry(x, dt, x.uld ? 16 : 62)) return;
+  if (O.st == "out" && x.uld) { O.st = "back"; O.wait = 90; x.n--; x.kg -= 16; x.path = [b, [to[0], b[1]], to]; return; }
+  x.st = x.uld ? "in" : "out"; O.list.shift(); O.st = null;
+  if (O.list.length) return;
+  H.off = null; H.doors = {};
+  say(x.uld ? "The bag is out, and the hold is closed again" : `${O.n == 1 ? "The bag is" : "The bags are"} off, and the hold is closed again`);
+}
 // moves the loading on. say(text, kind) writes in the log; moving is whether the aircraft has left the gate
 export function stepHold(S, dt, say, { moving, parked }) {
   const H = S.hold;
@@ -105,6 +127,7 @@ export function stepHold(S, dt, say, { moving, parked }) {
     for (const c of compsOf(S)) H.doors[c.id] = H.items.some((x) => x.comp == c.id);
     if (H.items.length) say("The hold doors are open and the bags are coming off", "mark");
   }
+  if (H.off && H.st == "stowed") pullOff(S, dt * (S.cfg.quick ? 2.5 : 1), say);
   if (H.st != "loading" && H.st != "unloading") return;
   dt *= S.cfg.quick ? 2.5 : 1;
   const on = H.st == "loading";

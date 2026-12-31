@@ -89,6 +89,10 @@ namespace LiveCabin.Core
             Num("lat", s.Lat); Num("lon", s.Lon); Num("alt", Math.Round(s.AltFt)); Num("agl", Math.Round(s.AglFt)); Num("gs", Math.Round(s.GroundSpeedKt)); Num("vs", Math.Round(vs));
             Num("bump", Math.Round(Bump, 3)); Num("touch", Math.Round(touch)); Num("rate", s.Rate);
             Is("ground", onGround); Is("engines", s.EnginesRunning); Is("paused", s.Paused);
+            if (s.Temp.HasValue) Num("temp", Math.Round(s.Temp.Value, 1));
+            if (s.Rain.HasValue) Num("rain", Math.Round(s.Rain.Value, 2));
+            if (s.Snow.HasValue) Num("snow", Math.Round(s.Snow.Value, 2));
+            if (s.Apu.HasValue) Is("apu", s.Apu.Value > 0);
             if (s.Belts.HasValue) Is("belts", s.Belts.Value);
             if (s.Clock.HasValue) Num("clock", Math.Round((s.Clock.Value - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds));
             return b.Append('}').ToString();
