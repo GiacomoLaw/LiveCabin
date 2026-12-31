@@ -13,8 +13,9 @@ import { ALCOHOL, dry, meatless, menuFrom, three } from "./menus.js";
 import { beginTurn, endTurn, turnDone, turnStep } from "./turnaround.js";
 import { armed, closeNow, disarm, eventStep, goneAround, holdBack, mayStand, missingStep, tieOf, whoElse } from "./events.js";
 import { between, crewOf, passengers, pick, rnd } from "./people.js";
+import { isRowdy, police, poured, tipple, told, unwell, upsets } from "./upsets.js";
 
-export const VERSION = 12;
+export const VERSION = 13;
 export const STAGES = {
   waiting: "Before boarding", boarding: "Boarding", ready: "Boarding complete", taxi: "Taxiing out", takeoff: "Taking off", climb: "Climbing",
   cruise: "Cruising", descent: "Descending", approach: "On approach", taxiin: "Taxiing in", parked: "Parked", leaving: "Disembarking", empty: "Everyone is off", turn: "Turnaround",
@@ -27,7 +28,9 @@ export const L_ = (S) => { let L = mine_.get(S.cfg); if (!L) mine_.set(S.cfg, (L
 const seatOf = (S, p) => L_(S).byId[p.seat];
 const legs = (s) => s.x - 29;
 export const say = (S, text, k = "") => { S.log.unshift({ t: S.now, text, k }); if (S.log.length > 400) S.log.length = 400; };
-export const pa = (S, title, text) => { S.said = { title, text, at: S.t }; S.events.push({ title, text }); say(S, title, "pa"); };
+// (deck: whether it is said from the flight deck, as anything that says so is, and what the captain tells the crew)
+const DECK = /this is the flight deck|from the flight deck|^Cabin crew, (seats|10 minutes)|Cabin crew, please be seated/;
+export const pa = (S, title, text) => { S.said = { title, text, at: S.t }; S.events.push({ title, text, deck: DECK.test(text) }); say(S, title, "pa"); };
 export const cheer = (p, by, why) => { p.mood = Math.max(0, Math.min(100, p.mood + by)); if (why) { (p.felt ||= {})[why] = Math.round(((p.felt[why] || 0) + by) * 10) / 10; if (Math.abs(by) >= 1) p.why = why; } };
 export const aboard = (S) => S.people.filter((p) => !["out", "gone"].includes(p.st));
 const seated = (p) => p.st == "seat";
@@ -69,7 +72,9 @@ export function waveName(S, w) {
   const z = zones(S, L)[w - 5]; return `group ${n}, rows ${z[0]} to ${z.at(-1)}`;
 }
 export function create(cfg, now = Date.now()) {
-  const S = { v: VERSION, seed: cfg.seed ?? (Math.random() * 2 ** 31) | 0, t: 0, now, cfg: { layout: "ba", pax: 150, quick: false, both: false, service: "full", smoking: false, ...cfg, ...(cfg.both && layout(cfg.layout).doors.length < 3 ? { both: false } : {}) }, stage: "waiting", log: [], events: [], calls: [],
+  const seed = cfg.seed ?? (Math.random() * 2 ** 31) | 0;
+  // (seed goes on with every chance that is taken, and luck stays as it is for the whole flight)
+  const S = { v: VERSION, seed, luck: seed, t: 0, now, cfg: { layout: "ba", pax: 150, quick: false, both: false, service: "full", smoking: false, ...cfg, ...(cfg.both && layout(cfg.layout).doors.length < 3 ? { both: false } : {}) }, stage: "waiting", log: [], events: [], calls: [],
     q: {}, lavs: {}, carts: [], done: [], svc: null, door: {}, bins: {}, told: {}, hand: null, belts: true, spawn: 0, flown: false };
   const L = L_(S);
   S.q = queues(S); S.lavs = empty(S);
@@ -520,6 +525,7 @@ function sitting(S, p, dt, env) {
   }
   if (p.scared > 0) { p.scared -= dt; if (p.scared <= 0) relax(S, p); return; }
   if (p.cry > 0) { p.cry -= dt; if (p.cry <= 0) { relax(S, p); p.act = "Calm again"; } return; }
+  if (p.ill && unwell(S, p, dt)) return;
   // (not while a trolley is by their row, or the aisle there is taken)
   if (p.fetch && S.t > p.fetch && canGoUp(S) && !(p.have && !p.have.trash)) {
     if (S.t > p.fetch + 900) p.fetch = 0;
@@ -680,6 +686,7 @@ function ops(S, c, dt) {
     if (o.done == "dish") dish(S, o.id);
     if (o.done == "welcome") dish(S, o.id, "welcome");
     if (o.done == "bed") bedDone(S, o.id);
+    if (o.done == "told") { S.rowdy.coming = 0; told(S, c, S.people[+o.id.slice(1)]); }
     if (o.done == "calm") cheer(S.people[+o.id.slice(1)], 9, `${c.name.split(" ")[0]} from the crew was reassuring`);
   }
 }
@@ -699,6 +706,22 @@ function release(S) {
   say(S, "The cabin crew are released", "mark");
 }
 // what is on the menu: by the time of day where the aircraft is, and by where it was catered (menus.js)
+// What is said, and what will be said next as far as can be known, so that the voice can have it ready: [text, whether from the flight deck]
+const to_ = (S, word) => (S.cfg.to ? ` ${word} ${S.cfg.to}` : "");
+const WELCOME = (S) => `${hello(S, airlineOf(S.cfg))}${to_(S, "to")}. My name is ${S.crew[0]?.name.split(" ")[0]}, and I am in charge of the cabin today. Please make sure that your bags are in the overhead bins or under the seat in front of you, and that your seatbelt is fastened.`;
+const GOODBYE = (S) => `Ladies and gentlemen, welcome${to_(S, "to")}. Please stay in your seats until the seatbelt sign is off. ${airlineOf(S.cfg).bye}.`;
+const SAFETY = "Ladies and gentlemen, please give the crew your full attention for this safety demonstration.", ROUGH = "Ladies and gentlemen, we are passing through some turbulence. Please return to your seats and fasten your seatbelts. Cabin crew, please be seated.", TEN = "Cabin crew, 10 minutes to landing. Please take your seats.";
+const FORTY = (S) => `Ladies and gentlemen, this is the flight deck. We expect to land${to_(S, "in")} in about 40 minutes. The cabin crew will be finishing their service, and the seatbelt sign will be switched on in about 20 minutes, so please use the toilet before then if you need to.`;
+const TWENTY = (S) => `Ladies and gentlemen, we expect to land${to_(S, "in")} in about 20 minutes, and the seatbelt sign is now on. Please return to your seat, fasten your seatbelt, put your seat upright and your table away, and open your window blind.`;
+export function soon(S) {
+  const manual = ["Cabin crew, doors to manual and cross-check.", false];
+  if (["waiting", "boarding"].includes(S.stage)) return [[WELCOME(S), false], ["Cabin crew, doors to automatic and cross-check.", false], [SAFETY, false], ["Cabin crew, seats for takeoff.", true]];
+  if (["ready", "taxi", "takeoff"].includes(S.stage)) return [...(S.greet ? [[WELCOME(S), false]] : []), ...(S.demo ? [] : [[SAFETY, false]]), ["Cabin crew, seats for takeoff.", true], [ROUGH, true]];
+  if (["climb", "cruise"].includes(S.stage)) return [[ROUGH, true], ...(S.toGo < 100 && !S.told[40] ? [[FORTY(S), true]] : []), ...(S.toGo < 75 && !S.told[20] ? [[TWENTY(S), false]] : []), ...(S.toGo < 60 ? [[TEN, true]] : [])];
+  if (["descent", "approach"].includes(S.stage)) return [...(S.told[20] ? [] : [[TWENTY(S), false]]), ...(S.told[10] ? [] : [[TEN, true]]), [GOODBYE(S), false], manual];
+  return S.stage == "taxiin" ? [[GOODBYE(S), false], manual] : [];
+}
+export const stageName = (S) => (S.stage == "ready" && S.pushed ? (S.pushing ? "Pushing back" : "Pushed back") : STAGES[S.stage]);
 export const partOf = (h) => (h >= 4 && h < 10.5 ? "morning" : h >= 10.5 && h < 16.5 ? "midday" : h >= 16.5 && h < 22 ? "evening" : "night");
 const POURED = { morning: ["orange juice", "water", "apple juice", "coffee", "tea"], midday: ["water", "orange juice", "a cola", "sparkling water", "tomato juice", "a beer", "white wine"], evening: ["red wine", "white wine", "water", "a cola", "a gin and tonic", "a beer", "tomato juice"], night: ["water", "tea", "sparkling water", "red wine"] };
 export const sober = (S, list) => (dry(S.cfg.dep) ? list.filter((x) => !ALCOHOL.test(x) || x == "a ginger beer") : list);
@@ -802,7 +825,7 @@ function services(S, dt, env) {
     v.st = "run";
     S.carts = rounds(S).map((c) => ({ ...c, x: c.home, k: v.k, i: 0, n: 0, left: 0 }));
     for (const c of S.carts) for (const id of c.crew) Object.assign(crew(S, id), { cart: c.id, ops: [], path: [] });
-    if (!v.k.startsWith("collect")) pa(S, SERVICES[v.k][0] + ": the trolleys are out", { drinks: "Ladies and gentlemen, we will shortly be coming through the cabin with a selection of drinks.", snack: "Ladies and gentlemen, we will shortly be coming through the cabin with drinks and snacks.", snack2: "Ladies and gentlemen, before we land we will be serving another snack.", meal: "Ladies and gentlemen, your meal is on its way.", meal2: "Ladies and gentlemen, before we land we will be serving another meal.", tea: "Ladies and gentlemen, we will now be serving tea and coffee.", shop: "Ladies and gentlemen, we will shortly be coming through the cabin with hot and cold food, snacks and drinks to buy. We take cards and contactless.", shop2: "Ladies and gentlemen, we are coming through the cabin once more with food and drinks to buy.", gifts: "Ladies and gentlemen, we are now coming through the cabin with gifts and scratch cards.", duty: "Ladies and gentlemen, our duty free selection is now on its way through the cabin." }[v.k]);
+    if (!v.k.startsWith("collect")) pa(S, SERVICES[v.k][0] + ": the trolleys are out", ({ drinks: "Ladies and gentlemen, we will shortly be coming through the cabin with a selection of drinks.", snack: "Ladies and gentlemen, we will shortly be coming through the cabin with drinks and snacks.", snack2: "Ladies and gentlemen, before we land we will be serving another snack.", meal: "Ladies and gentlemen, your meal is on its way.", meal2: "Ladies and gentlemen, before we land we will be serving another meal.", tea: "Ladies and gentlemen, we will now be serving tea and coffee.", shop: "Ladies and gentlemen, we will shortly be coming through the cabin with hot and cold food, snacks and drinks to buy. We take cards and contactless.", shop2: "Ladies and gentlemen, we are coming through the cabin once more with food and drinks to buy.", gifts: "Ladies and gentlemen, we are now coming through the cabin with gifts and scratch cards.", duty: "Ladies and gentlemen, our duty free selection is now on its way through the cabin." })[v.k]);
     else say(S, "The crew come round for rubbish");
     if (["meal", "meal2", "snack", "snack2"].includes(v.k)) {
       loadMeals(S, v.k);
@@ -863,13 +886,14 @@ function cart(S, c, dt) {
 }
 function serve(S, p, k, mins) {
   if (k.startsWith("collect")) { if (p.have?.trash) p.have = null; if (!p.have) p.tray = false; return; }
-  if (p.k == "sleep" || p.scared > 0) return;
+  if (p.k == "sleep" || p.scared > 0 || p.ill) return;
   if (k == "duty") { if (!p.child && rnd(S) < 0.06) { p.had.push("something from duty free"); cheer(p, 2, "Happy with a duty free find"); S.sales = (S.sales || 0) + 1; } return; }
   if (k == "gifts") { if (!p.child && rnd(S) < 0.05) { const what = pick(S, ["a scratch card", "a model aircraft", "perfume", "a phone charger"]); p.had.push(what); tally(S, "bought", what); S.svc.sold = (S.svc.sold || 0) + 1; cheer(p, 1, `Bought ${what}`); } return; }
   if (k.startsWith("shop")) {
     // most have brought their own or go without
-    if (rnd(S) > (k == "shop" ? 0.42 : 0.2) || (p.child && p.age < 2)) return;
-    const eat = rnd(S) < 0.5, what = !eat && p.child ? pick(S, ["apple juice", "water"]) : pick(S, shopOf(S, eat));
+    const dram = tipple(S, p, SHOP.drinks);
+    if (!dram && (rnd(S) > (k == "shop" ? 0.42 : 0.2) || (p.child && p.age < 2))) return;
+    const eat = !dram && rnd(S) < 0.5, what = dram || !eat && p.child ? pick(S, ["apple juice", "water"]) : pick(S, shopOf(S, eat));
     p.have = { k: eat ? "snack" : /^(tea|coffee|hot)/.test(what) ? "tea" : "drinks", what, left: between(S, mins * 0.6, mins * 1.2) * MIN, trash: false };
     p.had.push(what); tally(S, "bought", what);
     p.k = eat ? "eat" : "drink";
@@ -881,7 +905,7 @@ function serve(S, p, k, mins) {
     cheer(p, 1, `Bought ${what}`);
     return;
   }
-  if (rnd(S) < 0.07) return;
+  if (rnd(S) < 0.07 && !isRowdy(S, p)) return;
   // (a baby has what was brought along for them)
   if (p.child && p.age < 2) {
     if (rnd(S) < 0.4) return;
@@ -894,7 +918,7 @@ function serve(S, p, k, mins) {
   if (k == "snack" && seatOf(S, p).cls != "eco") { k = "meal"; mins = 24; }
   const own = k == "meal" && plateOf(S, p), plate = own ? { what: own } : ["meal", "meal2", "snack", "snack2"].includes(k) ? choose(S, p, k.replace("2", "")) : null;
   if (!plate && ["meal", "meal2", "snack", "snack2"].includes(k) && S.trio) return;
-  const list = menuOf(S, k == "snack2" ? "snack" : k), what = plate ? plate.what : p.child && ["drinks", "tea"].includes(k) ? pick(S, ["apple juice", "water"]) : pick(S, list);
+  const list = menuOf(S, k == "snack2" ? "snack" : k), what = plate ? plate.what : (["drinks"].includes(k) && tipple(S, p, list)) || (p.child && ["drinks", "tea"].includes(k) ? pick(S, ["apple juice", "water"]) : pick(S, list));
   p.have = { k: k == "snack2" ? "snack" : k, what, left: between(S, mins * 0.6, mins * 1.2) * MIN, trash: false };
   p.had.push(what); tally(S, ["drinks", "tea"].includes(p.have.k) ? "drank" : "ate", what);
   p.k = k == "drinks" || k == "tea" ? "drink" : "eat";
@@ -926,14 +950,22 @@ function answer(S, c, id) {
   if (!p.call) return;
   answered(S, (p.came || S.t) - p.call, p.cross); p.call = null; p.came = 0;
   if (!p.cross) cheer(p, 3, "The crew came quickly when called");
+  poured(S, c, p);
   p.cross = false;
   if (p.sick) { p.sick = false; say(S, `${c.name} looked after ${p.name} in ${p.seat}, who felt sick`); }
+}
+// one of the crew who is free goes to somebody to have a word: whoever is in charge, if it is serious. Gives whether anybody could
+export function visit(S, p, act, secs, serious = false) {
+  const L = L_(S), s = seatOf(S, p), list = S.crew.filter((c) => !c.cart && !c.hidden && !c.deck && (c.job == "idle" || free(c)) && !["service", "hand", "jump", "bunk"].includes(c.job)), c = (serious && list.find((c) => c.id == "cc1")) || list.sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0];
+  if (!c || S.rough || S.secure) return false;
+  task(c, "call", [{ ...go(legs(s), L.ay(s.a, legs(s)), 90), act: `On the way to ${p.seat}` }, wait(secs, act, "", face(s)), { done: "told", id: p.id }]);
+  return true;
 }
 const nervy = (p) => p.nervous && !p.calmed && seated(p) && p.k != "sleep";
 // goes to whoever has pressed their call bell in this one's part of the cabin, if anybody has
 const answering = (S, c, p, job = "call") => {
   const L = L_(S), s = seatOf(S, p);
-  task(c, job, [{ ...go(legs(s), L.ay(s.a, legs(s)), 105), act: `Answering the call bell at ${p.seat}` }, { done: "came", id: p.id }, wait(between(S, 15, 40), p.sick ? `Looking after ${p.seat}` : `${p.seat} asked ${/^(when|what|whether|about|for|to) /.test(p.ask) ? "" : "for "}${p.ask}`.replace("asked to", "wants to").replace("asked for help", "wants help"), "", face(s)), { done: "call", id: p.id }]);
+  task(c, job, [{ ...go(legs(s), L.ay(s.a, legs(s)), 105), act: `Answering the call bell at ${p.seat}` }, { done: "came", id: p.id }, wait(between(S, 15, 40), p.sick ? `Looking after ${p.seat}` : isRowdy(S, p) && S.rowdy.lvl > 1 && /^another/.test(p.ask) ? `Telling ${p.seat} that there will be no more` : `${p.seat} asked ${/^(when|what|whether|about|for|to) /.test(p.ask) ? "" : "for "}${p.ask}`.replace("asked to", "wants to").replace("asked for help", "wants help"), "", face(s)), { done: "call", id: p.id }]);
   S.calls = S.calls.filter((x) => x != p.id);
 };
 // Who goes to a bell, as soon as it is heard: the nearest of those with nothing pressing, who leave what they are at; after a while one of
@@ -1008,20 +1040,20 @@ function landingCall(S, n, crewSay = false) {
   if (n == 40) {
     backToWork(S);
     if (crewSay) pa(S, "The crew say the seatbelt sign will be on soon", "Ladies and gentlemen, the seatbelt sign will be switched on shortly. If you need to use the toilet, please do so now.");
-    else pa(S, "40 minutes to landing: the crew finish the service", `Ladies and gentlemen, this is the flight deck. We expect to land${to} in about 40 minutes. The cabin crew will be finishing their service, and the seatbelt sign will be switched on in about 20 minutes, so please use the toilet before then if you need to.`);
+    else pa(S, "40 minutes to landing: the crew finish the service", FORTY(S));
     if (S.svc?.st == "prep" && S.svc.k != "collect") { S.svc = null; for (const c of S.crew) task(c, "", []); S.svcAt = S.t + 30; }
     // only those who would need it before they are off the aircraft, and not all at once
     for (const p of S.people) if (seated(p) && !(p.child && p.age < 4) && p.k != "sleep" && rnd(S) < (p.need > 88 ? 0.55 : p.need > 68 ? 0.12 : 0.005) * Math.min(1, ease(seatOf(S, p)) + 0.2)) p.rush = S.t + between(S, 10, (crewSay ? 6 : 15) * MIN);
   }
   if (n == 20) {
     if (!S.belts || S.hand != null) { S.hand = true; S.byCall = true; }
-    prepare(S, `Ladies and gentlemen, we expect to land${to} in about 20 minutes, and the seatbelt sign is now on. Please return to your seat, fasten your seatbelt, put your seat upright and your table away, and open your window blind.`, "20 minutes to landing: seatbelts on, and the crew prepare the cabin");
+    prepare(S, TWENTY(S), "20 minutes to landing: seatbelts on, and the crew prepare the cabin");
   }
   if (n == 10) {
     prepare(S);
     S.called = S.t;
     for (const p of S.people) if (p.st == "lav") p.left = Math.min(p.left, 20);
-    pa(S, "10 minutes to landing: cabin crew, seats for landing", "Cabin crew, 10 minutes to landing. Please take your seats.");
+    pa(S, "10 minutes to landing: cabin crew, seats for landing", TEN);
   }
 }
 function prepare(S, text, title = "The crew prepare the cabin for landing") {
@@ -1120,6 +1152,22 @@ function stageFrom(S, env) {
   if (to == "descent" && was != "approach") say(S, "On the way down", "mark");
   if (to == "cruise" && !S.cruised) { S.cruised = true; say(S, "In the cruise", "mark"); if (env.toGo > 20) pa(S, "The captain says hello from the flight deck", `Good ${env.hour < 12 ? "morning" : env.hour < 18 ? "afternoon" : "evening"} from the flight deck. We are at ${(Math.round(env.alt / 1000) * 1000).toLocaleString("en-GB")} feet, and expect to land ${S.cfg.to ? `in ${S.cfg.to} ` : ""}in about ${env.toGo >= 90 ? `${Math.floor(env.toGo / 60)} hours and ${Math.round((env.toGo % 60) / 5) * 5} minutes` : `${Math.round(env.toGo / 5) * 5} minutes`}. Sit back and enjoy the flight.`); }
 }
+// Pushed back from the gate: from here on they are on their way, and the crew begin the safety demonstration as it moves
+function pushBack(S, env, dt) {
+  if (S.pushed && !["ready", "taxi"].includes(S.stage)) S.pushed = 0;
+  S.pushing = Boolean(env.push && env.gs > 0.4); S.still = S.pushing ? 0 : (S.still || 0) + dt;
+  if (env.push && !S.pushed && ["waiting", "boarding", "ready"].includes(S.stage)) {
+    if (S.stage != "ready") { if (S.stage == "boarding") say(S, "The aircraft is moving, so everyone is hurried into their seats"); settle(S); S.stage = "ready"; }
+    if (!armed(S)) closeNow(S);
+    Object.assign(S, { pushed: S.t, door: {}, delay: null });
+    say(S, "Pushing back", "mark");
+    for (const p of S.people) if (seated(p) && !p.have && p.k != "sleep" && !p.child) {
+      if (seatOf(S, p).window && rnd(S) < 0.5) { p.on = null; p.k = "window"; p.act = pick(S, S.dark ? ["Watching the lights of the gate slide away", "Watching the wands of the ground crew"] : ["Watching the terminal slide away", "Watching the tug push them back", "Waving at the ground crew"]); p.left = between(S, 30, 110); }
+      else if (p.k == "phone" || rnd(S) < 0.12) { p.on = null; p.k = "phone"; p.act = pick(S, ["Putting the phone in flight mode", "Sending one last message"]); p.left = between(S, 15, 60); }
+    }
+  }
+  if (S.pushed && env.engines && !S.lit) { S.lit = S.t; if (S.t - S.pushed < 600) say(S, "The engines are started"); for (const p of S.people) if (seated(p) && p.nervous && p.k != "sleep") { p.k = "rest"; p.act = "Listening to the engines start"; p.left = between(S, 30, 90); } }
+}
 function touchdown(S, env) {
   if (S.touch) return;
   const fpm = Math.abs(env.touch || 0);
@@ -1140,15 +1188,14 @@ function weather(S, dt, env) {
   const b = UP.includes(S.stage) ? env.bump || 0 : 0;
   S.shake = b;
   if (b > 0.09) {
-    for (const p of S.people) if (seated(p) && !(p.scared > 0) && rnd(S) < dt * (p.nervous ? 0.2 : b * 0.03)) {
+    for (const p of S.people) if (seated(p) && !p.ill && !(p.scared > 0) && rnd(S) < dt * (p.nervous ? 0.2 : b * 0.03)) {
       p.scared = between(S, 20, 70); p.k = "scared"; p.act = p.nervous ? "Holding on tight, eyes shut" : p.child && p.age < 2 ? "Wide awake, all of a sudden" : p.child && p.age < 9 ? "Holding a grown-up's hand" : "Holding the armrests";
       cheer(p, p.nervous ? -5 : -2, "The turbulence was unsettling");
-      if (!p.child && rnd(S) < b * 0.015 && !p.call) { p.sick = true; p.call = S.t; p.ask = "a sick bag"; p.act = "Feeling sick"; p.scared = 240; S.calls.push(p.id); }
     }
   }
   if (b > 0.2) S.calm = S.t + 90;
   const rough = S.t < (S.calm || 0);
-  if (rough && !S.rough) { S.rough = S.t; if (S.free) pa(S, "Rough air: the crew stop and sit down", "Ladies and gentlemen, we are passing through some turbulence. Please return to your seats and fasten your seatbelts. Cabin crew, please be seated."); }
+  if (rough && !S.rough) { S.rough = S.t; if (S.free) pa(S, "Rough air: the crew stop and sit down", ROUGH); }
   if (!rough && S.rough) { S.rough = null; say(S, "Smoother again, the crew carry on"); }
 }
 function babies(S, dt) {
@@ -1183,9 +1230,9 @@ export function overtake(S, env) {
 export function step(S, dt, env) {
   watch(S, dt);
   if (S.greet && S.t >= S.greet) {
-    const A = airlineOf(S.cfg), to = S.cfg.to ? ` to ${S.cfg.to}` : "", lead = S.crew[0]?.name.split(" ")[0]; S.greet = 0;
-    if (S.stage == "ready") pa(S, `${lead} welcomes everyone on board`, `${hello(S, A)}${to}. My name is ${lead}, and I am in charge of the cabin today. Please make sure that your bags are in the overhead bins or under the seat in front of you, and that your seatbelt is fastened.`);
-    else if (["taxiin", "parked"].includes(S.stage)) pa(S, `${lead} says goodbye`, `Ladies and gentlemen, welcome${to}. Please stay in your seats until the seatbelt sign is off. ${A.bye}.`);
+    const lead = S.crew[0]?.name.split(" ")[0]; S.greet = 0;
+    if (S.stage == "ready") pa(S, `${lead} welcomes everyone on board`, WELCOME(S));
+    else if (["taxiin", "parked"].includes(S.stage)) pa(S, `${lead} says goodbye`, GOODBYE(S));
   }
   // long gaps go by in short steps
   while (dt > 1) { tick(S, 1, env); dt -= 1; }
@@ -1208,21 +1255,22 @@ function tick(S, dt, env) {
   if (S.byCall && ((auto && (S.low || !UP.includes(S.stage))) || S.stage == "parked")) { S.hand = null; S.byCall = false; }
   const belts = S.hand ?? auto;
   if (belts != S.belts) { S.belts = belts; if (S.t > dt * 2 && S.stage != "waiting") say(S, `Seatbelt sign ${belts ? "on" : "off"}`, "sign"); S.beltsAt = S.t; if (!belts && ["climb", "cruise"].includes(S.stage) && !S.told[40]) { if (S.stirred) stir(S, 5, 2, 200); else stir(S, 18, 9, 300); S.stirred = true; } }
+  if (!S.flown) pushBack(S, env, dt);
   stageFrom(S, env);
-  if (slow) weather(S, slow, env);
+  if (slow) { weather(S, slow, env); upsets(S, slow); }
 
   if (S.stage == "boarding") boarding(S, dt);
   stepHold(S, dt, (text, k) => say(S, text, k), { moving: !["waiting", "boarding", "ready", "parked", "leaving", "empty", "turn"].includes(S.stage), parked: (["parked", "leaving", "empty"].includes(S.stage) || (S.stage == "turn" && !(S.turn.next && !S.turn.hold))) && !env.engines });
   if (S.manual && (S.t > S.manual || S.stage == "leaving")) { S.manual = null; say(S, "Doors disarmed and cross-checked"); }
   eventStep(S, dt, env);
   // the safety demonstration, then the check, once they are on their way
-  if (S.stage == "taxi" || (S.stage == "ready" && env.engines && !S.door[L_(S).board[0]] && armed(S))) {
+  if (S.stage == "taxi" || (S.stage == "ready" && S.pushed && S.t > S.pushed + 20) || (S.stage == "ready" && env.engines && !S.door[L_(S).board[0]] && armed(S))) {
     const L = L_(S);
     if (!S.demo) {
       S.demo = { until: S.t + DEMO };
       // about half look up for it, and those who fly every week do not
       for (const p of S.people) if (seated(p) && p.k != "sleep" && !p.child && rnd(S) < ({ frequent: 0.1, first: 1, nervous: 0.9 }[p.trait] ?? 0.5)) { p.k = "rest"; p.act = p.trait == "nervous" ? "Finding the nearest exit, as the demonstration says" : "Watching the safety demonstration"; p.left = between(S, 60, DEMO); }
-      pa(S, "The safety demonstration", "Ladies and gentlemen, please give the crew your full attention for this safety demonstration.");
+      pa(S, "The safety demonstration", SAFETY);
       for (const T of L.team) task(crew(S, T.id), "demo", T.demo ? [go(...T.demo), wait(1e9, "Showing the safety demonstration", "demo", 0)] : [go(...T.announce), wait(1e9, "Giving the safety announcement", "", 180)]);
     } else if (!S.demo.over && S.t > S.demo.until) { S.demo.over = true; for (const c of S.crew) task(c, "", []); }
     if (S.demo.over) securing(S, dt);
@@ -1249,7 +1297,7 @@ function tick(S, dt, env) {
     }
   }
   if (["parked", "leaving"].includes(S.stage)) {
-    if (!S.belts || S.stage == "leaving") {
+    if ((!S.belts || S.stage == "leaving") && !police(S, dt)) {
       if (!S.bye) { S.bye = true; for (const T of L_(S).team) { const [at, act, item, rot] = T.bye(S.cfg.both); task(crew(S, T.id), "bye", [...(S.stage == "parked" ? disarm(S, crew(S, T.id)) : []), go(...at), wait(1e9, act, item, rot)]); } }
       leaving(S, dt);
     }

@@ -1,6 +1,6 @@
 // What there is to say about a flight once it is over: how it went for the passengers and why, what was served and what ran out, how quickly the
 // crew came, and how that compares with the flights before it. What is counted on the way is in S.tally, and in p.felt for each passenger.
-const tallyOf = (S) => (S.tally ||= { ate: {}, drank: {}, bought: {}, out: [], calls: 0, slow: 0, wait: 0, held: 0, at: {} });
+export const tallyOf = (S) => (S.tally ||= { ate: {}, drank: {}, bought: {}, out: [], calls: 0, slow: 0, wait: 0, held: 0, at: {} });
 const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 export const tally = (S, kind, what) => add(tallyOf(S)[kind], what);
 export const ranOut = (S, what) => { const T = tallyOf(S); if (!T.out.includes(what)) T.out.push(what); };
@@ -30,7 +30,7 @@ export function review(S, L) {
   return {
     n, mood, words: words(mood), classes: ORDER.filter((c) => cls[c]).map((c) => [names[c] || (L.suites && { plus: "World Traveller Plus", eco: "World Traveller", biz: "Club" }[c]) || CLASS[c], Math.round(mean(cls[c]))]), good: good.slice(0, 4).map(({ why, n }) => [why, n]), bad: bad.slice(0, 4).map(({ why, n }) => [why, n]),
     best: said(1), worst: said(-1), meals: sum(T.ate), ate: top(T.ate, 4), drinks: sum(T.drank), drank: top(T.drank, 3), bought: sum(T.bought) + (S.sales || 0), out: T.out.map(bare),
-    calls: T.calls, wait: T.calls ? Math.round((T.wait / T.calls / 60) * 10) / 10 : null, slow: T.slow, boarding: span("boarding", "ready"), air: span("climb", "taxiin") ?? span("climb", "parked"), held: Math.round(T.held / 60), arounds: S.arounds || 0, diverted: S.diverted ? S.cfg.to || true : "",
+    calls: T.calls, wait: T.calls ? Math.round((T.wait / T.calls / 60) * 10) / 10 : null, slow: T.slow, boarding: span("boarding", "ready"), air: span("climb", "taxiin") ?? span("climb", "parked"), held: Math.round(T.held / 60), arounds: S.arounds || 0, sick: T.sick || 0, queasy: T.queasy || 0, rowdy: T.rowdy || "", diverted: S.diverted ? S.cfg.to || true : "",
   };
 }
 // beside the flights before it: how much happier, and how much quicker the crew were, or nothing where there were none

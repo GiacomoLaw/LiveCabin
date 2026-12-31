@@ -117,7 +117,7 @@ It is made to leave X-Plane's frame rate alone:
 - The drawing: `js/scene.js` is the aircraft itself and `js/draw.js` everyone and everything that moves, each made into a picture once and kept. `js/art.js` holds the figures and shading, taken from PilotCentre by `tools/build-art.mjs`.
 - `src/Core`: reads X-Plane's Web API every two seconds (`XPlane.cs`, from Deuterium Sim Link), works out the phase, the touchdown and the turbulence (`Tracker.cs`), and serves the page to this PC only (`Server.cs`).
 - `src/App`: the window, on .NET Framework 4.8 with WebView2. The page and the WebView2 files are inside the one `.exe`.
-- The only thing it asks of the internet is your SimBrief plan, when you press the button. The flight open is kept on the PC and carries on when the window is opened again.
+- It asks the internet for your SimBrief plan, when you press the button, for whether there is a new version, and, the first time **Sound** is on, for the natural voice: `js/voice.js` runs Kokoro, a small neural voice, on your PC (about 90 MB from Hugging Face, and the engine that runs it from jsDelivr, kept after that). The flight open is kept on the PC and carries on when the window is opened again.
 
 To add an airline's layout of the A320: add it to `LAYOUTS` in `layout.js`. `events.js` has the late passengers, doors, delays, weather, go-arounds and diversions. To add an aircraft: describe its body and its cabin, part by part, in `fleet.js`, which works out the seats, aisles, crew posts and trolleys; `scenefleet.js` draws any of them. The A320, 747 and BA 777s are done by hand instead: give `layout.js` its rows, toilets, doors, crew posts and crew seats, `scene.js` its drawing, and `hold.js` its compartments. Some positions in `cabin.js` are still the A320's own and need to move to the layout first.
 
@@ -135,6 +135,12 @@ For flight simulation only. Not connected with or endorsed by British Airways, A
 
 Each has habits of their own, stays with a film or a book for as long as people do, looks up now and then, and goes back to it after a meal or a trip to the toilet. They sleep by the clock where the aircraft is. How often they get up is set against a [study of 1,540 passengers on ten flights](https://pmc.ncbi.nlm.nih.gov/articles/PMC5889623): on four hours in the air about two in five never leave their seat, and those by the window get up least. A test holds it to that.
 
+Rough air that goes on makes a few people queasy: about one in sixteen is prone to it, and more of the children. They go pale, ask for a bag, and after a long spell some are sick. It takes a while to pass once the air is smooth. On about one flight in seven with a bar somebody has too much to drink: the crew ask them to be quieter, then refuse them more, and most fall asleep. A few get a written warning, and now and then the police meet the aircraft. How often all this happens is a guess, and more often than in real life.
+
+## Sound
+
+**Sound** reads the announcements aloud after a chime. **Natural voice** is a neural voice made on your PC, one for whoever is in charge of the cabin and another for the captain; off, Windows' own voice reads. Each sentence is made once, ahead of time and on one processor core at most, and kept. With nothing to do the voice is closed, and gives its memory back.
+
 ## Long flights
 
 On the 777s First and Club are served by hand from the galley, and so is First on the 747: a welcome drink before the doors close, canapés, dinner course by course, coffee, and a meal before landing. Everybody else has the trolleys. On flights of more than five hours the lights and the blinds go down once all have eaten, half of the crew at a time go to rest, in First the crew make up the bed, and the lights come up slowly before the last meal. It is in `web/js/longhaul.js`.
@@ -142,5 +148,7 @@ On the 777s First and Club are served by hand from the galley, and so is First o
 On a nine-hour flight they get up a little under three times on average, about four in five of those for the toilet, as in a [survey of 706 long-haul passengers at Munich](https://www.fzt.haw-hamburg.de/pers/Scholz/ewade/2007/CEAS2007/papers2007/ceas-2007-383.pdf).
 
 ## Boarding
+
+A pushback is noticed by the aircraft moving backwards on the ground: the crew start the safety demonstration as it begins, before the engines run.
 
 Passengers are called by group: whoever needs more time, then each cabin from the front, then the rest by rows from the back. A budget airline has priority boarding, and then everybody.

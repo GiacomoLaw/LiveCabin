@@ -90,7 +90,7 @@ const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : wa
 
 // ---------- people ----------
 const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip", smoke: "yawn",
-  podcast: "podcast", pictures: "pictures", game: "mobile", sudoku: "sudoku", journal: "journal", study: "notes", plan: "tablet", papers: "papers", ownfood: "lunchbox", shoes: "shoes", cream: "cream", stretch: "stretch", watch: "watch", rummage: "rummage", brushhair: "brushhair", makeup: "makeup", ears: "ears", wipe: "crumbs", yawn: "yawn", readaloud: "readaloud", toycar: "toycar", stickers: "stickers", giggle: "giggle", bed: "crumbs" },
+  podcast: "podcast", pictures: "pictures", game: "mobile", sudoku: "sudoku", journal: "journal", study: "notes", plan: "tablet", papers: "papers", ownfood: "lunchbox", shoes: "shoes", cream: "cream", stretch: "stretch", watch: "watch", rummage: "rummage", brushhair: "brushhair", makeup: "makeup", ears: "ears", wipe: "crumbs", yawn: "yawn", readaloud: "readaloud", toycar: "toycar", stickers: "stickers", giggle: "giggle", bed: "crumbs", queasy: "rest", sick: "rest" },
   CREW = { serve: "offer", galley: "prepare", demo: "demo" };
 // at an overhead bin with a bag, on the way in or out
 const atBin = (p) => p.bag && !p.path.length && (p.st == "stow" || (p.st == "stand" && p.left > 0));
@@ -148,6 +148,7 @@ function figure(p, amount) {
   let s = kid ? grow(p, k == "seat", f.legs, table, f.top) : f.legs + table + f.top;
   s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", topOf(p)).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
   if (carried(p)) s += HOLDS[carried(p)];
+  if (p.k == "sick" || p.bagged) s += '<path d="M9 -8L25 -10Q28 0 25 10L9 8Q6 0 9 -8Z" fill="#f4f1ea" stroke="#8d959e" stroke-width="1"/><path d="M10 -6Q13 0 10 6" stroke="#8d959e" stroke-width="1.200" fill="none"/><path d="M18 -7V7" stroke="#4b7fb5" stroke-width="2"/>';
   if (working(p)) s = AT_WORK[working(p)] + s;
   if (p.vest) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${VEST}`) + HAT;
   else if (p.crew && !p.pilot) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, (m) => m + SCARF(p));
@@ -178,7 +179,7 @@ function facing(p, t) {
 }
 function face(p, t, px, close) {
   const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), amount = motion(p, t, n, close), at = pose(p),
-    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? p.scarf || 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p), working(p)].join("|"), key = `${look}|${amount}|${px}`;
+    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? p.scarf || 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p), working(p), p.k == "sick" || p.bagged ? "bag" : ""].join("|"), key = `${look}|${amount}|${px}`;
   const img = picture(key, () => figure(p, amount), PLACE, px) || (p.last && kept.get(p.last)?.img);
   if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
   return { img, at };
@@ -210,6 +211,13 @@ const CASE = [-20, -15, 40, 30], cabinBag = (f) => `<rect x="-15.500" y="-9" wid
 const TRUCK = [-130, -640, 260, 640], truck = `<rect x="-112" y="-618" width="236" height="610" rx="14" fill="#0005"/><rect x="-84" y="-632" width="168" height="112" rx="20" fill="#dfe3e8" stroke="#12161d" stroke-width="2"/><rect x="-70" y="-618" width="140" height="34" rx="9" fill="#26303f"/>
     <rect x="-118" y="-512" width="236" height="386" rx="7" fill="#eef0f3" stroke="#12161d" stroke-width="2.400"/>${[0, 1, 2, 3, 4, 5].map((i) => `<path d="M-116 ${-456 + i * 58}H116" stroke="#0002" stroke-width="3"/>`).join("")}<rect x="-118" y="-346" width="236" height="60" fill="#3f6fa8"/><text x="0" y="-305" style="font:700 34px Archivo,sans-serif;fill:#fff;text-anchor:middle">CATERING</text>
     <rect x="-92" y="-128" width="184" height="122" rx="4" fill="#8b949e" stroke="#12161d" stroke-width="2"/>${[0, 1, 2, 3, 4].map((i) => `<path d="M-90 ${-108 + i * 22}H90" stroke="#0003" stroke-width="2"/>`).join("")}<path d="M-88 -126V-8M88 -126V-8" stroke="#e3b53c" stroke-width="7"/>`;
+// the tug that pushes it back, its bar on the nose wheel; it drives off to the side once the aircraft has stopped
+const PUSHER = [-250, -80, 290, 160], pusher = `<path d="M-60 0H1" stroke="#12161d" stroke-width="10"/><path d="M-60 0H1" stroke="#d9b23c" stroke-width="7"/><rect x="-232" y="-56" width="182" height="118" rx="14" fill="#0005"/><rect x="-236" y="-60" width="182" height="120" rx="13" fill="#e3b53c" stroke="#12161d" stroke-width="2"/><rect x="-226" y="-68" width="40" height="13" rx="5" fill="#23262d"/><rect x="-104" y="-68" width="40" height="13" rx="5" fill="#23262d"/><rect x="-226" y="55" width="40" height="13" rx="5" fill="#23262d"/><rect x="-104" y="55" width="40" height="13" rx="5" fill="#23262d"/><rect x="-178" y="-46" width="66" height="92" rx="8" fill="#26303f" stroke="#12161d" stroke-width="1.500"/><rect x="-170" y="-38" width="50" height="76" rx="5" fill="#dfe5ea"/><circle cx="-145" r="7" fill="#f0a65a" stroke="#12161d"/><path d="M-226 -40V40M-214 -40V40" stroke="#0004" stroke-width="3"/><path d="M-96 -44V44M-82 -44V44" stroke="#0003" stroke-width="3"/>`;
+function tugAt(c, S, L, px, seen) {
+  const x = L.bounds.x0 + (L.built || L.suites ? 14 : L.kin ? 16 : 48), off = S.pushing ? 0 : Math.max(0, (S.still || 0) - 40), y = L.W / 2 - off * 60;
+  if (y < -700 || !seen(x - 120)) return;
+  const img = picture(`pusher|${px}`, () => pusher, PUSHER, px); if (img) { c.save(); c.translate(x - off * 22, y); c.rotate(Math.min(0.5, off * 0.12)); put(c, img, PUSHER); c.restore(); }
+}
 // what the last flight left on the seats
 const LITTER = ['<circle cx="-4" cy="2" r="5" fill="#fff" stroke="#9a958a"/><circle cx="-4" cy="2" r="3" fill="#cdbb9a"/>', '<rect x="-9" y="-7" width="17" height="13" rx="1" fill="#f5f1e6" stroke="#8d959e" transform="rotate(18)"/><path d="M-5 -2H4M-5 1H2" stroke="#8d959e" transform="rotate(18)"/>', '<path d="M-7 -5L6 -7L8 4L-4 6Z" fill="#d8574a" stroke="#0004"/><path d="M-3 -2L4 -3" stroke="#fff" stroke-opacity=".6"/>', '<path d="M-14 -13Q0 -18 13 -11Q17 2 12 13Q-2 17 -14 11Q-10 0 -14 -13Z" fill="#3a5a94" stroke="#0004"/><path d="M-8 -8Q2 -2 8 8" stroke="#fff" stroke-opacity=".2" fill="none"/>'];
 function litter(c, S, L, px) {
@@ -562,6 +570,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   }
   for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }
   if (S.turn && !lod) truckAt(c, S, L, px, seen);
+  if (S.pushed && S.stage == "ready") tugAt(c, S, L, px, seen);
   const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && !p.deck && !above(p.x) && seen(p.x));
   if (lod) {
     dark(c, S, L); nightfall(c, S, L, gloom, true, seen);

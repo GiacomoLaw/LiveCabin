@@ -120,7 +120,7 @@ export const disarm = (S, c) => atDoor(S, c, ...cross("Disarming"));
 // ---------- a long wait ----------
 // at the gate from twelve minutes after the doors close; on the taxiways once it has gone on for twenty five; and for a gate, after landing
 function waiting(S, dt, env) {
-  const kind = S.stage == "ready" ? "gate" : S.stage == "taxi" ? "taxi" : S.stage == "taxiin" ? "in" : null;
+  const kind = S.stage == "ready" ? (S.pushed ? null : "gate") : S.stage == "taxi" ? "taxi" : S.stage == "taxiin" ? "in" : null;
   if (!kind) { S.delay = null; return; }
   const W = S.delay?.kind == kind ? S.delay : (S.delay = { kind, t: 0, level: 0, before: S.delay?.t || 0, water: 0 });
   W.t += dt;
@@ -165,7 +165,7 @@ function waiting(S, dt, env) {
   for (const c of S.crew) if (c.job == "tidy" && c.path.length) for (const p of S.people) if (p.have?.trash && Math.abs(p.x - c.x) < 70) { p.have = null; p.tray = false; }
 }
 // whether people may be up while they wait at the gate
-export const mayStand = (S) => S.stage == "ready" && S.delay?.kind == "gate" && S.delay.level > 1 && !S.running;
+export const mayStand = (S) => S.stage == "ready" && !S.pushed && S.delay?.kind == "gate" && S.delay.level > 1 && !S.running;
 
 // ---------- outside, and how warm it is inside ----------
 export const wet = (S) => !S.out ? "" : S.out.snow > 0.04 || (S.out.rain > 0.04 && S.out.temp < 0.5) ? "snow" : S.out.rain > 0.04 ? "rain" : "";

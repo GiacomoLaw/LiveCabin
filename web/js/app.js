@@ -4,7 +4,9 @@ import { ageWords } from "./children.js";
 import { divert, tieOf, wet } from "./events.js";
 import { ABOVE, above, choices, layout, LAYOUTS } from "./layout.js";
 import { about, mind } from "./personality.js";
-import { waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts, say } from "./cabin.js";
+import { stageName, soon, waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts, say } from "./cabin.js";
+import * as voice from "./voice.js";
+import { HIM } from "./airlines.js";
 import { compare, demoAt, distance, flightTime, fromSim } from "./feed.js";
 import { catered, trolleysOf, turnBusy } from "./turnaround.js";
 import { draw, memory } from "./draw.js";
@@ -82,7 +84,8 @@ function advance() {
   if (!demo && fresh()) { if (now - went > 60e3) overtake(S, env); went = now; strayed(); }
   if (demo || !atGate()) fast = 1;
   step(S, dt * c[1] * fast, env);
-  for (const e of S.events.splice(0)) speak(e.text);
+  for (const e of S.events.splice(0)) speak(e);
+  readySoon();
 }
 // about to land a long way from where the flight was going: it has been diverted, to the airport ahead
 let strays = false;
@@ -195,16 +198,14 @@ async function measure() {
 }
 
 // ---------- sound ----------
-let audio = null;
-function speak(text) {
-  if (!prefs.sound) return;
-  try {
-    audio ||= new AudioContext();
-    [[1175, 0], [880, 0.5]].forEach(([hz, at]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 1.3); });
-    const u = new SpeechSynthesisUtterance(text); u.lang = "en-GB"; u.rate = 0.96;
-    setTimeout(() => speechSynthesis.speak(u), 1300);
-  } catch {}
-}
+// (see voice.js. Whoever is in charge of the cabin speaks for the crew, and the captain for the flight deck)
+Object.assign(voice.state, { natural: prefs.natural !== false, volume: prefs.volume ?? 0.8, onchange: () => header() });
+const voiceOf = (deck) => ({ deck, him: HIM.has(S.crew[0]?.name.split(" ")[0]), us: S.cfg.layout == "rp747", seed: S.luck });
+function speak(e) { if (prefs.sound && S) voice.speak(e.text, voiceOf(e.deck)); }
+document.addEventListener("input", (e) => { if (e.target.id == "volume") { voice.setVolume(e.target.value / 100); keepPrefs({ volume: voice.state.volume }); } });
+// what will be said next is made ready while there is time
+let readied = 0;
+function readySoon() { if (prefs.sound && S && !testing && Date.now() - readied > 5000) { readied = Date.now(); voice.prepare(soon(S).map(([text, deck]) => [text, voiceOf(deck)])); } }
 
 // ---------- the drawing ----------
 function fit(c) { const d = Math.min(1.5, devicePixelRatio || 1), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width != w || c.height != h) { c.width = w; c.height = h; } }
@@ -304,7 +305,8 @@ function linkWords() {
 }
 function header() {
   const f = flight, name = S ? esc([f.number, [f.dep?.icao, f.arr?.icao].filter(Boolean).join(" to ")].filter(Boolean).join(", ")) || L_(S).name : "Live Cabin";
-  put("top", `<h1>${name}</h1>${S ? `<span class="st">${STAGES[S.stage]}</span>` : ""}${linkWords()}<span class="r">${demo ? [1, 10, 30].map((r) => `<button type="button" data-do="rate${r}" aria-pressed="${demo.rate == r}">${r}×</button>`).join("") : ""}<button type="button" data-do="sound" aria-pressed="${prefs.sound}" title="Read the crew's announcements aloud">Sound</button>${shell ? `<button type="button" data-do="ontop" aria-pressed="${prefs.ontop}" title="Keep this window above X-Plane">On top</button><button type="button" data-do="smooth" aria-pressed="${prefs.smooth}" title="Draw 30 times a second rather than 15 while X-Plane is in front">Smooth</button>${fresh() && S ? `<button type="button" data-do="measure" title="Compares X-Plane's frame rate with this app at work and at rest">${testing ? "Stop the check" : "Check fps"}</button>` : ""}` : ""}${shell && S ? '<button type="button" data-do="updates" title="Look for a new version. Your flight carries on through it">Updates</button>' : ""}${S ? '<button type="button" data-do="new">New flight</button>' : ""}</span>`);
+  put("top", `<h1>${name}</h1>${S ? `<span class="st">${stageName(S)}</span>` : ""}${linkWords()}<span class="r">${demo ? [1, 10, 30].map((r) => `<button type="button" data-do="rate${r}" aria-pressed="${demo.rate == r}">${r}×</button>`).join("") : ""}<button type="button" data-do="sound" aria-pressed="${prefs.sound}" title="Read the announcements aloud">Sound</button>${prefs.sound ? `<button type="button" data-do="natural" aria-pressed="${voice.state.natural}" title="A natural voice, made on this PC: about 90 MB, fetched once. Off, Windows' own voice reads">${voice.state.word || "Natural voice"}</button><input type="range" id="volume" min="0" max="100" aria-label="How loud the announcements are" title="How loud the announcements are">` : ""}${shell ? `<button type="button" data-do="ontop" aria-pressed="${prefs.ontop}" title="Keep this window above X-Plane">On top</button><button type="button" data-do="smooth" aria-pressed="${prefs.smooth}" title="Draw 30 times a second rather than 15 while X-Plane is in front">Smooth</button>${fresh() && S ? `<button type="button" data-do="measure" title="Compares X-Plane's frame rate with this app at work and at rest">${testing ? "Stop the check" : "Check fps"}</button>` : ""}` : ""}${shell && S ? '<button type="button" data-do="updates" title="Look for a new version. Your flight carries on through it">Updates</button>' : ""}${S ? '<button type="button" data-do="new">New flight</button>' : ""}</span>`);
+  const v = $("volume"); if (v && v != document.activeElement) v.value = Math.round(voice.state.volume * 100);
 }
 // what to say on the way in: the one that is due stands out, and those said are ticked
 const landing = (a) => (!calls(S).length || calls(S).every((n) => S.told[n]) ? "" : `<span class="calls"><span class="mute">Minutes to landing</span>${calls(S).map((n) => `<button type="button" data-do="m${n}" title="${callText(n).join(". ")}"${a?.[0] == "m" + n ? ' class="pri"' : ""}${S.told[n] ? " disabled" : ""}>${S.told[n] ? "✓ " : ""}${n}</button>`).join("")}</span>`);
@@ -359,7 +361,7 @@ function showReview() {
   el.innerHTML = `<div><div class="head"><span class="big">${R.mood}%</span><div><h2>${R.words}</h2><p class="mute">${esc(R.title)}. ${esc(R.craft)}, ${R.n} passengers</p>${B ? `<p>${B.best ? '<span class="up">Your happiest flight so far.</span> ' : ""}${B.mood ? `<span class="${B.mood > 0 ? "up" : "down"}">${Math.abs(B.mood)} ${Math.abs(B.mood) == 1 ? "point" : "points"} ${B.mood > 0 ? "above" : "below"}</span>` : "The same as"} ${B.of == 1 ? "your last flight" : `the average of your last ${B.of} flights`}</p>` : ""}</div><button type="button" class="pri" data-do="reviewed">Close</button></div>
     <div class="grid">${R.classes.length > 1 ? box("Mood by cabin", list(R.classes.map(([k, v]) => [k, v + "%"]))) : ""}${box("What went down well", list(R.good, "Nothing stood out"))}${box("What did not", list(R.bad, "Nobody had anything to complain about"))}</div>
     <div class="grid">${box("Meals", list([...R.ate, ...(R.meals ? [["Meals and snacks in all", R.meals]] : [])], "None were served"))}${box("Drinks and sales", list([...R.drank, ...(R.drinks ? [["Drinks in all", R.drinks]] : []), ...(R.bought ? [["Things sold", R.bought]] : [])], "Nothing was poured or sold"))}${box("Ran out of", R.out.length ? `<p>${esc(R.out.join(", ").replace(/^./, (c) => c.toUpperCase()))}</p>` : '<p class="mute">Nothing: there was enough of everything</p>')}</div>
-    <div class="grid">${box("The crew", list([["Call bells answered", R.calls], ...(R.calls ? [["Average wait", `${R.wait} min`], ["Kept waiting too long", R.slow]] : []), ...(R.calls && B?.wait ? [["Beside your last flights", `${Math.abs(B.wait)} min ${B.wait < 0 ? "quicker" : "slower"}`]] : [])]))}${box("The flight", list([...(R.boarding != null ? [["Boarding", `${R.boarding} min`]] : []), ...(R.air ? [["In the air", `${Math.floor(R.air / 60)} h ${String(R.air % 60).padStart(2, "0")}`]] : []), ...(R.held ? [["Waiting on the ground", `${R.held} min`]] : []), ...(R.arounds ? [["Go-arounds", R.arounds]] : []), ...(R.diverted ? [["Diverted", R.diverted === true ? "Yes" : `to ${R.diverted}`]] : [])], "Nothing was recorded"))}${box("Two of the passengers", said(R.best, ", pleased") + said(R.worst, ", not so pleased"))}</div>
+    <div class="grid">${box("The crew", list([["Call bells answered", R.calls], ...(R.calls ? [["Average wait", `${R.wait} min`], ["Kept waiting too long", R.slow]] : []), ...(R.calls && B?.wait ? [["Beside your last flights", `${Math.abs(B.wait)} min ${B.wait < 0 ? "quicker" : "slower"}`]] : [])]))}${box("The flight", list([...(R.boarding != null ? [["Boarding", `${R.boarding} min`]] : []), ...(R.air ? [["In the air", `${Math.floor(R.air / 60)} h ${String(R.air % 60).padStart(2, "0")}`]] : []), ...(R.held ? [["Waiting on the ground", `${R.held} min`]] : []), ...(R.arounds ? [["Go-arounds", R.arounds]] : []), ...(R.queasy ? [["Felt ill in the turbulence", R.queasy], ["Of them, were sick", R.sick]] : []), ...(R.rowdy ? [["Refused more alcohol", R.rowdy]] : []), ...(R.diverted ? [["Diverted", R.diverted === true ? "Yes" : `to ${R.diverted}`]] : [])], "Nothing was recorded"))}${box("Two of the passengers", said(R.best, ", pleased") + said(R.worst, ", not so pleased"))}</div>
     ${R.past.length ? `<div class="grid"><section><h3>Your last flights</h3><div class="past">${[{ ...R, now: true }, ...R.past].map((x) => `<div${x.now ? ' class="now"' : ""}><span class="mute">${day(x.when)}</span><span>${esc(x.title)}</span><span class="bar"><i style="width:${x.mood}%"></i></span><b>${x.mood}%</b></div>`).join("")}</div></section></div>` : ""}</div>`;
   el.scrollTop = 0; el.focus({ preventScroll: true });
 }
@@ -372,7 +374,8 @@ function report(q) {
 document.addEventListener("click", (e) => {
   const k = e.target.closest?.("[data-do]")?.dataset.do;
   if (!k) return;
-  if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) speechSynthesis?.cancel(); }
+  if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) voice.stop(); readied = 0; }
+  if (k == "natural") { keepPrefs({ natural: !(prefs.natural !== false) }); voice.stop(); voice.state.natural = prefs.natural; readied = 0; }
   else if (k == "smooth") keepPrefs({ smooth: !prefs.smooth });
   else if (k == "measure") { if (testing) { testing = null; say(S, "The check was stopped"); } else measure(); }
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell(prefs.ontop ? "ontop" : "notontop"); }

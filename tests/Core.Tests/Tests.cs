@@ -127,6 +127,24 @@ public class Tests
     }
 
     [Fact]
+    public async Task KnowsAPushbackFromTaxiing()
+    {
+        var x = new FakeXPlane();
+        x.Values["sim/flightmodel/position/true_psi"] = "350"; x.Values["sim/flightmodel/position/hpath"] = "165"; x.Values[XPlane.Names[4]] = "1.2";
+        using var xp = new XPlane(x);
+        Assert.True((await xp.Read(T0)).Backwards);
+        x.Values["sim/flightmodel/position/hpath"] = "5";
+        Assert.False((await xp.Read(T0.AddSeconds(10))).Backwards);
+        var t = new Tracker(); int sec = 0;
+        void Move(int n, double gs, bool back, bool engines) { for (int i = 0; i < n; i++) { var s = At(sec += 2, true, 0, gs, 0, engines); s.Backwards = back; t.Take(s); } }
+        Move(3, 0, false, false); Assert.False(t.Pushed);
+        Move(4, 3, true, false); Assert.True(t.Pushed && t.Phase == "parked"); Assert.Contains("\"back\":true", t.ToJson());
+        Move(4, 4, true, true); Assert.Equal("gate", t.Phase);
+        Move(5, 0, false, true); Assert.True(t.Pushed); // (stopped, the tug being taken away)
+        Move(3, 9, false, true); Assert.True(!t.Pushed && t.Phase == "taxi");
+    }
+
+    [Fact]
     public void FeelsRoughAirButNotATurn()
     {
         var t = new Tracker();

@@ -11,7 +11,9 @@ namespace LiveCabin.Core
         const int Window = 15; // samples of g-force, half a minute of them
         readonly Queue<double> g = new Queue<double>();
         bool airborne, reachedCruise, onGround = true;
-        int other;
+        int other, backs;
+        // pushed back from the gate, until it moves forward by itself
+        public bool Pushed { get; private set; }
         double vs, touch, falling;
         public string Phase { get; private set; } = "parked";
         public Sample Last { get; private set; }
@@ -42,6 +44,9 @@ namespace LiveCabin.Core
                 }
                 else g.Clear();
             }
+            if (!onGround || airborne) { Pushed = false; backs = 0; }
+            else if (s.Backwards) { if (++backs >= 2) Pushed = true; }
+            else { backs = 0; if (s.GroundSpeedKt > 3) Pushed = false; }
             Phase = PhaseOf(s);
             if (Phase == "cruise") reachedCruise = true;
             // parked after a flight: the next one starts afresh (the touchdown is kept until then)
@@ -56,7 +61,7 @@ namespace LiveCabin.Core
             {
                 if (!s.EnginesRunning && s.GroundSpeedKt < 30) return "parked";
                 if (airborne) return "landed";
-                if (s.GroundSpeedKt < 3) return "gate";
+                if (s.GroundSpeedKt < 3 || Pushed) return "gate";
                 return s.GroundSpeedKt < 40 ? "taxi" : "takeoff";
             }
             if (vs > 400) return s.AglFt < 3000 && reachedCruise ? "approach" : "climb";
@@ -88,7 +93,7 @@ namespace LiveCabin.Core
             void Is(string k, bool v) => b.Append(",\"").Append(k).Append("\":").Append(v ? "true" : "false");
             Num("lat", s.Lat); Num("lon", s.Lon); Num("alt", Math.Round(s.AltFt)); Num("agl", Math.Round(s.AglFt)); Num("gs", Math.Round(s.GroundSpeedKt)); Num("vs", Math.Round(vs));
             Num("bump", Math.Round(Bump, 3)); Num("touch", Math.Round(touch)); Num("rate", s.Rate);
-            Is("ground", onGround); Is("engines", s.EnginesRunning); Is("paused", s.Paused);
+            Is("ground", onGround); Is("back", Pushed); Is("engines", s.EnginesRunning); Is("paused", s.Paused);
             if (s.Temp.HasValue) Num("temp", Math.Round(s.Temp.Value, 1));
             if (s.Rain.HasValue) Num("rain", Math.Round(s.Rain.Value, 2));
             if (s.Snow.HasValue) Num("snow", Math.Round(s.Snow.Value, 2));

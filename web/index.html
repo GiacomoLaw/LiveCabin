@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.simbrief.com; frame-src http://127.0.0.1:48321 http://127.0.0.1:48322; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@huggingface/; worker-src 'self' blob: https://cdn.jsdelivr.net/npm/@huggingface/; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.simbrief.com https://huggingface.co https://*.hf.co https://cdn.jsdelivr.net/npm/@huggingface/; frame-src http://127.0.0.1:48321 http://127.0.0.1:48322; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <title>Live Cabin</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />

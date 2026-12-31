@@ -12,7 +12,7 @@ namespace LiveCabin.Core
         public DateTime Time;
         public double Lat, Lon, AltFt, AglFt, GroundSpeedKt, VerticalSpeedFpm, G = 1;
         public int Rate = 1;
-        public bool OnGround, EnginesRunning, Paused;
+        public bool OnGround, EnginesRunning, Paused, Backwards;
         // whether the seatbelt sign is lit; null where the aircraft does not say
         public bool? Belts;
         public DateTime? Clock;
@@ -48,7 +48,7 @@ namespace LiveCabin.Core
             "sim/time/paused",
         };
         // Each looked for by itself, as X-Plane answers a list with a name it does not know with an error for all of it.
-        public static readonly string[] Extras = { "sim/flightmodel/forces/g_nrml", "sim/time/sim_speed", "sim/time/zulu_time_sec", "sim/time/local_date_days" };
+        public static readonly string[] Extras = { "sim/flightmodel/forces/g_nrml", "sim/time/sim_speed", "sim/time/zulu_time_sec", "sim/time/local_date_days", "sim/flightmodel/position/true_psi", "sim/flightmodel/position/hpath" };
         // the weather and the APU, looked at twice a minute
         public static readonly string[] Outside = { "sim/weather/aircraft/temperature_ambient_deg_c", "sim/weather/aircraft/precipitation_on_aircraft_ratio", "sim/weather/aircraft/snow_on_aircraft_ratio", "sim/cockpit2/electrical/APU_running" };
         readonly double?[] outside = new double?[4];
@@ -203,6 +203,9 @@ namespace LiveCabin.Core
                     VerticalSpeedFpm = Num(v[5]), OnGround = Num(v[6]) != 0, EnginesRunning = v[7] is List<object> e ? e.Any(x => Num(x) != 0) : Num(v[7]) != 0, Paused = Num(v[8]) != 0,
                 };
                 s.G = await Extra(Extras[0]).ConfigureAwait(false) ?? 1;
+                // moving slowly on the ground: is it the other way from where it points, as when it is pushed back?
+                if (s.OnGround && s.GroundSpeedKt > 0.4 && s.GroundSpeedKt < 12 && await Extra(Extras[4]).ConfigureAwait(false) is double nose && await Extra(Extras[5]).ConfigureAwait(false) is double way)
+                    s.Backwards = Math.Abs(Math.IEEERemainder(way - nose, 360)) > 110;
                 if (!every)
                 {
                     var b = before.At(now);

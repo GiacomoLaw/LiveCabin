@@ -2,7 +2,7 @@
 import { divert } from "../../web/js/events.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { overtake, action, create, dozing, menuOf, nextFlight, nextService, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
+import { stageName, overtake, action, create, dozing, menuOf, nextFlight, nextService, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
 import { against, review } from "../../web/js/review.js";
@@ -92,7 +92,7 @@ test("moving off early, or opened in the air, everyone is in a seat", () => {
   const S = create({ seed: 3, pax: 180, layout: "eco" }, 0);
   press(S, "board");
   for (let i = 0; i < 200; i++) step(S, 1, demoAt(0));
-  step(S, 1, demoAt(3));
+  step(S, 1, demoAt(5));
   assert.equal(S.stage, "taxi");
   assert.equal(summary(S).on, 180);
   const T = create({ seed: 3, pax: 90 }, 0);
@@ -572,7 +572,7 @@ test("wheelchairs first on and last off, babies on laps, latecomers, and the bag
   }
   // moving off at once leaves nobody standing, and those who never came behind
   let seed = 1, S; do S = booked({ seed: seed++ }); while (!S.people.some((p) => p.never));
-  press(S, "board"); for (let i = 0; i < 300; i++) step(S, 1, demoAt(0, 95)); for (let i = 0; i < 30; i++) step(S, 1, demoAt(2.5, 95));
+  press(S, "board"); for (let i = 0; i < 300; i++) step(S, 1, demoAt(0, 95)); for (let i = 0; i < 30; i++) step(S, 1, demoAt(5, 95));
   assert.equal(S.stage, "taxi"); assert.ok(S.people.every((p) => p.st == (p.never ? "gone" : "seat")));
 });
 
@@ -733,4 +733,40 @@ test("after an update the crew go to where they stand in the galleys now", () =>
     const T = resume(JSON.parse(JSON.stringify(S))); assert.ok(T); step(T, 1, demoAt(90, 400)); step(T, 1, demoAt(90, 400)); step(T, 1, demoAt(90, 400));
     for (const c of T.crew) if (c.act == "Tidying the galley" && !c.cart && !c.path.length) assert.equal(c.rot, L.posts[c.id].rot, `${id} ${c.id}`);
   }
+});
+
+test("pushed back, they are on their way: no longer waiting, and the safety demonstration begins", () => {
+  const S = create({ seed: 8, pax: 130, layout: "a320", dep: "EGLL" }, 0), env = (more) => ({ ...demoAt(0, 120), engines: false, ...more }); press(S, "board");
+  while (S.stage != "ready") step(S, 2, env({})); for (let i = 0; i < 200; i++) step(S, 2, env({}));
+  assert.ok(!S.demo && !S.pushed); for (let i = 0; i < 20; i++) step(S, 2, env({ push: true, gs: 2 }));
+  assert.equal(S.stage, "ready"); assert.ok(S.pushed && S.pushing && S.demo && !S.demo.over); assert.equal(stageName(S), "Pushing back");
+  for (let i = 0; i < 60; i++) step(S, 2, env({ push: true, gs: 0, engines: true })); assert.equal(stageName(S), "Pushed back"); assert.ok(S.log.some((x) => /engines are started/.test(x.text)));
+  // moving before everybody is on board: they are hurried, as on the way to the runway
+  const T = create({ seed: 8, pax: 130, layout: "a320" }, 0); press(T, "board"); for (let i = 0; i < 100; i++) step(T, 2, env({})); assert.equal(T.stage, "boarding"); step(T, 1, env({ push: true, gs: 2 }));
+  assert.equal(T.stage, "ready"); assert.ok(T.people.every((p) => ["seat", "gone"].includes(p.st)));
+});
+
+test("long rough air makes some ill and a few of them sick, and they get over it; smooth air does not", () => {
+  const fly = (rough) => {
+    const S = create({ seed: 12, pax: 160, layout: "a320", dep: "EGLL", to: "Rome" }, 0); let most = 0; press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 150));
+    for (let m = 0; m < 240 && S.stage != "empty"; m += 1 / 30) { const e = demoAt(m, 150); step(S, 2, { ...e, bump: m > 60 && m < 60 + rough ? 0.24 : 0.01 }); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); most = Math.max(most, S.people.filter((p) => p.ill).length); }
+    assert.equal(S.stage, "empty"); assert.ok(!S.people.some((p) => p.ill || p.well)); return [most, S.tally.sick || 0];
+  };
+  const calm = fly(0), long = fly(12); console.log("ill in smooth air", calm, "after 12 rough minutes", long);
+  assert.deepEqual(calm, [0, 0]); assert.ok(long[0] >= 5 && long[0] < 40 && long[1] >= 1 && long[1] < 14);
+});
+
+test("somebody who drinks too much is told so, then refused, and it ends; never where no alcohol is loaded", () => {
+  let some = 0, dealt = 0;
+  for (let i = 1; i <= 40; i++) {
+    const S = create({ seed: Math.imul(i, 0x9e3779b1) >>> 1, pax: 150, layout: "a320", dep: i % 5 ? "EGLL" : "OEJN", to: "Rome" }, 0), F = create({ seed: 1, pax: 150, layout: "a320" }, 0);
+    // (only the flights that have one are flown to the end)
+    F.people = S.people; press(S, "board"); while (S.stage != "ready") step(S, 5, demoAt(0, 300)); for (let m = 0; m < 14; m += 1 / 12) { step(S, 5, demoAt(m, 300)); const a = action(S); if (a?.[0]) press(S, a[0]); }
+    if (!(i % 5)) { assert.ok(!S.rowdy?.id); continue; }
+    if (!S.rowdy?.id || some > 4) continue;
+    some++; S.rowdy.end = some == 1 ? 0.97 : 0.3;
+    for (let m = 14; m < 400 && S.stage != "empty"; m += 1 / 12) { step(S, 5, demoAt(m, 300)); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); }
+    assert.equal(S.stage, "empty"); if (S.rowdy.lvl == 4) dealt++; if (S.rowdy.met) assert.ok(S.rowdy.gone);
+  }
+  console.log("flights with one", some, "dealt with", dealt); assert.ok(some >= 1 && some <= 12 && dealt >= some - 1);
 });

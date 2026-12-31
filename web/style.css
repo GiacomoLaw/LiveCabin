@@ -17,6 +17,7 @@ body::before { content: ""; flex: none; height: 5px; background: linear-gradient
 #top { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 #top h1 { font-size: 15px; margin: 0; font-stretch: 112%; }
 #top .st { font-weight: 650; color: var(--amber); }
+#volume { width: 74px; accent-color: var(--amber); }
 #top .r { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--mute); margin-right: 6px; }
 .dot.on { background: var(--good); } .dot.wait { background: var(--amber); }
