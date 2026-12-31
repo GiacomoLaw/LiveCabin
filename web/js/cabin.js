@@ -570,6 +570,7 @@ function ops(S, c, dt) {
     c.ops.shift();
     if (["row", "trolley", "checked", "off"].includes(o.done)) turnDone(S, c, o);
     if (o.done == "call") answer(S, c, o.id);
+    if (o.done == "cleared") { const p = S.people[+o.id.slice(1)]; if (p.have?.trash) p.have = null; }
     if (o.done == "dish") dish(S, o.id);
     if (o.done == "welcome") dish(S, o.id, "welcome");
     if (o.done == "bed") bedDone(S, o.id);

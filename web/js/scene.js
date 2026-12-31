@@ -14,6 +14,9 @@ export const box = (x, y, w, h, r, cls, more = "") => `<rect x="${x}" y="${y}" w
   under = (x, y, w, h, r) => box(x - 5, y - 5, w + 10, h + 10, r + 5, "cv-under") + box(x - 2, y - 2, w + 4, h + 4, r + 2, "cv-under"), word = (x, y, t, c = "") => `<text class="word ${c}" x="${x}" y="${y}">${t}</text>`;
 
 // a seat facing the nose, x and y its middle: h from there to the outside of an arm
+// seats in other colours, light and dark, than the blue leather they have by themselves
+const SHADES = (DEFS.match(/<linearGradient id="cv(?:shell|cush|arm|back)".*?<\/linearGradient>/g) || []).join("");
+export const dye = ([a, b], inner) => { const k = a.slice(1); return `<g style="--cv-leather:${a};--cv-leather2:${b}"><defs>${SHADES.replace(/id="(\w+)"/g, `id="$1${k}"`)}</defs></g>${inner.replace(/class="cv-(shell|cush|arm|back)"/g, `class="cv-$1" style="fill:url(#cv$1${k})"`)}`; };
 function seat(s) {
   const eco = s.cls != "biz", h = eco ? 24 : 31, i = h - 5;
   return `<g transform="translate(${s.x} ${s.y}) rotate(180)">
@@ -61,7 +64,7 @@ export function windows320(L) { const out = []; for (let x = 252; x < L.end - 30
 export function cabinScene(L) {
   const start = 238, { end, LEN, more } = L, hull = hullOf(LEN), wall = (x, a, b) => box(x - 7, a, 14, b - a, 1, "cv-under") + box(x - 4.5, a, 9, b - a, 1.5, "cv-cut"), vinyl = "#8c8f92";
   const windows = []; for (let x = start + 14; x < end - 30; x += 53.3) windows.push(box(x, -11.5, 27, 7.5, 3.4, "cv-win"), box(x, W + 4, 27, 7.5, 3.4, "cv-win"));
-  const all = [...L.seats, ...L.blocked], shade = L.rows.flatMap((r) => (r.cls == "biz" ? [[17, 125], [228, 125]] : [[9, 148], [213, 148]]).map(([y, h]) => under(r.x - (r.cls == "biz" ? 26 : 20), y, r.cls == "biz" ? 63 : 57, h, 9))).join("");
+  const all = [...L.seats, ...L.blocked], shade = L.rows.flatMap((r) => (r.cls == "biz" ? [[17, 125], [228, 125]] : [[9, 148], [213, 148]]).map(([y, h]) => { const ys = all.filter((s) => s.row == r.n && s.y > y && s.y < y + h).map((s) => s.y - 24.5); return r.cls == "biz" || ys.length == 3 ? [y, h] : [Math.min(...ys), Math.max(...ys) - Math.min(...ys) + 49]; }).map(([y, h]) => under(r.x - (r.cls == "biz" ? 26 : 20), y, r.cls == "biz" ? 63 : 57, h, 9))).join("");
   // the middle seat of Club, kept free, with a table over it
   const free = L.blocked.map((s) => `${under(s.x - 13, s.y - 15, 27, 30, 3)}${box(s.x - 13, s.y - 15, 27, 30, 3, "cv-table")}${round(s.x - 6, s.y - 8, 3.4, "cv-well")}${round(s.x - 6, s.y + 8, 3.4, "cv-well")}<path class="cv-joint" d="M${s.x + 1} ${s.y - 14}V${s.y + 14}"/>`).join("");
   const fold = (x, a, b) => { const n = Math.round((b - a) / 9); return `<path d="M${x} ${a}${Array.from({ length: n }, (_, i) => `q${i % 2 ? -5 : 5} ${(b - a) / n / 2} 0 ${(b - a) / n}`).join("")}" fill="none" stroke="#0004" stroke-width="7.500"/><path d="M${x} ${a}${Array.from({ length: n }, (_, i) => `q${i % 2 ? -5 : 5} ${(b - a) / n / 2} 0 ${(b - a) / n}`).join("")}" fill="none" stroke="#33476f" stroke-width="5"/>`; };
@@ -69,7 +72,7 @@ export function cabinScene(L) {
     ${fill(2, 2, start - 4, W - 4, 2, vinyl)}${fill(end, 2, LEN - end - 2, W - 4, 2, vinyl)}${[[4, 13], [end + 6, 8]].flatMap(([a, n]) => Array.from({ length: n }, (_, i) => line(`M${a + i * 17} 108V262`, "#0000000f", 1))).join("")}
     ${fill(start, AISLE - 25, end - start, 50, 0, "#5b5e66")}${line(`M${start} ${AISLE - 25}H${end}M${start} ${AISLE + 25}H${end}`, "#e8e2b0", 1.3)}
     ${box(start, 0, end - start, 6, 0, "cv-cut")}${box(start, W - 6, end - start, 6, 0, "cv-cut")}${windows.join("")}
-    ${shade}${all.map(seat).join("")}${free}
+    ${shade}${L.dye ? ["biz", "eco"].map((k) => dye(L.dye[k], all.filter((s) => s.cls == k).map(seat).join(""))).join("") : all.map(seat).join("")}${free}
     ${L.rows.map((r) => `<text x="${r.x + 2}" y="${AISLE + 1}" style="font:600 13px Archivo,system-ui,sans-serif;fill:#ffffff52;text-anchor:middle;dominant-baseline:middle">${r.n}</text>${r.exit ? [-13.5, W + 8.5].map((y) => fill(r.x - 58, y, 42, 5, 1, "#2f9e55")).join("") + [-11, W - 0.5].map((y) => fill(r.x - 60, y, 46, 11, 2, "none", ' stroke="#0005" stroke-width="1.2"')).join("") : ""}`).join("")}
     ${L.mids.map((x) => fill(x - 48, 2, 96, W - 4, 0, vinyl) + Array.from({ length: 5 }, (_, i) => line(`M${x - 38 + i * 19} 8V${W - 8}`, "#0000000f", 1)).join("")).join("")}
     ${L.id == "ba319" ? `${under(end - 142, 5, 134, 128, 3)}${box(end - 142, 5, 134, 128, 3, "cv-cut")}${[0, 1, 2].map((i) => box(end - 137, 10 + i * 41, 124, 37, 2, "cv-cut2")).join("")}` : ""}

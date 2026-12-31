@@ -507,7 +507,7 @@ test("boarding is by group, and trolleys come from a galley one behind the other
 });
 
 test("every other aircraft has the seats it should, none over another or in an aisle, and flies from gate to gate and on again", () => {
-  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, a321: 184, a321eco: 220, e135: 37, link135: 37, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, a320: 150, b747: 353, jal747: 270, b772: 305, b77w: 368, ib346: 346, cx346: 288, cx77w: 294, sq77w: 264, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
+  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, cx321: 202, a321: 184, a321eco: 220, e135: 37, link135: 37, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, a320: 150, b747: 353, jal747: 270, b772: 305, b77w: 368, ib346: 346, cx346: 288, cx77w: 294, sq77w: 264, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
   for (const [id, n] of Object.entries(SEATS)) {
     const L = layout(id), at = new Set(L.seats.map((s) => s.id)), rows = {};
     // (British Airways' middle seats kept free in Club are there, but not for sale)
@@ -646,4 +646,14 @@ test("a toddler does and thinks what a toddler does, and a ten-year-old does not
   assert.doesNotMatch(all(seen, [1, 2]), /Reading (?!to)|email|phone|crossword|sudoku|connection|undefined/i);
   assert.doesNotMatch(all(seen, [4]), /Babbling|cartoon|toy car|Giggling|rattle/);
   if (process.env.SHOW) for (const k in seen) console.log(k, [...seen[k]].join(" / "), "\n   MIND", [...minds[k]].join(" / "));
+});
+
+test("in Business the tables are laid first, and no food is on one for minutes after", () => {
+  const S = create({ seed: 9, pax: 250, layout: "cx77w", dep: "VHHH", to: "London" }, 0), laid = {}, first = {}; let bare = 0;
+  press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 540));
+  for (let m = 0; m < 200; m += 1 / 30) { step(S, 2, demoAt(m, 540)); const a = action(S); if (a?.[0]) press(S, a[0]); if (S.fine?.k != "dinner") continue;
+    for (const p of S.people) { if (parseInt(p.seat) > 26) continue; if (p.laid) laid[p.id] ??= S.t; if (p.have?.k == "meal" && !(p.id in first)) { first[p.id] = S.t; if (!(p.id in laid)) bare++; } } }
+  const waits = Object.keys(first).filter((id) => laid[id]).map((id) => (first[id] - laid[id]) / 60);
+  console.log("served", waits.length, "minutes from laid to served", Math.min(...waits).toFixed(1), "to", Math.max(...waits).toFixed(1), "dinner done", S.fine.done.join());
+  assert.ok(waits.length > 25 && Math.min(...waits) >= 2.4 && bare == 0 && S.fine.done.includes("dinner"));
 });

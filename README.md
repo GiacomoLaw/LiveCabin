@@ -1,24 +1,48 @@
 # Live Cabin
 
-A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with four layouts so far: Standard (business in rows 1 to 3), British Airways (Club in rows 1 to 12), South African Airways (business in rows 1 to 6) and full economy. There is also the **Boeing 747-200**, laid out from United's seat map of its Royal Pacific Service: 35 seats in First, 80 in Business, 212 in Economy and eleven toilets. The map has 20 more of Business upstairs; here that is a lounge and bar for First Class only. **Upper deck** shows it, with the flight deck. It is called Retro with lounge in the list of layouts. And there are the **Boeing 777-300** and **777-200** from British Airways' seat maps: First and Club Suites that turn into beds, World Traveller Plus and World Traveller, 256 and 237 seats.
+A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with four layouts so far. There is also the **Boeing 747-200**, laid out from United's seat map of its Royal Pacific Service: 35 seats in First, 80 in Business, 212 in Economy and eleven toilets. The map has 20 more of Business upstairs; here that is a lounge and bar for First Class only. **Upper deck** shows it, with the flight deck. It is called Retro with lounge in the list of layouts. And there are the **Boeing 777-300** and **777-200** from British Airways' seat maps: First and Club Suites that turn into beds, World Traveller Plus and World Traveller, 256 and 237 seats.
 
 Every aircraft has a layout called **Standard**, which is what it opens with. The A320's is the usual 12 in Business and 138 in Economy; the 777s have as many in each class as Boeing gives (305 and 368 in all), and the 747-200 has 353 in three classes, without the seats upstairs. Their rows, galleys and toilets are worked out.
 
-| Aircraft | Layouts | From |
-| --- | --- | --- |
-| Airbus A319 | British Airways (143 seats, 127 of them for sale with Club to row 8), standard (124), full economy (150) | BA: published seat maps; the others: typical |
-| Airbus A321 | British Airways (218, 196 of them for sale with Club to row 11), standard (184), full economy (220) | BA: published seat maps; the others: typical |
-| Airbus A340-600 | Business and Economy (317) | The seat counts of South African Airways; the rows are worked out |
-| Airbus A340-600 | Iberia (346) | A published map of it, seat by seat; the colours, galleys and toilets are partly estimated |
-| Airbus A340-600 | Cathay Pacific (288) | A map kept of it from before it left in 2008; galleys, toilets and colours are partly estimated |
-| Boeing 777-300 | Cathay Pacific (294) | Two published maps that agree on every seat; galleys, toilets and colours are partly estimated |
-| Boeing 777-300 | Singapore Airlines (264) | Three published maps that agree on every seat; galleys, toilets and colours are partly estimated |
-| Boeing 767-300 | Business and Economy (236) | Typical |
-| Boeing 777-300 | ANA (212) and ANA high density (514) | ANA's own seat maps, row by row |
-| Boeing 777-300 | JAL (244) and JAL high density (500) | JAL's own seat map; for the high density one only the seats in each class, with the rows worked out |
-| Boeing 747-200 | Japan Airlines, Executive Express (270 of its 286) | The real number in each class (44, 128 and 114), with Economy behind the fourth doors; the rows are worked out, and the 16 Business seats taken to be upstairs are not shown |
-| Embraer 135 | Standard (37) and Airlink (37) | Published maps of Airlink's: one seat in row 1, then twelve rows of three. Its crisps, nuts and dried fruit with a drink are from people who have flown it; the colour of its seats is a guess |
-| Embraer 145, 170, 175, 190, 195 | 50, 72, 78 (or 76 with First), 98 and 116 | Embraer's standard cabins; 190: typical |
+<table>
+<tr><th align="left">Aircraft</th><th align="left">Layout</th><th align="left">Seats</th><th align="left">From</th></tr>
+<tr><td rowspan="3" valign="top"><b>Airbus A319</b></td><td>Standard</td><td>124</td><td>Typical; the rows are worked out</td></tr>
+<tr><td>British Airways</td><td>143 (127 for sale)</td><td>Published seat maps, with Club to row 8</td></tr>
+<tr><td>Full economy</td><td>150</td><td>Typical</td></tr>
+<tr><td rowspan="4" valign="top"><b>Airbus A320</b></td><td>Standard</td><td>150</td><td>The usual 12 in Business and 138 in Economy; the rows are worked out</td></tr>
+<tr><td>British Airways</td><td>180 (156 for sale)</td><td>British Airways' seat map, with Club to row 12</td></tr>
+<tr><td>South African Airways</td><td>138</td><td>South African Airways' seat map, with Business to row 6</td></tr>
+<tr><td>Full economy</td><td>180</td><td>Typical</td></tr>
+<tr><td rowspan="4" valign="top"><b>Airbus A321</b></td><td>Standard</td><td>184</td><td>Typical; the rows are worked out</td></tr>
+<tr><td>British Airways</td><td>218 (196 for sale)</td><td>Published seat maps, with Club to row 11</td></tr>
+<tr><td>Cathay Pacific (A321neo)</td><td>202</td><td>Three published maps that agree on every seat; galleys, toilets and colours are partly estimated</td></tr>
+<tr><td>Full economy</td><td>220</td><td>Typical</td></tr>
+<tr><td rowspan="3" valign="top"><b>Airbus A340-600</b></td><td>Standard</td><td>317</td><td>The seat counts of South African Airways; the rows are worked out</td></tr>
+<tr><td>Iberia</td><td>346</td><td>A published map, seat by seat; galleys, toilets and colours are partly estimated</td></tr>
+<tr><td>Cathay Pacific</td><td>288</td><td>A map kept from before it left in 2008; galleys, toilets and colours are partly estimated</td></tr>
+<tr><td rowspan="3" valign="top"><b>Boeing 747-200</b></td><td>Standard</td><td>353</td><td>Close to Boeing's typical three classes; the rows are worked out, and the seats upstairs are not shown</td></tr>
+<tr><td>Japan Airlines, Executive Express</td><td>270 of its 286</td><td>The real number in each class (44, 128 and 114), with Economy behind the fourth doors; the rows are worked out, and the 16 Business seats taken to be upstairs are not shown</td></tr>
+<tr><td>Retro with lounge</td><td>327</td><td>United's seat map of its Royal Pacific Service, with a lounge and bar upstairs instead of 20 Business seats</td></tr>
+<tr><td rowspan="1" valign="top"><b>Boeing 767-300</b></td><td>Standard</td><td>236</td><td>Typical</td></tr>
+<tr><td rowspan="2" valign="top"><b>Boeing 777-200</b></td><td>Standard</td><td>305</td><td>Boeing's own number in each class; the rows are worked out</td></tr>
+<tr><td>British Airways</td><td>237</td><td>British Airways' seat map</td></tr>
+<tr><td rowspan="8" valign="top"><b>Boeing 777-300</b></td><td>Standard</td><td>368</td><td>Boeing's own number in each class; the rows are worked out</td></tr>
+<tr><td>ANA, standard</td><td>212</td><td>ANA's own seat map, row by row</td></tr>
+<tr><td>ANA, high density</td><td>514</td><td>ANA's own seat map, row by row</td></tr>
+<tr><td>British Airways</td><td>256</td><td>British Airways' seat map</td></tr>
+<tr><td>Cathay Pacific</td><td>294</td><td>Two published maps that agree on every seat; galleys, toilets and colours are partly estimated</td></tr>
+<tr><td>JAL, standard</td><td>244</td><td>JAL's own seat map</td></tr>
+<tr><td>JAL, high density</td><td>500</td><td>The real number in each class; the rows are worked out</td></tr>
+<tr><td>Singapore Airlines</td><td>264</td><td>Three published maps that agree on every seat; galleys, toilets and colours are partly estimated</td></tr>
+<tr><td rowspan="2" valign="top"><b>Embraer 135</b></td><td>Standard</td><td>37</td><td>Published maps: one seat in row 1, then twelve rows of three</td></tr>
+<tr><td>Airlink</td><td>37</td><td>Published maps; its crisps, nuts and dried fruit are from people who have flown it, and the colour of its seats is a guess</td></tr>
+<tr><td rowspan="1" valign="top"><b>Embraer 145</b></td><td>Standard</td><td>50</td><td>Embraer's standard cabin</td></tr>
+<tr><td rowspan="1" valign="top"><b>Embraer 170</b></td><td>Standard</td><td>72</td><td>Embraer's standard cabin</td></tr>
+<tr><td rowspan="2" valign="top"><b>Embraer 175</b></td><td>Standard</td><td>78</td><td>Embraer's standard cabin</td></tr>
+<tr><td>Two classes</td><td>76</td><td>Embraer's cabin with First</td></tr>
+<tr><td rowspan="1" valign="top"><b>Embraer 190</b></td><td>Standard</td><td>98</td><td>Typical</td></tr>
+<tr><td rowspan="1" valign="top"><b>Embraer 195</b></td><td>Standard</td><td>116</td><td>Embraer's standard cabin</td></tr>
+</table>
 
 On most of these where each toilet, galley and cupboard is, and what the holds are like, is partly estimated.
 

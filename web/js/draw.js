@@ -9,7 +9,7 @@ import { BED, bed, cloth777, deck777, duvet, hold777, inside777, seatBack777, wi
 import { blinds } from "./longhaul.js";
 import { backBuilt, deckBuilt, holdBuilt, insideBuilt, windowsBuilt } from "./scenefleet.js";
 import { Still, whole } from "./still.js";
-import { cabinScene, holdScene, windows320, wrap, seatBack } from "./scene.js";
+import { dye, cabinScene, holdScene, windows320, wrap, seatBack } from "./scene.js";
 
 const TAU = Math.PI * 2, rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
 
@@ -93,12 +93,18 @@ const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", fil
   CREW = { serve: "offer", galley: "prepare", demo: "demo" };
 // at an overhead bin with a bag, on the way in or out
 const atBin = (p) => p.bag && !p.path.length && (p.st == "stow" || (p.st == "stand" && p.left > 0));
+// what one of the crew has in their hands, on the way to somebody or beside them: tablecloths, plates of food, glasses, or what was finished with
+const carried = (p) => (!p.crew || p.cart || p.item != "serve" ? "" : /tablecloths|^Laying the table/.test(p.act) ? "linen" : /^(Clearing away|Taking the finished)/.test(p.act) ? "empty" : /^(Bringing drinks|Bringing coffee|Coming round with welcome|Offering .* welcome)/.test(p.act) ? "glasses" : /^(Bringing the|Serving )/.test(p.act) ? "plates" : "");
+const PLATE = (y, f) => `<circle cx="29" cy="${y}" r="7.200" class="cv-plate"/>${f}`, FOOD = (y) => `<circle cx="28" cy="${y - 1}" r="2.700" fill="#c98a4b"/><circle cx="31" cy="${y + 1.5}" r="2" fill="#7fa65a"/>`,
+  HOLDS = { linen: '<rect x="19" y="-13" width="17" height="26" rx="2" fill="#fbfaf6" stroke="#0004"/><path d="M27.500 -13V13M19 0H36" stroke="#0002"/>', plates: PLATE(-8, FOOD(-8)) + PLATE(8, FOOD(8)), empty: '<rect x="18" y="-14" width="20" height="28" rx="3" fill="#aab2bd" stroke="#0005"/>' + PLATE(-5, "") + '<circle cx="31" cy="9" r="3.200" class="cv-glassful"/>', glasses: `<rect x="18" y="-14" width="19" height="28" rx="3" fill="#cfd5dc" stroke="#0005"/>${[[23, -8], [32, -6], [24, 2], [32, 8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.400" class="cv-glassful"/>`).join("")}` },
+  LAID = '<rect x="20" y="-19" width="24" height="38" rx="1.500" fill="#fbfaf6"/><path d="M31 -13V-6M34 -13V-6M31 6V13M35 6V13" stroke="#9aa3ad" stroke-width="1.500" stroke-linecap="round"/><rect x="24" y="-3.500" width="4" height="7" rx="1" fill="#d9d2c3"/><circle cx="39.500" cy="-13" r="3" class="cv-glassful"/>';
 function pose(p) {
   if (p.crew) {
     if (p.pilot) return ["seat", "controls"];
     if (p.item == "sit") return ["seat", p.act.includes("tea") ? "sip" : "belted"];
     if (p.item == "clean") return ["stand", "wipedown"];
     if (p.item == "vacuum") return ["stand", "hoover"];
+    if (carried(p)) return ["stand", "offer"];
     if (p.path.length) return ["stand", /Checking belts|Walking|Collecting the last/.test(p.act) ? "check" : /water/.test(p.act) ? "offer" : "walk"];
     if (p.cart) return ["stand", p.act.startsWith("Collecting") ? "gather" : p.act.startsWith("Taking") ? "walk" : p.act.startsWith("Tea") ? "coffee" : "offer"];
     if (/Welcom|goodbye/.test(p.act)) return ["stand", "greet"];
@@ -128,9 +134,10 @@ const TABLE = '<rect x="17" y="-22" width="30" height="44" rx="4" class="cv-unde
 function figure(p, amount) {
   const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], tray = k == "seat" && !p.crew && (TABLED.includes(item) || ((p.have || p.tray) && item != "sleep")), kid = stage(p);
   if (kid == 1 && k == "seat") return babySeat(p, amount);
-  const table = `${tray ? TABLE : ""}${tray && p.have && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}`;
+  const table = `${tray ? TABLE + (p.laid ? p.have ? LAID.slice(0, LAID.indexOf("<path")) : LAID : "") : ""}${tray && p.have && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}`;
   let s = kid ? grow(p, k == "seat", f.legs, table, f.top) : f.legs + table + f.top;
   s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", topOf(p)).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
+  if (carried(p)) s += HOLDS[carried(p)];
   if (p.vest) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${VEST}`) + HAT;
   else if (p.crew && !p.pilot) s = s.replace(/(<ellipse[^>]*class="cv-round"\/>)/, `$1${SCARF}`);
   return s;
@@ -160,7 +167,7 @@ function facing(p, t) {
 }
 function face(p, t, px, close) {
   const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), amount = motion(p, t, n, close), at = pose(p),
-    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, p.tray ? 1 : 0].join("|"), key = `${look}|${amount}|${px}`;
+    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p)].join("|"), key = `${look}|${amount}|${px}`;
   const img = picture(key, () => figure(p, amount), PLACE, px) || (p.last && kept.get(p.last)?.img);
   if (img && kept.get(key)?.img) Object.defineProperty(p, "last", { value: key, writable: true, configurable: true, enumerable: false });
   return { img, at };
@@ -357,7 +364,7 @@ function seats(still, S, L, t, seen, calm) {
     for (const { p, tilt } of list) if (tilt > 0) { const o = L.byId[p.seat], biz = o.cls == "biz";
       // a suite's seat goes flat
       if (o.suite) { if (p.k == "sleep") turned(c, p, picture(`bed|${px}`, bed, BED, px), BED, o.slim); continue; }
-      const img = picture(`back ${L.built || L.aircraft == "b747" ? L.id : L.kin || L.aircraft} ${o.cls}|${px}`, () => (L.built ? backBuilt(L, o) : L.suites ? seatBack777(o.cls) : L.aircraft == "b747" ? seatBack747(o.cls != "eco", clothOf(o)) : seatBack(biz)), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
+      const img = picture(`back ${L.built || L.aircraft == "b747" || L.dye ? L.id : L.kin || L.aircraft} ${o.cls}|${px}`, () => (L.built ? backBuilt(L, o) : L.suites ? seatBack777(o.cls) : L.aircraft == "b747" ? seatBack747(o.cls != "eco", clothOf(o)) : L.dye ? dye(L.dye[biz ? "biz" : "eco"], seatBack(biz)) : seatBack(biz)), BACK, px); if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); } }
     for (const { p, f, tilt } of list) { person(c, p, t, px, close, f, p.rot); if (tilt > 0 && p.k == "sleep" && L.byId[p.seat].suite) turned(c, p, picture(`duvet|${px}`, duvet, BED, px), BED, L.byId[p.seat].slim); }
   };
   if (again.length > 40) return still.redo([still.x0, still.y0, still.x1, still.y1], (c) => those(c, all));

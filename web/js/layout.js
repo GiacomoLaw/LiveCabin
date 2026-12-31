@@ -26,6 +26,10 @@ export const LAYOUTS = {
   a319eco: { aircraft: "a319", name: "Full economy", back: "flex", exits: [10], extra: 11, parts: [{ cls: "eco", rows: from(1, 25), pitch: 72.6 }] },
   ba321: { aircraft: "a321", name: "British Airways", front: "Club", back: "flex", exits: [], extra: 0, only: { 9: "BCDE", 23: "BCDE" }, gaps: { 10: 100, 24: 100 }, parts: [{ cls: "club", rows: from(1, 11), pitch: 72.6 }, { cls: "eco", rows: from(12, 37), pitch: 72.6 }] },
   a321: { aircraft: "a321", name: "Standard", front: "business", back: "classic", exits: [], extra: 0, gaps: { 9: 100, 22: 100 }, parts: [{ cls: "biz", rows: from(1, 4), pitch: 94 }, { cls: "eco", rows: from(5, 32), pitch: 79, gap: 20 }] },
+  // from three maps of Cathay Pacific's A321neo that agree seat by seat, of the cabin 16 of its 17 have: 12 in business at 47 inches and 190 in
+  // economy at 29 to 30. The neo has exits over the wing ahead of row 35, and its one pair of doors in the middle ahead of 55, where row 45 has no
+  // window seats. There are no rows 13 to 21, 33 and 34 or 46 to 54
+  cx321: { aircraft: "a321", name: "Cathay Pacific (A321neo)", front: "business", back: "flex", exits: [35], extra: 22, only: { 45: "BCDE" }, gaps: { 55: 100 }, letters: { D: "H", E: "J", F: "K" }, cloth: { biz: ["#8b857b", "#59554d"], eco: ["#2f625e", "#1c4442"] }, parts: [{ cls: "biz", rows: from(10, 12), pitch: 119 }, { cls: "eco", rows: from(22, 64, [33, 34, ...from(46, 54)]), pitch: 74.8, gap: 30 }] },
   a321eco: { aircraft: "a321", name: "Full economy", back: "flex", exits: [], extra: 0, only: { 23: "BCDE" }, gaps: { 10: 100, 24: 100 }, parts: [{ cls: "eco", rows: from(1, 37), pitch: 72.6 }] },
   ...Object.fromEntries(Object.entries(CABINS).map(([k, c]) => [k, { aircraft: c.aircraft, name: c.name, built: true }])),
   // three classes in the same aircraft without the lounge: 17 in First, 72 in Business and 264 in Economy, close to the 366 Boeing gives with 16
@@ -84,9 +88,10 @@ function a320(id) {
       // (a door in the middle of the cabin, in the space ahead of this row)
       if (plan.gaps?.[n]) mids.push(x - 34 - plan.gaps[n] / 2);
       rows.push({ n, x, exit, cls: part.cls });
-      for (const [l, y] of Object.entries(part.cls == "biz" ? FOUR : SIX)) {
-        if (plan.only?.[n] && !plan.only[n].includes(l)) continue;
-        const middle = l == "B" || l == "E", s = { id: n + l, row: n, l, x, y, cls: part.cls, exit, window: l == "A" || l == "F", aisle: l == "C" || l == "D", middle };
+      for (const [l0, y] of Object.entries(part.cls == "biz" ? FOUR : SIX)) {
+        if (plan.only?.[n] && !plan.only[n].includes(l0)) continue;
+        const l = plan.letters?.[l0] || l0;
+        const middle = l0 == "B" || l0 == "E", s = { id: n + l, row: n, l, x, y, cls: part.cls, exit, window: l0 == "A" || l0 == "F", aisle: l0 == "C" || l0 == "D", middle };
         (middle && part.cls == "club" ? blocked : seats).push(s);
       }
     });
@@ -97,7 +102,7 @@ function a320(id) {
   const AY = 185, classic = plan.back == "classic", mid = rows[15].x, half = Math.ceil(rows.length / 2), at = (k) => rows[Math.floor(k * (rows.length - 1))].x - 28, middle = rows[Math.floor(rows.length / 2)].x, by4 = (classic ? 2574 : 2478) + more;
   for (const s of seats) Object.assign(s, { a: 0, side: s.y > AY ? 1 : -1, blk: s.y > AY ? "L" : "R", bank: [] });
   const L = {
-    id, name: F.name, kin: "a320", more, shift: F.wing, mids, back: plan.back, end: back.end, queue: back.queue, rows, seats, blocked, byId: Object.fromEntries(seats.map((s) => [s.id, s])),
+    id, name: F.name, kin: "a320", dye: plan.cloth, more, shift: F.wing, mids, back: plan.back, end: back.end, queue: back.queue, rows, seats, blocked, byId: Object.fromEntries(seats.map((s) => [s.id, s])),
     // who uses the toilet at the front, and where the curtain hangs
     ahead: last ? last.n : 0, front: Math.max(ahead.length, plan.back == "flex" ? 9 : 6), curtain: last ? last.x + (last.cls == "biz" ? 52 : 38) : null,
     // boxes, and the way in from the aisle; mark is where the sign beside the door is
