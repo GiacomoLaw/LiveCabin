@@ -63,7 +63,7 @@ It is made to leave X-Plane's frame rate alone:
 - It is below X-Plane in priority for the processor and for the graphics card, so X-Plane always goes first, and at the very bottom while minimised.
 - It runs in Windows' efficiency mode, which on a processor with two kinds of core leaves the fast ones to X-Plane.
 - The cabin is kept as a finished picture and only who or what changes is drawn again, by the graphics card, as X-Plane is mostly held up by the processor.
-- It draws as smoothly as it can for a small share of one processor core, and not at all while minimised.
+- It draws as smoothly as it can for a small share of one processor core, and leaves out every frame that would look the same as the one before. While X-Plane or anything else is in front it draws half as often, 30 times a second at most, and while minimised or fully covered not at all.
 - The fullest cabin, 514 seats, costs no more than the A320. Beside a program that works as hard as it can on the same two cores, as a simulator does, that program made as many frames with the window open as without it.
 - It asks X-Plane for a few numbers every two seconds, and for much less in the cruise or while parked. Nothing is loaded into X-Plane.
 

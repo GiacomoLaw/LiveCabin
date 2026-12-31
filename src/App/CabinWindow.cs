@@ -52,7 +52,7 @@ namespace LiveCabin
                         if (m.StartsWith("keep:", StringComparison.Ordinal)) Program.KeepFlight(m.Substring(5));
                         else if (m == "ontop") TopMost = true;
                         else if (m == "notontop") TopMost = false;
-                        else if (m == "hello") Tell("idle");
+                        else if (m == "hello") { Tell("idle"); seen = null; Seen(); }
                         else if (m == "check" || m == "look") _ = Check(m == "check");
                         else if (m == "install") _ = Install();
                     };
@@ -76,9 +76,28 @@ namespace LiveCabin
                 Performance.Away(away);
                 // (WebView2 gives back what memory it can)
                 try { if (web.CoreWebView2 != null) web.CoreWebView2.MemoryUsageTargetLevel = away ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal; } catch (Exception) { }
-                web.CoreWebView2?.PostWebMessageAsJson(away ? "{\"away\":true}" : "{\"away\":false}");
+                Seen();
             };
+            // with another program in front it draws half as often, and not at all while that one covers it
+            Activated += (_, __) => Seen();
+            Deactivate += (_, __) => Seen();
+            looks.Tick += (_, __) => Seen();
+            looks.Start();
             FormClosing += (_, __) => Keep();
+        }
+
+        readonly Timer looks = new Timer { Interval = 500 };
+        string seen;
+
+        // tells the page, when it changes, whether this window is the one in front and whether any of it can be seen
+        void Seen()
+        {
+            if (web.CoreWebView2 == null) return;
+            bool front = Form.ActiveForm == this, away = WindowState == FormWindowState.Minimized || !front && !TopMost && Foreground.Covers(this);
+            string now = "{\"front\":" + (front ? "true" : "false") + ",\"away\":" + (away ? "true" : "false") + "}";
+            if (now == seen) return;
+            seen = now;
+            web.CoreWebView2.PostWebMessageAsJson(now);
         }
 
         // what the page says about updates: { update: { state, current, version, words } }

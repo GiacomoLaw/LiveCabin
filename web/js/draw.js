@@ -35,6 +35,7 @@ function tidy() {
     held -= x.size; x.img.close?.(); kept.delete(k);
   }
 }
+let arrived = 0;
 let made = 0, lately = 0, swept = 0, making = 0, clock = 0;
 const queue = [];
 // a picture by its name; null until it is ready. svg() gives it, box is [x, y, wide, high] and px how fine it is
@@ -76,7 +77,7 @@ async function make(jobs) {
     }
     i.src = "";
   } catch { for (const { key, slot } of jobs) if (!slot.img) kept.delete(key); }
-  making--;
+  making--; arrived++;
   made += first ? 26 : 1; lately = performance.now();
   next();
 }
@@ -318,9 +319,9 @@ function outline(c, view, f, W) { c.strokeStyle = "#f0a65a"; c.lineWidth = 2.5 /
 // Draws the cabin into a canvas. view: { x, y, k } is the middle of what is shown and how many pixels a centimetre is
 // Whoever is in a seat is part of the still picture too, and only drawn again when they do something else or move a little, a few of them a
 // frame, so that a full cabin costs no more than an empty one
-function seats(still, S, L, t, seen) {
+function seats(still, S, L, t, seen, calm) {
   // (a few times a second, all at once: touching the picture is what costs)
-  if (t - (still.seated || 0) < 105 && still.men.size) return;
+  if (t - (still.seated || 0) < (calm ? 210 : 105) && still.men.size) return;
   still.seated = t;
   const { men, px, close } = still, again = [];
   let few = 24;
@@ -388,6 +389,33 @@ function upstairs(c, S, L, { t, px, close, picked, lod }) {
   for (const p of up) person(c, p, t, px, close);
   if (L.smoking) { for (const p of up) if (p.k == "smoke") cigarette(c, p, t); if (S.haze) haze(c, "up", 900, 1450, 150, 460, S.haze.up, t); }
 }
+// Everything that draw puts over the still picture, in a line of text: as long as that stays the same, so does the picture. Whatever goes on
+// moving by itself is in it by the clock, twenty times a second
+const pilotsOf = (L) => (L.flying ||= (L.pilots || []).map(([x, y], i) => ({ crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot: 180, x, y, path: [], top: "#e9ecf2", hair: i ? "#4a3324" : "#3a2a20", skin: i ? "#c98f66" : "#e2b48f" })));
+const names = new WeakMap(); let named = 0;
+const nameOf = (img) => { if (!img) return 0; let n = names.get(img); if (!n) names.set(img, (n = ++named)); return n; };
+function looks(S, L, still, t, px, close, seen, s, picked) {
+  // (to half a pixel, and two degrees)
+  const at = (v) => Math.round(v * s * 2), out = [still.n, arrived];
+  let runs = S.shake > 0.09 || Boolean(L.smoking);
+  const one = (p) => { const f = face(p, t, px, close); out.push(nameOf(f.img), at(p.x), at(p.y), Math.round((p.crew && !p.name ? p.rot : facing(p, t).rot) / 2), p.path.length ? 1 : 0); };
+  for (const d of L.doors) out.push(S.door[d.id] ? 1 : 0);
+  for (const l of L.lavs) out.push(S.lavs[l.id] ? 1 : 0);
+  out.push(S.dark ? 1 : 0, S.hush ? Math.round(blinds(S) * 200) : -1, Math.round((S.dim || 0) * 250), S.wake ? 1 : 0, S.lights);
+  for (const k of S.carts) if (k.x != k.home && seen(k.x)) out.push(k.k, at(k.x), k.a);
+  for (const p of S.people) {
+    if (p.st == "out" || p.st == "gone" || p.hidden || p.deck || !seen(p.x)) continue;
+    if (p.call || p.cry > 0) runs = true;
+    if (p.st != "seat") { one(p); out.push(p.st, p.bag ? Math.round(p.left * 5) : 0); }
+    else if (t - facing(p, t).since <= SETTLE) one(p);
+    else if (S.dim > 0.015 && GLOWS[p.k]) out.push(p.id, p.k);
+  }
+  for (const p of pilotsOf(L)) if (seen(p.x)) one(p);
+  for (const p of S.crew) if (seen(p.x) && !p.deck && !p.hidden) one(p);
+  if (S.turn) { if (S.turn.truck) out.push(S.turn.truck.door, at(S.turn.truck.y)); for (const p of S.turn.staff) if (seen(p.x)) one(p); }
+  if (runs || picked) out.push(Math.floor(t / 50));
+  return out.join();
+}
 const stills = new WeakMap(), AROUND = [64, 44, 66, 44], WIDE = [122, 84, 66, 84];
 // the dark in the cabin, which stops at its walls; warmer as it comes up in the morning. Gives how dark it is
 function dark(c, S, L) {
@@ -397,7 +425,7 @@ function dark(c, S, L) {
   if (L.kin) c.fillRect(0, 0, L.LEN, L.W); else c.fill((L.inside ||= new Path2D(L.built ? insideBuilt(L) : L.suites ? inside777(L) : inside747(L))));
   return night;
 }
-export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin" } = {}) {
+export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin", calm = false } = {}) {
   const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), px = fine(view.k, dpr), s = view.k * dpr;
   tidy();
   let still = stills.get(canvas); if (!still) { stills.set(canvas, (still = new Still(lod ? "#0e141d" : "#19212e"))); shown.add(still); }
@@ -428,9 +456,15 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
     });
   const close = view.k > 0.62;
   if (made) { still.of = name; still.men = new Map(); still.px = px; still.close = close; }
-  if (!lod && layer == "cabin") seats(still, S, L, t, seen);
+  if (!lod && layer == "cabin") seats(still, S, L, t, seen, calm);
 
   const shake = !lod && S.shake > 0.09 ? S.shake * 10 * s : 0, ox = Math.round(wide / 2 - view.x * s + Math.sin(t / 47) * shake), oy = Math.round(tall / 2 - view.y * s + Math.sin(t / 61) * shake);
+  // nothing in it would look any different: what is on the screen stays. (Once a second it is drawn all the same)
+  if (!lod && layer == "cabin") {
+    const look = [ox, oy, s, wide, tall, picked].join() + looks(S, L, still, t, px, close, seen, s, picked);
+    if (look == still.look && t - still.drawn < 1000) return false;
+    still.look = look; still.drawn = t;
+  } else still.look = null;
   c.setTransform(1, 0, 0, 1, 0, 0);
   // (those who move are drawn quickly: at the size they are it cannot be told from the best)
   c.imageSmoothingQuality = "low";
@@ -465,7 +499,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
     return;
   }
   const near = who(S, picked);
-  for (const [i, [x, y]] of (L.pilots || []).entries()) if (seen(x)) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot: 180, x, y, path: [], top: "#e9ecf2", hair: i ? "#4a3324" : "#3a2a20", skin: i ? "#c98f66" : "#e2b48f" }, t, px, close);
+  for (const p of pilotsOf(L)) if (seen(p.x)) person(c, p, t, px, close);
   if (near && !near.deck && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
   for (const k of S.carts) if (seen(k.x) && k.x != k.home) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, L.ay(k.a, k.x)); if (img) put(c, img, CART); c.restore(); }
   if (near && !near.deck && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);

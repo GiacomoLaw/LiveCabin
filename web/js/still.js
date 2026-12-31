@@ -8,7 +8,7 @@ const highOf = (s, h) => Math.ceil((2 * (h / 2 / s) + 140) * s);
 export const whole = (s, h, x0, x1) => (x1 - x0) * s * highOf(s, h) <= MOST;
 
 export class Still {
-  constructor(bg) { this.bg = bg; this.strips = []; this.key = null; this.s = 0; this.last = 0; this.since = 0; }
+  constructor(bg) { this.bg = bg; this.strips = []; this.key = null; this.n = 0; this.s = 0; this.last = 0; this.since = 0; }
   // whether it has to be made again to show this
   stale(key, s, view, w, h, x0, x1, t) {
     if (s != this.last) { this.last = s; this.since = t; }
@@ -19,6 +19,7 @@ export class Still {
   // zooming the one there is gets stretched. bare(c) draws the still part. Says whether it was made again
   fit(key, s, view, w, h, x0, x1, t, bare) {
     if (!this.stale(key, s, view, w, h, x0, x1, t)) return false;
+    this.n++;
     const hw = w / 2 / s, hh = h / 2 / s;
     const y0 = Math.floor((view.y - hh - 70) * s) / s, high = highOf(s, h);
     let a = x0, b = x1;
@@ -46,6 +47,7 @@ export class Still {
   redo([x0, y0, x1, y1], over) {
     const s = this.s, l = Math.floor((x0 - this.x0) * s), r = Math.ceil((x1 - this.x0) * s), top = Math.max(0, Math.floor((y0 - this.y0) * s)), low = Math.min(this.high, Math.ceil((y1 - this.y0) * s));
     if (low <= top) return;
+    this.n++;
     for (let i = Math.max(0, Math.floor(l / STRIP)); i <= Math.floor((r - 1) / STRIP) && i < this.strips.length; i++) {
       const c = this.strips[i].full, a = Math.max(0, l - i * STRIP), b = Math.min(STRIP, r - i * STRIP);
       if (b <= a) continue;

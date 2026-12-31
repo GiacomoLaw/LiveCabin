@@ -89,33 +89,45 @@ function keep(update = false) {
 }
 addEventListener("pagehide", () => keep());
 // Drawn as smoothly as it can be for a small, steady share of one processor core: what a frame takes on this PC, beside whatever else it is
-// doing, says how long to wait for the next. Not at all while the window is minimised or hidden.
-let touched = 0, away = false, stripAt = 0;
-for (const e of ["pointerdown", "pointermove", "wheel", "keydown", "resize"]) addEventListener(e, () => (touched = performance.now()), { passive: true });
-shell?.addEventListener("message", (e) => { if (e.data && "away" in e.data) { away = e.data.away; turn(); } });
-let loop = 0, cost = 5, drawn = 0, before = 0, beat = 16.7;
-function turn() { if (!loop && !away && !document.hidden) loop = requestAnimationFrame(round); }
+// doing, says how long to wait for the next. A frame that would look the same is not drawn again (draw.js). While X-Plane or anything else is
+// in front, half as often; and not at all while the window is minimised, hidden or covered.
+let touched = 0, away = false, front = null, idle = 0, stripAt = 0;
+for (const e of ["pointerdown", "pointermove", "wheel", "keydown", "resize"]) addEventListener(e, () => { touched = performance.now(); if (nap) { clearTimeout(nap); nap = 0; turn(); } }, { passive: true });
+shell?.addEventListener("message", (e) => { if (e.data && "front" in e.data) front = e.data.front; if (e.data && "away" in e.data) { away = e.data.away; turn(); } });
+const behind = () => !(front ?? document.hasFocus()) && performance.now() - touched > 1500;
+let loop = 0, nap = 0, slept = false, cost = 5, drawn = 0, before = 0, beat = 16.7;
+function turn() { if (!loop && !nap && !away && !document.hidden) loop = requestAnimationFrame(round); }
 // In step with the screen: every one of its beats, or every second or third, and so on, but evenly
 function round(t) {
   loop = 0;
   if (away || document.hidden) return;
   if (!S) return void setTimeout(turn, 300);
-  turn();
   const gap = t - before; before = t;
-  if (gap > 2 && gap < 45) beat += (gap - beat) * 0.1;
-  if (t - drawn < pause() - beat * 0.6) return;
-  drawn = t;
-  const from = performance.now();
-  try { advance(); paint(t); } catch (e) { console.error(e); }
+  // (only from one straight to the next says how long a beat is)
+  if (!slept && gap > 2 && gap < 45) beat += (gap - beat) * 0.1;
+  // (after a sleep it is time, and the browser gives the beat before as the time)
+  const from = performance.now(), wait = pause() - (t - drawn);
+  if (slept) t = Math.max(t, from); else if (wait > beat * 0.6) return rest(wait, from);
+  slept = false;
+  t = drawn = Math.max(t, drawn);
+  let same = false;
+  try { advance(); same = paint(t) === false; } catch (e) { console.error(e); }
+  idle = same ? idle + 1 : 0;
+  rest(pause(), from);
+  if (same) return;
   // (once this comes round the frame is on the screen, so it is known what all of it took)
   setTimeout(() => (cost += (Math.min(60, performance.now() - from) - cost) * 0.1), 0);
 }
+// until just before the next frame, counted from when this one began, there is nothing to come round for
+function rest(ms, from) { if (ms > beat * 1.6) nap ||= setTimeout(() => { nap = 0; slept = true; turn(); }, ms - (performance.now() - from) - beat * 0.15); else turn(); }
 document.addEventListener("visibilitychange", turn);
 function pause() {
   if (performance.now() - touched < 1500) return Math.max(16, cost * 1.6);
   const half = $("view").clientWidth / 2 / view.k, moves = layer == "hold" ? Object.values(S.hold.doors).some(Boolean) : S.turn?.truck || S.turn?.staff.length || S.carts.length || [...S.people, ...S.crew].some((p) => p.path.length && Math.abs(p.x - view.x) < half);
   // (about a fifth of a processor core at most while somebody walks in view, and a sixth while they only sit there)
-  return Math.max(16, cost * (moves || view.settling ? 5 : 6));
+  const least = behind() ? 32 : 16;
+  // (and when the last few would all have looked the same it only looks now and then whether there is something new)
+  return Math.max(idle > 3 ? (behind() ? 100 : 50) : least, cost * (moves || view.settling ? 5 : 6));
 }
 setInterval(() => {
   if (!S) return;
@@ -172,13 +184,15 @@ function paint(t) {
   const ease = 1 - Math.exp(-Math.min(400, t - shown) / 1100), was = [view.x, view.y, view.k];
   shown = t;
   const c = $("view"), s = $("strip");
+  let same;
   // wide enough for the loaders beside the aircraft while they are at work
   if (view.follow && !view.own && layer == "hold") view.k += (c.clientHeight / (Object.values(S.hold.doors).some(Boolean) ? tall() + 230 : tall()) - view.k) * Math.min(1, ease * 1.7);
   if (view.follow && !view.own && layer == "cabin" && (S.turn || view.wide)) { const to = c.clientHeight / (S.turn?.truck ? tall() + 330 : tall()); view.k += (to - view.k) * ease; view.wide = Boolean(S.turn) || Math.abs(to - view.k) > 0.01; }
   if (view.follow) { const to = interest(); if (to) { view.x += (to[0] - view.x) * ease; view.y += (to[1] - view.y) * ease; } }
-  if (c.clientWidth) { fit(c); hold(); draw(c, S, view, { t, picked, layer }); }
+  if (c.clientWidth) { fit(c); hold(); same = draw(c, S, view, { t, picked, layer, calm: behind() }); }
   view.settling = Math.abs(view.x - was[0]) + Math.abs(view.y - was[1]) + Math.abs(view.k - was[2]) * 100 > 0.6;
-  if (s.clientWidth && t - stripAt > (t - touched < 1500 ? 90 : 300)) { stripAt = t; fit(s); const k = Math.min(s.clientWidth / (bounds().x1 - bounds().x0 + 40), s.clientHeight / tall()), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (bounds().x0 + bounds().x1) / 2, y: middle(), k }, { lod: true, layer, t, frame: { x0: Math.max(bounds().x0, view.x - h), x1: Math.min(bounds().x1, view.x + h) } }); }
+  if (s.clientWidth && t - stripAt > (t - touched < 1500 ? 90 : behind() ? 1000 : 300)) { stripAt = t; fit(s); const k = Math.min(s.clientWidth / (bounds().x1 - bounds().x0 + 40), s.clientHeight / tall()), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (bounds().x0 + bounds().x1) / 2, y: middle(), k }, { lod: true, layer, t, frame: { x0: Math.max(bounds().x0, view.x - h), x1: Math.min(bounds().x1, view.x + h) } }); }
+  return same;
 }
 const setFollow = (on) => { view.follow = on; if (on) view.own = false; $("follow").setAttribute("aria-pressed", on); };
 function pointers() {
