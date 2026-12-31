@@ -57,6 +57,8 @@ On the way in, the buttons beside **Minutes to landing** make the pilot's calls:
 
 It grew out of PilotCentre's live cabin and is drawn in the same style, but is separate from it: no sign-in, and nothing is installed in X-Plane.
 
+When everyone is off a summary of the flight opens: how happy each cabin was and why, what was served, sold and ran out, how quickly the crew answered the call bells, and how it compares with your last five flights. **Flight summary** opens it again. The last twelve flights are kept on your PC only; demo flights are not counted.
+
 When everyone is off, **Start a turnaround** carries on with the same aircraft and crew: the cabin is cleaned (by the crew themselves on a budget airline), a catering truck changes the trolleys at both galleys, the water and toilets are seen to, the old bags come off and the new ones go on, and the crew check it all. **Import from SimBrief** fills in the next flight in one press, once its plan leaves from where the aircraft is. It is optional: **New flight** starts afresh.
 
 ## Using it

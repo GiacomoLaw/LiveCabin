@@ -59,3 +59,14 @@ body::before { content: ""; flex: none; height: 5px; background: linear-gradient
 #next { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; padding: 7px 12px; background: var(--card); border-bottom: 1px solid var(--line); } #next .grow { flex: 1; min-width: 160px; } #next form { flex: 1; display: grid; gap: 7px; }
 #next .row { display: flex; gap: 7px 9px; flex-wrap: wrap; align-items: end; } #next .row > b { align-self: center; } #next label { position: relative; display: grid; gap: 2px; color: var(--mute); font-size: 12px; flex: 1 1 96px; }
 #next input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; color: var(--fg); font-size: 14px; } #next .row > input { flex: 1; min-width: 150px; width: auto; } #next .hint { margin: 0; font-size: 13px; } #next .hint:empty { display: none; } #next .found { top: 50px; min-width: 260px; }
+/* how the flight went, over everything below the header */
+#review { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px 22px; outline: none; }
+#review > div { max-width: 860px; margin: 0 auto; }
+#review .head { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; } #review .head > div { flex: 1; min-width: 200px; }
+#review h2 { margin: 0; font-size: 21px; font-stretch: 112%; } #review h3 { margin: 0 0 6px; font-size: 14px; font-weight: 650; }
+#review .big { font-size: 38px; font-weight: 700; font-stretch: 112%; line-height: 1; flex: none; min-width: 0; }
+#review p { margin: 2px 0; } #review .up { color: var(--good); } #review .down { color: var(--bad); }
+#review .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 26px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+#review dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; } #review dt { color: var(--fg); } #review dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+#review .past { display: grid; grid-template-columns: auto 1fr minmax(60px, 150px) auto; gap: 5px 12px; align-items: center; } #review .past i { height: 7px; border-radius: 4px; background: var(--acc); display: block; } #review .past .now i { background: var(--amber); } #review .past > div { display: contents; } #review .past .bar { background: var(--card2); border-radius: 4px; }
+#review dt::first-letter { text-transform: uppercase; }

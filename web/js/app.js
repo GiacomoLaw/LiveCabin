@@ -1,4 +1,5 @@
 // The window: setting up a flight, reading X-Plane from the app every two seconds, and the cabin on the screen.
+import { against, review } from "./review.js";
 import { ageWords } from "./children.js";
 import { divert, tieOf, wet } from "./events.js";
 import { choices, layout, LAYOUTS } from "./layout.js";
@@ -306,12 +307,13 @@ const landing = (a) => (!calls(S).length || calls(S).every((n) => S.told[n]) ? "
 let sure = 0, diaryOpen = false;
 document.addEventListener("toggle", (e) => { if (e.target.closest?.("#who")) diaryOpen = e.target.open; }, true);
 function panel() {
+  finished(); showReview();
   header();
   if (!S) return;
   const a = action(S), q = summary(S), flying = ["climb", "cruise", "descent", "approach"].includes(S.stage), waits = !demo && !fresh() && !["waiting", "boarding", "ready", "leaving", "empty", "turn"].includes(S.stage);
   const note = waits ? "No reading from X-Plane, so the cabin is waiting" : S.stage == "empty" ? report(q) : a ? (/^m\d/.test(a[0]) ? `${a[0].slice(1)} minutes: ${a[2].toLowerCase()}` : a[2]) : S.stage == "turn" ? (S.turn.ready ? (S.turn.next ? "Ready once the bags are on" : "The cabin is ready. Add the next flight to go on") : S.turn.staff.find((c) => c.id == "c0")?.act || S.turn.staff[0]?.act || S.crew[0].act) : S.rough ? "Rough air: the crew are belted in" : S.svc ? (S.crew.find((c) => c.cart) || S.crew.find((c) => c.job == "service") || S.crew[0]).act : S.fine?.k ? S.crew.find((c) => c.job == "hand")?.act || "" : S.secured && !S.sat ? "Cabin secure" : S.sat && flying ? "The crew are belted in" : S.stage == "boarding" ? `${q.on} of ${q.all} on board${S.order.length && S.wave != null ? `, now ${waveName(S, S.wave)}` : ""}` : S.stage == "leaving" ? `${q.on} still on board` : "";
   const bags = S.stage == "waiting" && S.hold.st == "wait" && S.hold.items.length ? '<button type="button" data-do="load">Load the bags</button>' : "", g = weights(S), busy = ["loading", "unloading"].includes(S.hold.st) ? ` Bags ${S.hold.st == "loading" ? `loaded: ${g.n} of ${g.of}` : `off: ${g.of - g.n} of ${g.of}`}.` : "";
-  put("act", `<button type="button" class="belt${S.belts ? " on" : ""}" data-do="belt" aria-pressed="${S.belts}" title="Follows X-Plane until you switch it here">Seatbelts ${S.belts ? "on" : "off"}</button>${S.hand != null ? '<button type="button" data-do="auto" title="Follow X-Plane again">Automatic</button>' : ""}<span class="grow">${esc(note + (busy && note ? "." : "") + busy)}</span>${bags}${hurry()}${landing(a)}${flying && !S.sat && !diverting ? '<button type="button" data-do="divert" title="Land somewhere else">Divert</button>' : ""}${a?.[0] && !/^m\d/.test(a[0]) ? `<button type="button" class="pri" data-do="${a[0]}">${a[1]}</button>` : ""}`);
+  put("act", `<button type="button" class="belt${S.belts ? " on" : ""}" data-do="belt" aria-pressed="${S.belts}" title="Follows X-Plane until you switch it here">Seatbelts ${S.belts ? "on" : "off"}</button>${S.hand != null ? '<button type="button" data-do="auto" title="Follow X-Plane again">Automatic</button>' : ""}<span class="grow">${esc(note + (busy && note ? "." : "") + busy)}</span>${["empty", "turn"].includes(S.stage) && prefs.review ? '<button type="button" data-do="review">Flight summary</button>' : ""}${bags}${hurry()}${landing(a)}${flying && !S.sat && !diverting ? '<button type="button" data-do="divert" title="Land somewhere else">Divert</button>' : ""}${a?.[0] && !/^m\d/.test(a[0]) ? `<button type="button" class="pri" data-do="${a[0]}">${a[1]}</button>` : ""}`);
   put("facts", [["On board", q.on], ["Asleep", q.asleep], ["Eating or drinking", q.eating], ["Up", q.up], ...(q.resting ? [["Crew resting", q.resting]] : []), ...(S.cfg.smoking ? [["Smoking", q.smoking]] : []), ...(L_(S).upper ? [["Upstairs", q.lounge]] : []), ["Lavatory queue", q.queue], ["Call bells", q.calls], ["Mood", q.mood + "%"], ["Lights", S.lights || "Bright"], ...(S.out ? [["Outside", `${Math.round(S.out.temp)}°${wet(S) ? `, ${wet(S)}` : ""}`], ...(Math.abs(S.warm - 22) > 2 ? [["Cabin", `${Math.round(S.warm)}°`]] : [])] : []), ...(flying && env ? [["Lands in", mins(env.toGo)]] : [])].map(([k, v]) => `<span><span class="mute">${k}</span> <b>${v}</b></span>`).join(""));
   if (layer == "hold") {
     const g = weights(S), kg = (n) => `${Math.round(n).toLocaleString("en-GB")} kg`;
@@ -334,6 +336,29 @@ function panel() {
     put("who", `<button type="button" class="x" data-do="unpick" aria-label="Close">✕</button><h2>${esc(p.name)}</h2><p class="mute">${p.staff ? "Here for the turnaround" : p.crew ? p.role : `Seat ${p.seat}, ${ageWords(p)}, ${{ alone: "travelling alone", work: "on a work trip", family: "with family", couple: "with a partner", friends: p.tie != null ? "travelling" : "with friends" }[p.kind]}${p.tie != null ? ` ${tieOf(p).with_}` : ""}${p.lap ? `, with ${p.lap.name}, ${p.lap.months} months` : ""}${p.tight && !p.child ? ", with a connection to catch" : ""}`}</p>${p.staff ? "" : `<p>${esc(about(S, p))}</p>`}<p><b>${esc(p.act)}</b></p>${p.st == "seat" && !p.crew && (p.rec || p.tray) ? `<p class="mute">${[p.rec && "Seat reclined", p.tray && "Table down"].filter(Boolean).join(", ").replace(", T", ", t")}</p>` : ""}${thinks ? `<p class="mind">${esc(thinks)}</p>` : ""}${p.crew ? "" : `${p.call ? `<p>Pressed the call bell: ${esc(p.ask)}</p>` : ""}${had.length ? `<p class="mute">Had ${esc(had.join(", "))}</p>` : ""}${p.asleep > 300 ? `<p class="mute">Slept ${mins(p.asleep / 60)}</p>` : ""}${p.diary?.length > 1 ? `<details${diaryOpen ? " open" : ""}><summary>So far</summary>${p.diary.slice(1).map(([t, x]) => `<p class="mute">${new Date(t).toISOString().slice(11, 16)} ${esc(x)}</p>`).join("")}</details>` : ""}<p class="mute">Mood ${Math.round(p.mood)}%${p.why ? `. ${esc(p.why)}` : ""}</p><div class="bar"><i class="${p.mood < 45 ? "low" : p.mood < 65 ? "mid" : ""}" style="width:${p.mood}%"></i></div>`}`);
   }
 }
+// ---------- how it went ----------
+// Kept with the settings: the last flight in full, and a line for each of the twelve before. A demo flight is shown but not kept
+let looking = false;
+function finished() {
+  if (!S || S.stage != "empty" || S.reviewed) return;
+  const L = L_(S), R = { ...review(S, L), when: S.now, title: [flight.number, [flight.dep?.icao, flight.arr?.icao].filter(Boolean).join(" to ")].filter(Boolean).join(", ") || L.name, craft: `${L.name}, ${LAYOUTS[S.cfg.layout]?.name || ""}` }, past = prefs.past || [];
+  R.beside = against(R, past); R.past = past.slice(0, 5); S.reviewed = true;
+  keepPrefs({ review: R, ...(demo ? {} : { past: [{ when: R.when, title: R.title, craft: R.craft, mood: R.mood, wait: R.wait }, ...past].slice(0, 12) }) });
+  looking = true;
+}
+function showReview() {
+  const el = $("review"), R = prefs.review; looking &&= Boolean(R);
+  el.hidden = !looking; $("flight").hidden = looking || !S; $("setup").hidden = looking || Boolean(S);
+  if (!looking || el.dataset.was == R.when) return;
+  el.dataset.was = R.when;
+  const list = (rows, none) => (rows.length ? `<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : `<p class="mute">${none}</p>`), day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }), B = R.beside, box = (t, x) => (x ? `<section><h3>${t}</h3>${x}</section>` : ""), said = (p, w) => (p ? `<p>${esc(p.name)} in ${p.seat}${w}: <b>${esc(p.why[0].toLowerCase() + p.why.slice(1))}</b></p>` : "");
+  el.innerHTML = `<div><div class="head"><span class="big">${R.mood}%</span><div><h2>${R.words}</h2><p class="mute">${esc(R.title)}. ${esc(R.craft)}, ${R.n} passengers</p>${B ? `<p>${B.best ? '<span class="up">Your happiest flight so far.</span> ' : ""}${B.mood ? `<span class="${B.mood > 0 ? "up" : "down"}">${Math.abs(B.mood)} ${Math.abs(B.mood) == 1 ? "point" : "points"} ${B.mood > 0 ? "above" : "below"}</span>` : "The same as"} ${B.of == 1 ? "your last flight" : `the average of your last ${B.of} flights`}</p>` : ""}</div><button type="button" class="pri" data-do="reviewed">Close</button></div>
+    <div class="grid">${R.classes.length > 1 ? box("Mood by cabin", list(R.classes.map(([k, v]) => [k, v + "%"]))) : ""}${box("What went down well", list(R.good, "Nothing stood out"))}${box("What did not", list(R.bad, "Nobody had anything to complain about"))}</div>
+    <div class="grid">${box("Meals", list([...R.ate, ...(R.meals ? [["Meals and snacks in all", R.meals]] : [])], "None were served"))}${box("Drinks and sales", list([...R.drank, ...(R.drinks ? [["Drinks in all", R.drinks]] : []), ...(R.bought ? [["Things sold", R.bought]] : [])], "Nothing was poured or sold"))}${box("Ran out of", R.out.length ? `<p>${esc(R.out.join(", ").replace(/^./, (c) => c.toUpperCase()))}</p>` : '<p class="mute">Nothing: there was enough of everything</p>')}</div>
+    <div class="grid">${box("The crew", list([["Call bells answered", R.calls], ...(R.calls ? [["Average wait", `${R.wait} min`], ["Kept waiting too long", R.slow]] : []), ...(R.calls && B?.wait ? [["Beside your last flights", `${Math.abs(B.wait)} min ${B.wait < 0 ? "quicker" : "slower"}`]] : [])]))}${box("The flight", list([...(R.boarding != null ? [["Boarding", `${R.boarding} min`]] : []), ...(R.air ? [["In the air", `${Math.floor(R.air / 60)} h ${String(R.air % 60).padStart(2, "0")}`]] : []), ...(R.held ? [["Waiting on the ground", `${R.held} min`]] : []), ...(R.arounds ? [["Go-arounds", R.arounds]] : []), ...(R.diverted ? [["Diverted", R.diverted === true ? "Yes" : `to ${R.diverted}`]] : [])], "Nothing was recorded"))}${box("Two of the passengers", said(R.best, ", pleased") + said(R.worst, ", not so pleased"))}</div>
+    ${R.past.length ? `<div class="grid"><section><h3>Your last flights</h3><div class="past">${[{ ...R, now: true }, ...R.past].map((x) => `<div${x.now ? ' class="now"' : ""}><span class="mute">${day(x.when)}</span><span>${esc(x.title)}</span><span class="bar"><i style="width:${x.mood}%"></i></span><b>${x.mood}%</b></div>`).join("")}</div></section></div>` : ""}</div>`;
+  el.scrollTop = 0; el.focus({ preventScroll: true });
+}
 function report(q) {
   const words = q.mood >= 82 ? "a very happy cabin" : q.mood >= 72 ? "a happy cabin" : q.mood >= 60 ? "a fair flight" : "an unhappy cabin", why = {};
   for (const p of S.people) if (p.why) why[p.why] = (why[p.why] || 0) + 1;
@@ -354,6 +379,8 @@ document.addEventListener("click", (e) => {
   else if (k == "belt") switchBelts(S, !S.belts);
   else if (k == "auto") switchBelts(S, null);
   else if (k == "unpick") picked = null;
+  else if (k == "review") { looking = true; $("review").dataset.was = ""; }
+  else if (k == "reviewed") looking = false;
   else if (k == "turn") { S.log.unshift({ t: S.now, text: report(summary(S)), k: "mark" }); press(S, k); loadAirports().then(() => { if (S?.stage == "turn" && !S.turn.next) { nextForm(); panel(); } }); }
   else if (k == "change") { loadAirports(); if (!S.turn.next) nextForm(); editing = true; $("next").dataset.was = ""; }
   else if (k == "divert") { diverting = true; form.arr = null; $("next").dataset.was = ""; loadAirports(); setTimeout(() => $("arr")?.focus(), 0); }
@@ -363,6 +390,7 @@ document.addEventListener("click", (e) => {
   else if (k.startsWith("rate")) demo.rate = +k.slice(4);
   else if (k == "new") {
     // (asked twice while people are on board)
+    looking = false;
     if (S.stage != "waiting" && S.stage != "empty" && Date.now() - sure > 4000) { sure = Date.now(); e.target.textContent = "Press again to end it"; e.target.closest("#top").dataset.was = ""; setTimeout(header, 4000); return; }
     S = null; demo = null; picked = null; putBy(null); setup();
   } else if (S) press(S, k);
@@ -535,7 +563,7 @@ function setup() {
     <label class="tick"><input type="checkbox" id="smoking"${form.smoking ? " checked" : ""} /> Smoking permitted, as it was then</label>` : ""}
     <label class="tick"><input type="checkbox" id="quick"${form.quick ? " checked" : ""} /> Quick boarding and loading</label>
     <p id="len" class="all hint"></p>
-    <div class="all row"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button></div>
+    <div class="all row"><button class="pri">Open the cabin</button><button type="button" id="demo">Try a demo flight</button>${prefs.review ? '<button type="button" data-do="review">Your last flight</button>' : ""}</div>
     <details class="all mute" id="about"><summary>Licences and credits</summary><pre></pre></details></form>`;
   $("about").ontoggle = async () => { const p = $("about").querySelector("pre"); if (!p.textContent) p.textContent = await fetch("third-party.txt").then((r) => r.text()).catch(() => ""); };
   suggest();

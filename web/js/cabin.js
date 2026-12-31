@@ -1,6 +1,7 @@
 // What happens in the cabin. S is the whole of it (plain data, so it can be kept and carried on), and step(S, dt, env)
 // moves it on by dt seconds. env is what the aircraft is doing, from X-Plane or the demo flight:
 //   { phase, alt, agl, gs, vs, belts, bump, dark, hour, toGo (minutes to landing), total (minutes), now (ms) }
+import { answered, ranOut, tally, watch } from "./review.js";
 import { able, plateOf } from "./children.js";
 import { asleepNow, askBed, backToWork, bedDone, byHand, dish, fedByHand, fineStep, handCrew, handed, makeBed, nightStep, welcome } from "./longhaul.js";
 import { layout } from "./layout.js";
@@ -26,7 +27,7 @@ const seatOf = (S, p) => L_(S).byId[p.seat];
 const legs = (s) => s.x - 29;
 export const say = (S, text, k = "") => { S.log.unshift({ t: S.now, text, k }); if (S.log.length > 400) S.log.length = 400; };
 export const pa = (S, title, text) => { S.said = { title, text, at: S.t }; S.events.push({ title, text }); say(S, title, "pa"); };
-export const cheer = (p, by, why) => { p.mood = Math.max(0, Math.min(100, p.mood + by)); if (why && Math.abs(by) >= 1) p.why = why; };
+export const cheer = (p, by, why) => { p.mood = Math.max(0, Math.min(100, p.mood + by)); if (why) { (p.felt ||= {})[why] = Math.round(((p.felt[why] || 0) + by) * 10) / 10; if (Math.abs(by) >= 1) p.why = why; } };
 export const aboard = (S) => S.people.filter((p) => !["out", "gone"].includes(p.st));
 const seated = (p) => p.st == "seat";
 export const free = (c) => !c.cart && !c.ops.length && !c.path.length;
@@ -698,7 +699,7 @@ function services(S, dt, env) {
       if (v.k == "collect" && !S.told[40]) stir(S, 5, 2, 420);
       S.done.push(v.k);
       if (S.trio && ["meal", "meal2", "snack", "snack2"].includes(v.k)) {
-        for (const l of [S.trio.meal, S.trio.snack]) if (l) { const out = l.filter((x) => !x.left).map((x) => x.what); say(S, `Served: ${l.map((x) => `${x.n} × ${x.what.replace(/^(a|an|some) /, "")}`).join(", ")}${out.length ? `. ${out[0][0].toUpperCase() + out[0].slice(1)} ran out` : ""}`); }
+        for (const l of [S.trio.meal, S.trio.snack]) if (l) { const out = l.filter((x) => !x.left).map((x) => x.what); out.forEach((x) => ranOut(S, x)); say(S, `Served: ${l.map((x) => `${x.n} × ${x.what.replace(/^(a|an|some) /, "")}`).join(", ")}${out.length ? `. ${out[0][0].toUpperCase() + out[0].slice(1)} ran out` : ""}`); }
       }
       say(S, `${SERVICES[v.k][0]} finished${v.sold ? `, ${v.sold} sold` : ""}`, "mark");
       S.svc = null;
@@ -737,13 +738,13 @@ function serve(S, p, k, mins) {
   if (k.startsWith("collect")) { if (p.have?.trash) p.have = null; if (!p.have) p.tray = false; return; }
   if (p.k == "sleep" || p.scared > 0) return;
   if (k == "duty") { if (!p.child && rnd(S) < 0.06) { p.had.push("something from duty free"); cheer(p, 2, "Happy with a duty free find"); S.sales = (S.sales || 0) + 1; } return; }
-  if (k == "gifts") { if (!p.child && rnd(S) < 0.05) { const what = pick(S, ["a scratch card", "a model aircraft", "perfume", "a phone charger"]); p.had.push(what); S.svc.sold = (S.svc.sold || 0) + 1; cheer(p, 1, `Bought ${what}`); } return; }
+  if (k == "gifts") { if (!p.child && rnd(S) < 0.05) { const what = pick(S, ["a scratch card", "a model aircraft", "perfume", "a phone charger"]); p.had.push(what); tally(S, "bought", what); S.svc.sold = (S.svc.sold || 0) + 1; cheer(p, 1, `Bought ${what}`); } return; }
   if (k.startsWith("shop")) {
     // most have brought their own or go without
     if (rnd(S) > (k == "shop" ? 0.42 : 0.2) || (p.child && p.age < 2)) return;
     const eat = rnd(S) < 0.5, what = !eat && p.child ? pick(S, ["apple juice", "water"]) : pick(S, shopOf(S, eat));
     p.have = { k: eat ? "snack" : /^(tea|coffee|hot)/.test(what) ? "tea" : "drinks", what, left: between(S, mins * 0.6, mins * 1.2) * MIN, trash: false };
-    p.had.push(what);
+    p.had.push(what); tally(S, "bought", what);
     p.k = eat ? "eat" : "drink";
     p.act = eat ? `Having ${what}` : `Drinking ${what}`;
     p.left = Math.min(p.have.left, (eat ? 15 : 5) * MIN);
@@ -768,7 +769,7 @@ function serve(S, p, k, mins) {
   if (!plate && ["meal", "meal2", "snack", "snack2"].includes(k) && S.trio) return;
   const list = menuOf(S, k == "snack2" ? "snack" : k), what = plate ? plate.what : p.child && ["drinks", "tea"].includes(k) ? pick(S, ["apple juice", "water"]) : pick(S, list);
   p.have = { k: k == "snack2" ? "snack" : k, what, left: between(S, mins * 0.6, mins * 1.2) * MIN, trash: false };
-  p.had.push(what);
+  p.had.push(what); tally(S, ["drinks", "tea"].includes(p.have.k) ? "drank" : "ate", what);
   p.k = k == "drinks" || k == "tea" ? "drink" : "eat";
   p.act = p.k == "eat" ? `Having ${what}` : `Drinking ${what}`;
   p.left = Math.min(p.have.left, (p.k == "eat" ? 15 : 5) * MIN);
@@ -794,7 +795,7 @@ function answer(S, c, id) {
   const p = S.people[+id.slice(1)];
   S.calls = S.calls.filter((x) => x != id);
   if (!p.call) return;
-  p.call = null;
+  answered(S, S.t - p.call, p.cross); p.call = null;
   if (!p.cross) cheer(p, 3, "The crew came quickly when called");
   p.cross = false;
   if (p.sick) { p.sick = false; say(S, `${c.name} looked after ${p.name} in ${p.seat}, who felt sick`); }
@@ -1028,6 +1029,7 @@ export function overtake(S, env) {
   return gone;
 }
 export function step(S, dt, env) {
+  watch(S, dt);
   // long gaps go by in short steps
   while (dt > 1) { tick(S, 1, env); dt -= 1; }
   if (dt > 0) tick(S, dt, env);

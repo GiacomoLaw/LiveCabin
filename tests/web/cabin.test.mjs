@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { overtake, action, create, menuOf, nextFlight, nextService, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
 import { about, mind } from "../../web/js/personality.js";
+import { against, review } from "../../web/js/review.js";
 import { ageWords, stage } from "../../web/js/children.js";
 import { layout, choices, LAYOUTS } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
@@ -656,4 +657,17 @@ test("in Business the tables are laid first, and no food is on one for minutes a
   const waits = Object.keys(first).filter((id) => laid[id]).map((id) => (first[id] - laid[id]) / 60);
   console.log("served", waits.length, "minutes from laid to served", Math.min(...waits).toFixed(1), "to", Math.max(...waits).toFixed(1), "dinner done", S.fine.done.join());
   assert.ok(waits.length > 25 && Math.min(...waits) >= 2.4 && bare == 0 && S.fine.done.includes("dinner"));
+});
+
+test("the summary of a flight adds up, and is put beside the flights before it", () => {
+  const S = create({ seed: 3, pax: 150, layout: "a320", dep: "EGLL", from: "London", to: "Rome" }, 0);
+  press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 200));
+  for (let m = 0; m < 290 && S.stage != "empty"; m += 1 / 30) { step(S, 2, demoAt(m, 200)); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); }
+  const R = review(S, layout("a320"));
+  assert.equal(S.stage, "empty"); assert.equal(R.n, 150); assert.equal(R.classes.length, 2);
+  assert.ok(R.meals > 60 && R.ate.reduce((a, x) => a + x[1], 0) <= R.meals && R.good.length && R.good.every((x) => x[1] <= 150) && R.air > 150 && R.boarding > 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(R)), R);
+  assert.equal(against(R, []), null);
+  const B = against({ mood: 80, wait: 2 }, [{ mood: 70, wait: 3 }, { mood: 74, wait: null }, { mood: 60, wait: 4 }]);
+  assert.deepEqual(B, { of: 3, mood: 12, wait: -1.5, best: true });
 });

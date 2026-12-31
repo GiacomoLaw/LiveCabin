@@ -1,5 +1,6 @@
 // What makes a long flight long: First and Club served by hand from the galley, course by course, and beds made up for them; the lights and the
 // blinds down once everyone has eaten, half of the crew at a time off to rest, and the lights slowly up again before the last meal.
+import { ranOut, tally } from "./review.js";
 import { plateOf } from "./children.js";
 import { cheer, free, go, inRow, L_, menuOf, nextService, partOf, pa, say, sober, task, wait } from "./cabin.js";
 import { fineMenu } from "./menus.js";
@@ -110,11 +111,11 @@ export function dish(S, id, course) {
   else if (["main", "tray", "brunch"].includes(k)) {
     const list = F.menu || [], mine = green ? list.filter((x) => x.green) : list, r = rnd(S), want = green ? mine[0] || list[0] : list[r < 0.44 ? 0 : r < 0.8 ? 1 : 2] || list[0], got = want?.left > 0 ? want : list.find((x) => x.left > 0);
     if (!got) return;
-    got.left--; what = got.what; if (got != want) poor = want.what;
+    got.left--; what = got.what; if (!got.left) ranOut(S, what); if (got != want) poor = want.what;
   } else what = k == "starter" && p.child && p.age < 9 ? "a cup of melon" : k == "starter" || k == "pudding" ? course3(S, F, k, green) : k == "after" ? pick(S, p.child ? ["hot chocolate"] : sober(S, AFTER)) : k == "welcome" ? (p.child ? "orange juice" : pick(S, sober(S, WELCOME))) : p.child ? "apple juice" : pick(S, menuOf(S, "drinks"));
   const drink = ["drinks", "after", "welcome"].includes(k), left = between(S, ...COURSES[k][1]) * MIN;
   p.have = { k: k == "after" ? "tea" : drink ? "drinks" : "meal", what, left, trash: false };
-  p.had.push(what); p.k = drink ? "drink" : "eat"; p.act = drink ? `Drinking ${what}${k == "drinks" ? ", with canapés" : ""}` : `Having ${what}`;
+  p.had.push(what); if (k != "starter" && k != "pudding") tally(S, drink ? "drank" : "ate", what); p.k = drink ? "drink" : "eat"; p.act = drink ? `Drinking ${what}${k == "drinks" ? ", with canapés" : ""}` : `Having ${what}`;
   p.left = Math.min(left, (drink ? 6 : 18) * MIN); p.tray = true; p.rec = false; p.need += drink ? 8 : 3;
   poor ? cheer(p, -3, `Wanted ${poor}, but it had run out`) : cheer(p, k == "main" ? 4 : 1.5, k == "welcome" ? "Started with a welcome drink" : "Looked after well by the crew");
 }
