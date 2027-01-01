@@ -27,6 +27,10 @@ namespace LiveCabin
         // where a sentence by a voice is, or will be: 16 bits a sample, 24000 a second, and nothing else
         public static string Clip(string voice, string text) { using (var h = SHA256.Create()) return Path.Combine(Dir, "said", voice, string.Concat(h.ComputeHash(Encoding.UTF8.GetBytes(text)).Take(12).Select(b => b.ToString("x2"))) + ".pcm"); }
 
+        // (gone at once: the libraries have nothing worth tidying up, and not all of them can do it in any order)
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess(); [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr p, uint code);
+        public static void Leave(int code) => TerminateProcess(GetCurrentProcess(), (uint)code);
+
         // what is on the list: a voice, a tab and a sentence on every line. Tells on the way how far it is
         public static int Make(string list, int parent)
         {
@@ -36,11 +40,13 @@ namespace LiveCabin
                 Performance.Last(Process.GetCurrentProcess()); Process app = null; try { app = Process.GetProcessById(parent); } catch (Exception) { } bool Alone() => parent > 0 && (app == null || app.HasExited);
                 var all = File.ReadAllLines(list).Select(l => l.Split('\t')).Where(l => l.Length == 2).ToList(); var todo = all.Where(l => !File.Exists(Clip(l[0], l[1]))).ToList();
                 foreach (var l in all) { var f = Clip(l[0], l[1]); if (File.Exists(f)) try { File.SetLastWriteTimeUtc(f, DateTime.UtcNow); } catch (Exception) { } }
+                // (most of it comes inside the app, recorded already)
+                if (todo.Count > 0) { Libraries("opus.dll"); foreach (var g in todo.GroupBy(l => l[0])) Opus.Unpack(g.Key, g.ToDictionary(l => Path.GetFileNameWithoutExtension(Clip(l[0], l[1])), l => Clip(l[0], l[1]))); todo = todo.Where(l => !File.Exists(Clip(l[0], l[1]))).ToList(); }
                 if (todo.Count > 0)
                 {
                     var model = Fetch(Model, ModelSha, 0, p => Tell("get " + p), Alone); var words = Fetch("tokenizer.json", null, 0, null, Alone);
                     var vocab = ((Dictionary<string, object>)Json.Get(Json.Get(Json.Parse(File.ReadAllText(words)), "model"), "vocab")).ToDictionary(x => x.Key, x => (long)(double)x.Value);
-                    Libraries(); var run = new Runner(model); int n = 0;
+                    Libraries("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "onnxruntime.dll", "espeak-ng.dll"); var run = new Runner(model); int n = 0;
                     foreach (var g in todo.Select((l, i) => (l, i)))
                     {
                         if (Alone()) return 1;
@@ -83,7 +89,8 @@ namespace LiveCabin
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr LoadLibraryEx(string path, IntPtr none, uint how);
         // (they come inside the app, and are put on the disk the first time)
-        static void Libraries()
+        static readonly HashSet<string> loaded = new HashSet<string>();
+        public static void Libraries(params string[] wanted)
         {
             string name; using (var r = new StreamReader(Program.Open("speech.txt"))) name = r.ReadToEnd().Trim(); var dir = Path.Combine(Program.Folder, "engine", "speech-" + name);
             if (!File.Exists(Path.Combine(dir, "ready")))
@@ -93,8 +100,8 @@ namespace LiveCabin
                     while (true) { var head = r.ReadBytes(8); if (head.Length < 8) break; var f = Path.Combine(dir, Encoding.UTF8.GetString(r.ReadBytes(BitConverter.ToInt32(head, 0))).Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllBytes(f, r.ReadBytes(BitConverter.ToInt32(head, 4))); }
                 File.WriteAllText(Path.Combine(dir, "ready"), "");
             }
-            foreach (var l in new[] { "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "onnxruntime.dll", "espeak-ng.dll" }) if (LoadLibraryEx(Path.Combine(dir, l), IntPtr.Zero, 8) == IntPtr.Zero && !l.StartsWith("vc") && !l.StartsWith("ms")) throw new InvalidOperationException($"{l} could not be loaded ({Marshal.GetLastWin32Error()})");
-            if (espeak_Initialize(1, 0, Utf(dir), 0x8000) < 0) throw new InvalidOperationException("How English is pronounced could not be read");
+            foreach (var l in wanted) if (loaded.Add(l) && LoadLibraryEx(Path.Combine(dir, l), IntPtr.Zero, 8) == IntPtr.Zero && !l.StartsWith("vc") && !l.StartsWith("ms")) throw new InvalidOperationException($"{l} could not be loaded ({Marshal.GetLastWin32Error()})");
+            if (wanted.Contains("espeak-ng.dll") && espeak_Initialize(1, 0, Utf(dir), 0x8000) < 0) throw new InvalidOperationException("How English is pronounced could not be read");
         }
 
         // ---------- how it is pronounced (as kokoro-js has it, so that it sounds the same) ----------
@@ -116,7 +123,6 @@ namespace LiveCabin
             foreach (Match m in Regex.Matches(t, @"(\s*[;:,.!?¡¿—…""«»“”(){}\[\]]+\s*)+")) { Say(t.Substring(at, m.Index - at)); o.Append(m.Value); at = m.Index + m.Length; } Say(t.Substring(at));
             var q = o.ToString().Replace("ʲ", "j").Replace("r", "ɹ").Replace("x", "k").Replace("ɬ", "l"); q = Regex.Replace(q, "(?<=[a-zɹː])(?=hˈʌndɹɪd)", " "); q = Regex.Replace(q, @" z(?=[;:,.!?¡¿—…""«»“” ]|$)", "z"); if (american) q = Regex.Replace(q, "(?<=nˈaɪn)ti(?!ː)", "di"); return q.Trim();
         }
-        public static string Spell(string text, bool american) { Libraries(); return Sounds(text, american); }
 
         // ---------- the voice ----------
         // ONNX Runtime by its C functions, which are in a table: the numbers are their places in it (onnxruntime_c_api.h, 1.20)

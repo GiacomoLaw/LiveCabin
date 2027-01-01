@@ -146,6 +146,31 @@ namespace LiveCabin
         }
     }
 
+    // a menu in the app's own colours, with a tick by what is on
+    sealed class Menu : ContextMenuStrip
+    {
+        public Menu() { Renderer = new Drawn(); BackColor = Look.Card; ForeColor = Look.Fore; Font = Look.Text(13); ShowImageMargin = false; ShowCheckMargin = false; Padding = new Padding(Look.S(4)); DropShadowEnabled = true; }
+        public void Add(string act, string words, string kind, Action<string> press)
+        {
+            if (act == "-") { Items.Add(new ToolStripSeparator { AutoSize = false, Height = Look.S(9), Width = Look.S(200) }); return; }
+            var i = new ToolStripMenuItem(words) { Tag = kind.Contains("o"), AutoSize = false, Size = new Size(Look.Wide(words, Look.Text(13)) + Look.S(58), Look.S(32)), ForeColor = Look.Fore, AccessibleName = words, Checked = kind.Contains("o") }; i.Click += (_, __) => press(act); Items.Add(i);
+            int w = Items.OfType<ToolStripMenuItem>().Max(x => x.Width); foreach (ToolStripItem x in Items) x.Width = w;
+        }
+        sealed class Drawn : ToolStripRenderer
+        {
+            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) => e.Graphics.Clear(Look.Card);
+            protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { using (var p = new Pen(Look.Line)) e.Graphics.DrawRectangle(p, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1); }
+            protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) { if (!e.Item.Selected) return; e.Graphics.SmoothingMode = SmoothingMode.AntiAlias; using (var p = Look.Round(new Rectangle(Look.S(2), 0, e.Item.Width - Look.S(5), e.Item.Height - 1), Look.S(6))) using (var b = new SolidBrush(Look.Card2)) e.Graphics.FillPath(b, p); }
+            protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) { using (var p = new Pen(Look.Line)) e.Graphics.DrawLine(p, Look.S(10), e.Item.Height / 2, e.Item.Width - Look.S(10), e.Item.Height / 2); }
+            protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { }
+            protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+            {
+                var g = e.Graphics; int h = e.Item.Height; bool on = e.Item.Tag is bool b && b; if (on) { g.SmoothingMode = SmoothingMode.AntiAlias; using (var p = new Pen(Look.Amber, Look.S(2))) g.DrawLines(p, new[] { new Point(Look.S(13), h / 2), new Point(Look.S(17), h / 2 + Look.S(4)), new Point(Look.S(25), h / 2 - Look.S(5)) }); }
+                TextRenderer.DrawText(g, e.Text, Look.Text(13), new Rectangle(Look.S(36), 0, e.Item.Width - Look.S(40), h), on ? Look.Amber : Look.Fore, Look.One);
+            }
+        }
+    }
+
     // Words and buttons in a row, or in more than one where there is no room
     sealed class Bar : Sheet
     {
@@ -171,6 +196,7 @@ namespace LiveCabin
         public void Done() { items.Clear(); items.AddRange(next); for (int i = 0; i < spare.Count; i++) spare[i].Visible = i < used; if (slide != null) slide.Visible = sliding; Place(Width, true); Invalidate(); }
         // how far something has got, 0 to 1, as a bar along the bottom; below 0 there is none
         double level = -1; public double Level { get => level; set { if (level == value) return; bool was = level >= 0; level = value; if (was != value >= 0) Place(Width, true); Invalidate(); } }
+        public Control Where(string act) => spare.Take(used).FirstOrDefault(b => b.Do == act);
         // puts everything in its place, and says how high that is
         public int Place(int width, bool really = false)
         {

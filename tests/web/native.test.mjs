@@ -34,7 +34,7 @@ test("every aircraft flies a whole demo in the app, and all that is drawn can be
 test("a flight under way carries on, with the settings, and nothing of it is lost", () => {
   const S = create({ seed: 4, layout: "cx77w", pax: 240, dep: "EGLL", from: "London", to: "Tokyo" }, 0); press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 400)); for (let m = 0; m < 90; m += 1 / 20) step(S, 3, demoAt(m, 400));
   const kept = JSON.stringify({ S, flight: { layout: "cx77w", pax: 240, number: "CX1", dep: { icao: "EGLL" }, arr: { icao: "RJTT" }, mins: 400 }, demo: null, at: Date.now() }), { a, ui } = open(JSON.stringify({ ontop: false, form: { sb: "me" } }), kept);
-  assert.equal(ui.page, "flight"); assert.equal(ui.head.name, "CX1, EGLL to RJTT"); assert.equal(a.S.people.length, S.people.length); assert.equal(JSON.stringify(a.S.people.map((p) => [p.name, p.seat, p.had])), JSON.stringify(S.people.map((p) => [p.name, p.seat, p.had]))); assert.ok(ui.log.length >= Math.min(120, S.log.length)); assert.equal(ui.head.buttons.find((b) => b[0] == "ontop")[2], "");
+  assert.equal(ui.page, "flight"); assert.equal(ui.head.name, "CX1, EGLL to RJTT"); assert.equal(a.S.people.length, S.people.length); assert.equal(JSON.stringify(a.S.people.map((p) => [p.name, p.seat, p.had])), JSON.stringify(S.people.map((p) => [p.name, p.seat, p.had]))); assert.ok(ui.log.length >= Math.min(120, S.log.length)); assert.equal(ui.head.menu.find((b) => b[0] == "ontop")[2], "");
 });
 
 test("zooming glides, makes no pictures on the way, and is sharp soon after", async () => {
@@ -46,10 +46,18 @@ test("zooming glides, makes no pictures on the way, and is sharp soon after", as
 });
 
 test("the announcements are made ready once for a flight, and the volume is a slider", async () => {
-  const { a, ui, take, soon, sent } = open(); await soon(); a.press(1000, "sound"); a.press(1000, "demo"); take(); await soon(); take(); a.tick(1500, false); take(); a.tick(2000, false); take();
+  const { a, ui, take, soon, sent } = open(); await soon(); a.press(1000, "sound"); a.press(1000, "demo"); take(); await soon(); take(); a.tick(1500, false); take(); await soon(); a.tick(2000, false); take();
   const asked = sent.filter(([k]) => k == "voices" ); assert.equal(asked.length, 1); assert.ok(asked[0][1].split("\n").length > 80 && asked[0][1].split("\n").every((l) => /^[ab][fm]_[a-z]+\t\S/.test(l)));
   a.set("volume", "35"); take(); assert.deepEqual(ui.head.buttons.find((b) => b[0] == "~").slice(0, 3), ["~", "volume", "35"]); a.voice("Recording the crew, 3 of 90"); take(); assert.ok(ui.head.buttons.some((b) => b[0] == "#" && /3 of 90/.test(b[1])));
   a.press(3000, "sound"); a.tick(3500, false); take(); assert.equal(sent.filter(([k]) => k == "voices").at(-1)[1], "");
+});
+
+test("the rest is in a menu, and a problem can be reported without saying who it is", async () => {
+  const { a, ui, take, soon, sent } = open(); await soon(); a.press(1000, "sound"); a.press(1000, "demo"); take(); await soon(); take(); a.tick(1500, false); take(); await soon(); take();
+  const voices = sent.filter(([k]) => k == "voices").at(-1)[1]; assert.match(voices, /We will be landing in Marseille instead\./); assert.match(voices, /welcome to Nice/);
+  assert.ok(ui.head.buttons.some((b) => b[0] == "more") && !ui.head.buttons.some((b) => ["smooth", "ontop", "updates"].includes(b[0]))); assert.deepEqual(ui.head.menu.map((m) => m[0]), ["ontop", "smooth", "-", "updates", "report", "about"]);
+  const was = ui.head.menu[1][2]; a.press(2000, "smooth"); take(); assert.notEqual(ui.head.menu[1][2], was);
+  a.press(2000, "report"); take(); const r = sent.findLast(([k]) => k == "report")[1]; assert.match(r, /^Cabin: .*passengers/); assert.match(r, /X-Plane: demo flight/); assert.doesNotMatch(r, /undefined|NaN/); a.reported(true); take(); assert.ok(ui.update.buttons.some((b) => b[0] == "issue")); a.press(2000, "issue"); take(); assert.ok(sent.some(([k]) => k == "issue")); assert.equal(ui.update, null);
 });
 
 test("while an update comes in, the bar says how far it is and has no buttons", async () => {

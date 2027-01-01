@@ -115,10 +115,12 @@ function closing(S, dt) {
 // What is said about all of this (and made ready before the flight: lines.js)
 export const DOORS = { arm: "Cabin crew, doors to automatic and cross-check.", disarm: "Cabin crew, doors to manual and cross-check." }, HEAT = { hot: "Ladies and gentlemen, we are sorry that it is warm in the cabin. It will cool down once the air conditioning is running. Please open the air vents above you, and close your window blinds.", cold: "Ladies and gentlemen, we are sorry that it is cold in the cabin. It will warm up shortly." };
 export const AROUND = { why: ["The runway was not clear in time.", "We were not happy with the approach.", "The wind was not on our side."], says: (why) => `Ladies and gentlemen, this is the flight deck. As you will have noticed, we did not land just now. ${why} So we have gone around, which is a perfectly normal thing to do. We will be back for another try in a few minutes. Please stay in your seats with your seatbelts fastened.` };
+// (where they go instead is only named where that has been recorded: S.alts, the likely ones)
+export const named = (S) => (S.alts?.includes(S.cfg.to) ? S.cfg.to : "");
 const meant = (S) => S.cfg.meant || S.cfg.to;
-export const AWAY = (S) => `Ladies and gentlemen, this is the flight deck. I am sorry to say that we are not able to land${meant(S) ? ` in ${meant(S)}` : " where we had planned"} today. We will be landing at another airport instead. There is nothing to worry about. The crew will tell you more as soon as we know it.`;
+export const AWAY = (S, to = named(S)) => `Ladies and gentlemen, this is the flight deck. I am sorry to say that we are not able to land${meant(S) ? ` in ${meant(S)}` : " where we had planned"} today. We will be landing ${to ? `in ${to}` : "at another airport"} instead. There is nothing to worry about. The crew will tell you more as soon as we know it.`;
 export const AFTER_ALL = (S) => `Ladies and gentlemen, good news from the flight deck. We are able to go to ${meant(S) || "where we had planned"} after all.`;
-export const ELSEWHERE = (S) => `Ladies and gentlemen, we have arrived. We know that this is not where you wanted to be, and we are sorry. Our colleagues on the ground will tell you how you will get ${meant(S) ? `to ${meant(S)}` : "there"}.`;
+export const ELSEWHERE = (S, to = named(S)) => `Ladies and gentlemen, ${to ? `welcome to ${to}` : "we have arrived"}. We know that this is not where you wanted to be, and we are sorry. Our colleagues on the ground will tell you how you will get ${meant(S) ? `to ${meant(S)}` : "there"}.`;
 export const armed = (S) => !S.close || S.close.st == "done";
 // moving off before that: it is done in a hurry
 export function closeNow(S) { giveUp(S); if (S.close && S.close.st != "done") say(S, "Doors armed and cross-checked in a hurry"); S.close = { st: "done" }; S.hold.off = null; }
@@ -126,11 +128,12 @@ export const disarm = (S, c) => atDoor(S, c, ...cross("Disarming"));
 
 // ---------- a long wait ----------
 // at the gate from twelve minutes after the doors close; on the taxiways once it has gone on for twenty five; and for a gate, after landing
+// [what the log says, whether it is the flight deck that says it, and how]
 export const WAITS = {
-  gate: [["The flight deck says sorry for the wait", () => "Ladies and gentlemen, this is the flight deck. We are sorry for the wait. We are all ready to go, and expect to be on our way shortly."], ["The crew bring water round while they wait", () => "Ladies and gentlemen, while we wait the crew will be coming round with water. You are welcome to use the toilets."],
-    ["Still waiting: the flight deck has an update", () => "Ladies and gentlemen, we are still waiting to go, and we are sorry. We will tell you as soon as we know more. If you have a connection, our colleagues will help you when we land."], ["A very long wait at the gate", () => "Ladies and gentlemen, we know this has been a very long wait. Thank you for your patience."]],
-  taxi: [["The flight deck says there is a queue to take off", (part) => `Ladies and gentlemen, there is a queue for the runway this ${part}. We expect to be airborne shortly. Please stay in your seats with your seatbelts fastened.`], ["Still in the queue to take off", () => "Ladies and gentlemen, we are still waiting our turn to take off. Thank you for your patience."], ["The queue goes on", () => "Ladies and gentlemen, we are sorry that this is taking so long."], ["A very long wait to take off", () => "Ladies and gentlemen, thank you for bearing with us."]],
-  in: [["The flight deck says the gate is not free yet", () => "Ladies and gentlemen, our gate is not free yet. Please stay in your seats with your seatbelts fastened. It should not be long."], ["Still waiting for the gate", () => "Ladies and gentlemen, we are still waiting for our gate. We are sorry for the delay."], ["The gate is still not free", () => "Ladies and gentlemen, we are sorry, we are still waiting."], ["A very long wait for the gate", () => "Ladies and gentlemen, thank you for your patience."]],
+  gate: [["The flight deck says sorry for the wait", true, () => "Ladies and gentlemen, this is the flight deck. We are sorry for the wait. We are all ready to go, and expect to be on our way shortly."], ["The crew bring water round while they wait", false, () => "Ladies and gentlemen, while we wait the crew will be coming round with water. You are welcome to use the toilets."],
+    ["Still waiting: the flight deck has an update", true, () => "Ladies and gentlemen, this is the flight deck again. We are still waiting to go, and we are sorry. We will tell you as soon as we know more. If you have a connection, our colleagues will help you when we land."], ["A very long wait at the gate", false, () => "Ladies and gentlemen, we know this has been a very long wait. Thank you for your patience."]],
+  taxi: [["The flight deck says there is a queue to take off", true, (part) => `Ladies and gentlemen, this is the flight deck. There is a queue for the runway this ${part}. We expect to be airborne shortly. Please stay in your seats with your seatbelts fastened.`], ["Still in the queue to take off", true, () => "Ladies and gentlemen, this is the flight deck again. We are still waiting our turn to take off. Thank you for your patience."], ["The queue goes on", true, () => "Ladies and gentlemen, this is the flight deck again. We are sorry that this is taking so long."], ["A very long wait to take off", true, () => "Ladies and gentlemen, thank you for bearing with us."]],
+  in: [["The flight deck says the gate is not free yet", true, () => "Ladies and gentlemen, this is the flight deck. Our gate is not free yet. Please stay in your seats with your seatbelts fastened. It should not be long."], ["Still waiting for the gate", true, () => "Ladies and gentlemen, this is the flight deck again. We are still waiting for our gate. We are sorry for the delay."], ["The gate is still not free", false, () => "Ladies and gentlemen, we are sorry, we are still waiting."], ["A very long wait for the gate", false, () => "Ladies and gentlemen, thank you for your patience."]],
 };
 function waiting(S, dt, env) {
   const kind = S.stage == "ready" ? (S.pushed ? null : "gate") : S.stage == "taxi" ? "taxi" : S.stage == "taxiin" ? "in" : null;
@@ -140,8 +143,8 @@ function waiting(S, dt, env) {
   const mins = W.t / MIN, steps = { gate: [12, 22, 36, 55], taxi: [W.before > 15 * MIN ? 14 : 25, 36, 50, 70], in: [14, 24, 36, 55] }[kind], level = steps.filter((x) => mins >= x).length;
   if (level > W.level) {
     W.level = level;
-    const [title, text] = WAITS[kind][level - 1];
-    pa(S, title, text(S.hour < 12 ? "morning" : S.hour < 18 ? "afternoon" : "evening"));
+    const [title, deck, text] = WAITS[kind][level - 1];
+    pa(S, title, text(S.hour < 12 ? "morning" : S.hour < 18 ? "afternoon" : "evening"), deck);
     for (const p of S.people) if (p.st == "seat" && !p.child) cheer(p, -(level + 0.5) * between(S, 0.4, 1.3) * (p.tight ? 1.9 : 1) * (p.trait == "kind" ? 0.4 : 1), p.tight ? "Worried about a connection after the long wait" : kind == "in" ? "The wait for the gate" : "The long wait before leaving");
     if (kind == "gate" && level > 1) W.water = 1;
   }

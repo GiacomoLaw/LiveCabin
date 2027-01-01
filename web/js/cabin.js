@@ -33,7 +33,7 @@ const legs = (s) => s.x - 29;
 export const say = (S, text, k = "") => { S.log.unshift({ t: S.now, text, k }); if (S.log.length > 400) S.log.length = 400; };
 // (deck: whether it is said from the flight deck, as anything that says so is, and what the captain tells the crew)
 const DECK = /this is the flight deck|from the flight deck|^Cabin crew, (seats|10 minutes)|Cabin crew, please be seated/;
-export const pa = (S, title, text) => { S.said = { title, text, at: S.t }; S.events.push({ title, text, deck: DECK.test(text) }); say(S, title, "pa"); };
+export const pa = (S, title, text, deck = DECK.test(text)) => { S.said = { title, text, at: S.t }; S.events.push({ title, text, deck }); say(S, title, "pa"); };
 export const cheer = (p, by, why) => { p.mood = Math.max(0, Math.min(100, p.mood + by)); if (why) { (p.felt ||= {})[why] = Math.round(((p.felt[why] || 0) + by) * 10) / 10; if (Math.abs(by) >= 1) p.why = why; } };
 export const aboard = (S) => S.people.filter((p) => !["out", "gone"].includes(p.st));
 const seated = (p) => p.st == "seat";
@@ -744,7 +744,7 @@ export const SOON = "Ladies and gentlemen, the seatbelt sign will be switched on
 // how long there is still to go, as a captain says it
 const roughly = (m) => { const h = Math.round(m / 30) / 2; return m >= 55 && m < 65 ? "an hour" : m < 85 ? `${Math.round(m / 10) * 10} minutes` : h == 1.5 ? "an hour and a half" : h % 1 ? `${Math.floor(h)} and a half hours` : `${h} hours`; };
 // (all of it from the flight deck: that is in its first line)
-export const captain = (S, part, alt, left) => [`Good ${part} from the flight deck.`, alt ? `We are at ${alt.toLocaleString("en-GB")} feet.` : "", left ? `We expect to land${to_(S, "in")} in about ${roughly(left)}.` : "", "Sit back and enjoy the flight."].filter(Boolean).join(" ");
+export const captain = (S, part, alt, left) => [`Good ${part} from the flight deck.`, alt ? `We are at ${alt.toLocaleString("en-GB")} feet.` : "", left ? `We expect to land in about ${roughly(left)}.` : "", "Sit back and enjoy the flight."].filter(Boolean).join(" ");
 export const stageName = (S) => (S.stage == "ready" && S.pushed ? (S.pushing ? "Pushing back" : "Pushed back") : STAGES[S.stage]);
 export const partOf = (h) => (h >= 4 && h < 10.5 ? "morning" : h >= 10.5 && h < 16.5 ? "midday" : h >= 16.5 && h < 22 ? "evening" : "night");
 const POURED = { morning: ["orange juice", "water", "apple juice", "coffee", "tea"], midday: ["water", "orange juice", "a cola", "sparkling water", "tomato juice", "a beer", "white wine"], evening: ["red wine", "white wine", "water", "a cola", "a gin and tonic", "a beer", "tomato juice"], night: ["water", "tea", "sparkling water", "red wine"] };

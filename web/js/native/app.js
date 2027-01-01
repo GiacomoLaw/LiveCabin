@@ -6,6 +6,7 @@ import { against, review } from "../review.js";
 import { ageWords } from "../children.js";
 import { divert, tieOf, wet } from "../events.js";
 import { cast, lines, sentences } from "../lines.js";
+import { alternates, city } from "../places.js";
 import { ABOVE, above, choices, layout, LAYOUTS, smokable } from "../layout.js";
 import { about, mind } from "../personality.js";
 import { stageName, waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, step, summary, switchBelts, say } from "../cabin.js";
@@ -125,7 +126,10 @@ function speak(e) { if (prefs.sound && S) { const [voice, plain] = voiceOf(e.dec
 let voiced = "", making = "";
 function ready() {
   const key = prefs.sound && S && S.stage != "empty" ? [S.luck, S.cfg.layout, S.cfg.service, S.cfg.meant || S.cfg.to, S.crew[0]?.name, S.cfg.smoking].join("|") : "";
-  if (key == voiced) return; voiced = key; tell("voices", key ? lines(S, flight.mins || (flight.dep && flight.arr ? flightTime(distance(flight.dep, flight.arr)) : 0)).map(([t, deck]) => voiceOf(deck)[0] + "\t" + t).join("\n") : "");
+  if (key == voiced) return; voiced = key; if (!key) return tell("voices", "");
+  // (with where it may have to go instead, by name)
+  const mine = S, go = () => { if (S == mine && key == voiced) tell("voices", lines(S, flight.mins || (flight.dep && flight.arr ? flightTime(distance(flight.dep, flight.arr)) : 0)).map(([t, deck]) => voiceOf(deck)[0] + "\t" + t).join("\n")); };
+  const way = `${flight.dep?.icao} ${(flight.meant || flight.arr)?.icao}`; if (S.way == way) return go(); S.way = way; S.alts = null; if (!flight.arr) return go(); loadAirports().then(() => { if (S != mine) return; S.alts = airports.length ? alternates(flight.dep, flight.meant || flight.arr, airports, distance) : null; if (!diverting && !editing) airports = []; go(); });
 }
 
 // ---------- the drawing ----------
@@ -211,9 +215,8 @@ function header() {
   return { name: S ? title() || L_(S).name : "Live Cabin", stage: S ? stageName(S) : "", link: l, buttons: [
     ...(demo ? [1, 10, 30].map((r) => ["rate" + r, r + "×", demo.rate == r ? "o" : ""]) : []),
     ...(prefs.sound && making ? [["#", making]] : []), ["sound", "Sound", prefs.sound ? "o" : "", "Read the announcements aloud"], ...(prefs.sound ? [["~", "volume", String(Math.round((prefs.volume ?? 0.8) * 100)), "How loud"]] : []),
-    ...(S ? [["smooth", "Smooth", prefs.smooth ? "o" : "", "30 pictures a second behind X-Plane, and not 15"]] : []),
-    ["ontop", "On top", prefs.ontop ? "o" : "", "Keep this window above the others"], ["updates", "Updates", ""],
-    ...(S ? [["new", Date.now() - sure < 4000 ? "Press again to end it" : "New flight", ""]] : [])] };
+    ...(S ? [["new", Date.now() - sure < 4000 ? "Press again to end it" : "New flight", ""]] : []), ["more", "More", "", "Settings, updates and help"]],
+    menu: [["ontop", "Keep on top of other windows", prefs.ontop ? "o" : ""], ["smooth", "Smoother behind X-Plane (30 a second)", prefs.smooth ? "o" : ""], ["-"], ["updates", "Check for updates", ""], ["report", "Report a problem", ""], ["about", "Licences and credits", ""]] };
 }
 const landing = (a) => (!calls(S).length || calls(S).every((n) => S.told[n]) ? [] : [["#", "Minutes to landing"], ...calls(S).map((n) => ["m" + n, `${S.told[n] ? "✓ " : ""}${n}`, (a?.[0] == "m" + n ? "p" : "") + (S.told[n] ? "x" : ""), callText(n).join(". ")])]);
 const hurry = () => (!atGate() ? [] : [...(demo ? [] : [["#", "Speed"], ...[1, 5, 20].map((r) => ["fast" + r, r + "×", fast == r ? "o" : ""])]), ["finish", { boarding: "Finish boarding", leaving: "Everyone off now", turn: "Finish turnaround" }[S.stage] || (S.hold.st == "loading" ? "Finish loading" : "Finish unloading"), ""]]);
@@ -286,6 +289,8 @@ function report(q) {
 // ---------- setting up ----------
 function start(f, asDemo = false, kept = null) {
   flight = f; demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null; strays = diverting = editing = looking = false; layer = "cabin";
+  // (one that was kept by a version that called some places by another name)
+  if (kept && !kept.diverted && !kept.cfg.meant) { kept.cfg.to = city(f.arr) || kept.cfg.to; kept.cfg.from = city(f.dep) || kept.cfg.from; }
   S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && smokable(f.layout), number: f.number || "", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
   env = null; picked = null; last = now(); airports = []; view.x = 520;
   view.goal = null; view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, view$.clientHeight / tall()); setFollow(true);
@@ -301,7 +306,6 @@ function plan(k) {
 }
 let form = { layout: "a320", pax: 136, number: "", dep: null, arr: null, quick: false, both: false, service: "full", smoking: false, sb: "", mins: null, load: "loose", bags: null, cargo: 900 }, formNote = null, filled = 0;
 // what the place is called in a sentence: "Nice", not "Nice Cote D'Azur Airport"
-const city = (a) => (a ? (a.city || a.name).split(",")[0].replace(/\s*\b(International|Intl|Regional|Municipal|Airport|Airfield)\b.*/i, "").trim() : "");
 const place = (a) => a && { icao: a[1], name: a[2], city: a[3], lat: a[5], lon: a[6] };
 // (the list of airports is only in memory while there is a form to fill in)
 let fetching = null;
@@ -383,7 +387,12 @@ function next() {
 
 // ---------- updates ----------
 // (during a flight the bar only shows when asked for, or when there is a new version)
+let noted = null;
+// what somebody looking into a problem needs to know, and nothing about who it is
+const told = () => [S ? `Cabin: ${L_(S).name} (${S.cfg.layout}${S.cfg.smoking ? ", smoking" : ""}), ${S.people.length} passengers, ${S.stage}${S.turn ? ", turnaround" : ""}` : "Cabin: no flight", `X-Plane: ${demo ? "demo flight" : link}${sim ? `, ${sim.phase}, last read ${Math.round((Date.now() - simAt) / 1000)} s ago` : ""}`, `View: ${layer}, ${view.k.toFixed(2)}, ${view$.width} by ${view$.height}${prefs.smooth ? ", smooth" : ""}${prefs.ontop ? ", on top" : ""}`, `Sound: ${prefs.sound ? `on${making ? `, ${making}` : ""}` : "off"}`].join("\n");
+const notes = { copied: "Report copied. Paste it into a message or on the problems page, and say what happened.", failed: "The report could not be copied. Try again." };
 function updates() {
+  if (noted) return { words: notes[noted], buttons: [...(noted == "copied" ? [["issue", "Open problems page", "p"]] : []), ["noted", "Close", ""]] };
   const u = update; if (!u || (S && !asked && !["found", "installing", "failed"].includes(u.state))) return null;
   const words = { idle: "", checking: "Looking for a new version…", newest: "You have the newest version.", found: `Version ${u.version} is ready.${u.words ? ` ${u.words}` : ""}${S ? " Your flight carries on where it is." : ""}`, installing: u.words, failed: `${u.words}.` }[u.state] || "";
   return { words: `Live Cabin ${u.current}   ${words}`, buttons: [...(u.state == "found" ? [["install", "Update now", "p"], ["later", "Later", ""]] : []), ...(["idle", "newest", "failed"].includes(u.state) ? [["check", "Check for updates", ""], ...(S && asked ? [["later", "Close", ""]] : [])] : [])] };
@@ -395,7 +404,8 @@ function pressed(k) {
   else if (k == "smooth") keepPrefs({ smooth: !prefs.smooth });
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell("ontop", prefs.ontop ? "1" : ""); }
   else if (k == "check" || k == "install") { if (k == "install") keep(true); tell(k); }
-  else if (k == "updates") { asked = true; if (!["found", "installing", "checking"].includes(update?.state)) tell("check"); }
+  else if (k == "report") tell("report", told()); else if (k == "issue") { noted = null; tell("issue"); } else if (k == "noted") noted = null;
+  else if (k == "updates") { noted = null; asked = true; if (!["found", "installing", "checking"].includes(update?.state)) tell("check"); }
   else if (k == "later") { asked = false; update = { ...update, state: "idle" }; }
   else if (["cabin", "hold", "upper"].includes(k)) { if (layer != k) look(k); }
   else if (k == "in") zoom(1.3); else if (k == "out") zoom(1 / 1.3); else if (k == "follow") setFollow(!view.follow);
@@ -445,7 +455,7 @@ globalThis.app = {
     return same && !stripNew && !any ? -pause() : pause();
   },
   // twice a second. hidden: nothing is being drawn
-  tick(t, hidden) { host.time = t; host.turn(); if (S) { if (hidden) { begin(); advance(); } if (renewing || Date.now() - keptAt > 10e3) keep(); } ready(); finished(); }, voice(words) { making = words; },
+  tick(t, hidden) { host.time = t; host.turn(); if (S) { if (hidden) { begin(); advance(); } if (renewing || Date.now() - keptAt > 10e3) keep(); } ready(); finished(); }, voice(words) { making = words; }, reported(ok) { noted = ok ? "copied" : "failed"; },
   lost(t) { host.time = t; lost(); forget(); view$.lost(); strip$.lost(); },
   again() { again(); stripAt = -1e9; }, front(on) { front = on; }, touch(t) { host.time = t; touched = t; },
   state(t, json) { host.time = t; const v = JSON.parse(json); link = v.link; if (v.reading) { sim = v.reading; simAt = Date.now() - (v.age || 0) * 1000; if (!S) nearest(); } },

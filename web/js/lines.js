@@ -7,7 +7,7 @@ import { FILMS, START } from "./reel.js";
 import { KEEP_SEATED } from "./upsets.js";
 
 // British voices, or American ones with an American airline. The captain never sounds like whoever is in charge of the cabin
-const CAST = { gb: { her: ["bf_emma", "bf_isabella"], him: ["bm_fable", "bm_george"] }, us: { her: ["af_heart", "af_bella"], him: ["am_michael", "am_fenrir"] } };
+export const CAST = { gb: { her: ["bf_emma", "bf_isabella"], him: ["bm_fable", "bm_george"] }, us: { her: ["af_heart", "af_bella"], him: ["am_michael", "am_fenrir"] } };
 export function cast({ deck = false, him = false, us = false, seed = 0 }) {
   const V = CAST[us ? "us" : "gb"], n = Math.abs(seed | 0), crew = V[him ? "him" : "her"][n % 2];
   // (about one captain in four is a woman)
@@ -30,9 +30,9 @@ export function lines(S, mins = 0) {
   if (long > 240) add(false, DIMMED);
   if (period(S) && L_(S).screens?.length) add(false, ...FILMS.map(START));
   add(true, FORTY(S)); add(false, SOON, TWENTY(S), PLAIN.landing); add(true, TEN); add(false, GOODBYE(S), DOORS.disarm, KEEP_SEATED);
-  for (const list of Object.values(WAITS)) for (const [, t] of list) for (const p of parts) { const said = t(p), deck = /this is the flight deck/.test(said); add(deck, said); }
+  for (const list of Object.values(WAITS)) for (const [, deck, t] of list) for (const p of parts) add(deck, t(p));
   add(false, ...Object.values(HEAT)); for (const why of AROUND.why) add(true, AROUND.says(why));
-  // (somewhere else after all: which airport that is cannot be known, so it is not named)
-  const gone = { ...S, diverted: 1 }; add(true, AWAY(S), AFTER_ALL(S), FORTY(gone)); add(false, ELSEWHERE(S), TWENTY(gone), GOODBYE(gone));
+  // (somewhere else after all: one of the likely airports, or one that is not named)
+  const gone = { ...S, diverted: 1 }; add(true, AWAY(S, ""), AFTER_ALL(S), FORTY(gone)); add(false, ELSEWHERE(S, ""), TWENTY(gone), GOODBYE(gone)); for (const to of S.alts || []) { add(true, AWAY(S, to)); add(false, ELSEWHERE(S, to)); }
   return [...out.values()];
 }

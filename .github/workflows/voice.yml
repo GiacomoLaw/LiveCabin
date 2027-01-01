@@ -1,14 +1,18 @@
-# Tries the voice out on Windows: has it make a few lines with each of the eight voices, and has speech recognition write down what it hears.
-# Only needed when something about the voice has changed (src/App/Kokoro.cs). It publishes nothing
+# Records what is said on any flight with each of the eight voices, for inside the app (web/voices), packs it, unpacks it again with the app as it
+# will be, and has speech recognition write down what it hears. What came out goes on a branch of its own, voices-recorded, to be looked at and merged.
+# Only needed when something that is said has changed (npm test says so), or how it is said (src/App/Kokoro.cs)
 name: Voice
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  voice:
+  record:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
+    strategy:
+      matrix: { voice: [bf_emma, bf_isabella, bm_fable, bm_george, af_heart, af_bella, am_michael, am_fenrir] }
+    env: { VOICE: "${{ matrix.voice }}", PYTHONIOENCODING: utf-8 }
     defaults:
       run:
         shell: pwsh
@@ -24,9 +28,35 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           node tools/prepare.mjs
+          if (Test-Path web/voices) { Remove-Item -Recurse web/voices }
           dotnet build src/App -c Release -o out
           if ($LASTEXITCODE -ne 0) { throw "It did not build" }
           pip install -q faster-whisper numpy
-      - name: Say a few lines with every voice, and listen to them
-        run: python tools/listen.py out/LiveCabin.exe
-        env: { PYTHONIOENCODING: utf-8 }
+      - name: Record
+        run: |
+          node tools/common.mjs $env:VOICE | Out-File -Encoding utf8NoBOM list.txt
+          $p = Start-Process out/LiveCabin.exe -ArgumentList "--voice-pack", "$pwd/list.txt", "$pwd/web/voices" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA/Live Cabin/errors.txt"; throw "It could not be recorded" }
+          Get-ChildItem web/voices
+      - name: Put it in the app, take it out again, and listen to it
+        run: |
+          Remove-Item -Recurse "$env:LOCALAPPDATA/Live Cabin/voice"
+          dotnet build src/App -c Release -o out2
+          if ($LASTEXITCODE -ne 0) { throw "It did not build" }
+          python tools/listen.py out2/LiveCabin.exe list.txt
+      - uses: actions/upload-artifact@v7
+        with: { name: "voice-${{ matrix.voice }}", path: web/voices, if-no-files-found: error }
+  keep:
+    needs: record
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: voice-*, path: web/voices, merge-multiple: true }
+      - run: |
+          ls -l web/voices
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B voices-recorded; git add -A web/voices; git commit -m "The voices, recorded"; git push -f origin voices-recorded

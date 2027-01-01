@@ -28,7 +28,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 Kokoro-82M, the voice of the announcements, by hexgrad (https://huggingface.co/hexgrad/Kokoro-82M), in the form made by onnx-community
-Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0. It is not in the app: it is fetched when Sound is first switched on.
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0. Recordings of it are in the app; the voice itself is fetched when Sound is first switched on.
 
 ONNX Runtime 1.20.1, which runs the voice (https://github.com/microsoft/onnxruntime)
 MIT License
@@ -55,6 +55,15 @@ SOFTWARE.
 
 eSpeak NG, which says how words are pronounced (https://github.com/espeak-ng/espeak-ng), unchanged, as a library of its own, from https://pypi.org/project/espeakng-loader
 Copyright (C) 2005-2024 Jonathan Duddington, Reece H. Dunn and others. GNU General Public License version 3 or later: https://www.gnu.org/licenses/gpl-3.0.txt. Its source is at the first address.
+
+Opus 1.3, which unpacks the recordings (https://opus-codec.org), from https://pypi.org/project/PyOgg
+Copyright 2001-2011 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+- Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+- Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+- Neither the name of Internet Society, IETF or IETF Trust, nor the names of specific contributors, may be used to endorse or promote products derived from this software without specific prior written permission.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Microsoft Visual C++ runtime libraries, unchanged
 Copyright (c) Microsoft Corporation. All rights reserved.

@@ -47,7 +47,7 @@ namespace LiveCabin
         protected override void Dispose(bool all) { if (all) { painter?.Dispose(); voice.Dispose(); } base.Dispose(all); }
 
         // ---------- what is pressed, and what comes of it ----------
-        void Press(string k) { if (k == "about") { About(); return; } js.String($"app.press({T},{Engine.Quote(k)});''"); due = 0; Take(); }
+        void Press(string k) { if (k == "about") { About(); return; } if (k == "more") { More(); return; } js.String($"app.press({T},{Engine.Quote(k)});''"); due = 0; Take(); }
         void Set(string k, string v) { js.String($"app.set({Engine.Quote(k)},{Engine.Quote(v)});''"); Take(); }
         void Take()
         {
@@ -56,7 +56,7 @@ namespace LiveCabin
                 switch (p.Key)
                 {
                     case "page": page = Made.Str(p.Value); lay = true; repaint = true; break;
-                    case "head": { var l = Made.Of(p.Value, "link"); head.Start().Say(Made.Text(p.Value, "name"), Look.Fore, true, false, 15).Say(Made.Text(p.Value, "stage"), Look.Amber, true).Dot(Made.At(l, 0) == "on" ? Look.Good : Look.Amber).Say(Made.At(l, 1), Look.Mute).Say("", null, false, true).Buttons(Made.Of(p.Value, "buttons")).Done(); lay = true; break; }
+                    case "head": { menu = Made.List(Made.Of(p.Value, "menu")); var l = Made.Of(p.Value, "link"); head.Start().Say(Made.Text(p.Value, "name"), Look.Fore, true, false, 15).Say(Made.Text(p.Value, "stage"), Look.Amber, true).Dot(Made.At(l, 0) == "on" ? Look.Good : Look.Amber).Say(Made.At(l, 1), Look.Mute).Say("", null, false, true).Buttons(Made.Of(p.Value, "buttons")).Done(); lay = true; break; }
                     case "update": update.Start(); if (p.Value != null) update.Say(Made.Text(p.Value, "words"), Look.Fore, false, true).Buttons(Made.Of(p.Value, "buttons")); update.Done(); lay = true; break;
                     case "act": act.Start().Buttons(Made.Of(p.Value, "left")).Say(Made.Text(p.Value, "note"), Look.Fore, false, true).Buttons(Made.Of(p.Value, "buttons")).Done(); lay = true; break;
                     case "tools": tools.Start().Buttons(p.Value).Done(); lay = true; break;
@@ -80,6 +80,8 @@ namespace LiveCabin
                 case "speak": { var p = Json.Parse(v); voice.Say(Made.Text(p, "text"), Made.List(Made.Of(p, "parts")).ConvertAll(Made.Str).ToArray(), Made.Text(p, "voice"), Made.Text(p, "plain")); break; }
                 case "voices": voice.Prepare(v); break;
                 case "hush": voice.Hush(); break;
+                case "report": { bool ok = false; try { Clipboard.SetText(Report(v)); ok = true; } catch (Exception) { } BeginInvoke((Action)(() => { if (IsDisposed) return; js.String($"app.reported({(ok ? "true" : "false")});''"); Take(); })); break; }
+                case "issue": try { Process.Start(new ProcessStartInfo("https://github.com/GiacomoLaw/LiveCabin/issues/new") { UseShellExecute = true }); } catch (Exception) { } break;
                 case "check": _ = Check(true); break;
                 case "install": _ = Install(); break;
                 case "ask": { var p = v.Split(new[] { '\n' }, 3); _ = Answer(p[0], p[1], p[2]); break; }
@@ -177,6 +179,22 @@ namespace LiveCabin
             Tell(0, $"Downloading version {found.Version}…");
             try { await Updater.Install(updates, found, Tell); Close(); }
             catch (Exception e) { update.Level = -1; if (!IsDisposed) Told("failed", e is InvalidDataException ? e.Message.TrimEnd('.') : e is System.Net.Http.HttpRequestException || e is OperationCanceledException || e is IOException && e.InnerException is System.Net.WebException ? "The download stopped. Check the connection and try again" : e.Message.TrimEnd('.')); } finally { busy = false; }
+        }
+
+        // ---------- the menu, and the report ----------
+        List<object> menu = new List<object>(); Menu open;
+        void More()
+        {
+            var at = head.Where("more"); if (at == null) return; open?.Dispose(); open = new Menu(); foreach (var m in menu) open.Add(Made.At(m, 0), Made.At(m, 1), Made.At(m, 2), Press); open.Show(at, new Point(at.Width, at.Height + Look.S(4)), ToolStripDropDownDirection.BelowLeft);
+        }
+        // (without the name of whoever's PC it is, which is in the paths)
+        string Report(string cabin)
+        {
+            string wrong = "none"; try { var f = Path.Combine(Program.Folder, "errors.txt"); if (File.Exists(f)) { var all = File.ReadAllText(f); wrong = all.Length > 6000 ? "…" + all.Substring(all.Length - 6000) : all; } } catch (Exception) { }
+            string windows = ""; try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) windows = $"{k.GetValue("DisplayVersion")} {k.GetValue("CurrentBuild")}"; } catch (Exception) { }
+            long mb = 0; try { using (var p = Process.GetCurrentProcess()) mb = p.PrivateMemorySize64 / 1048576; } catch (Exception) { }
+            var s = $"Live Cabin {Updater.Current}\nWindows {windows}, {Look.Scale * 100:0}%, {Screen.AllScreens.Length} screens\n{cabin}\nRunning for {clock.Elapsed.TotalMinutes:0} minutes, {mb} MB, {frames} frames\n\nErrors:\n{wrong.Trim()}";
+            var me = Environment.UserName; if (me.Length > 2) s = System.Text.RegularExpressions.Regex.Replace(s, @"(?<=[\\/])" + System.Text.RegularExpressions.Regex.Escape(me) + @"(?=[\\/])", "someone", System.Text.RegularExpressions.RegexOptions.IgnoreCase); return s.Replace("\r", "").Replace("\n", "\r\n");
         }
 
         void About()
