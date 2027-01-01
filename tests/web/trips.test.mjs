@@ -42,7 +42,8 @@ test("and who is on board follows from that", () => {
 
 test("the smallest babies sleep in a cot, and are on a lap whenever the seatbelt sign is on", () => {
   let used = 0;
-  for (const seed of [11, 17]) fly({ layout: "sb339", seed, trip: "holiday" }, 420, (S) => {
+  const small = Array.from({ length: 60 }, (_, i) => i + 1).filter((seed) => create({ real: true, layout: "sb339", pax: 247, seed, trip: "holiday", mins: 420, dep: "RJTT", to: "Nouméa" }, 0).people.some((p) => p.lap?.at)).slice(0, 2); assert.equal(small.length, 2);
+  for (const seed of small) fly({ layout: "sb339", seed, trip: "holiday" }, 420, (S) => {
     for (const p of S.people) if (p.lap?.cot == "in") { used++; assert.ok(p.lap.months <= 9); assert.ok(!(S.sat && S.secure), "in a cot for the landing"); assert.ok(!(S.belts && S.t - S.beltsAt > 120 && p.st == "seat"), "in a cot with the sign on"); }
   });
   assert.ok(used > 50, "nobody was put in one");

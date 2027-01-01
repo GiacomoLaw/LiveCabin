@@ -76,7 +76,7 @@ export const CABINS = {
   a339: {
     aircraft: "a339", name: "Standard", names: { biz: "Business", plus: "Premium Economy", eco: "Economy" }, cloth: { biz: "slate", plus: "coal", eco: "ink" }, beds: ["biz"], bunk: true, welcome: true,
     parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 8], cls: "biz", p: 122, s: "A-DG-K", sp: 84, solo: 1, at: { 8: "-DG-" } }, { m: { L: ["lav:104"], C: ["gal:110"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:70"] } }, { r: [10, 12], cls: "plus", p: 97, s: "AC-DEG-HK" }, { w: 1 }, { g: 26 }, { r: [15, 28], cls: "eco", p: 79, s: "AC-DEFG-HK" }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 3 }, { r: [30, 45], cls: "eco", p: 79, s: "AC-DEFG-HK", at: { 45: "-DEFG-" } }, { d: 4 }, { m: { L: ["lav:104"], C: ["gal:110", "gal:90"], R: ["lav:104"] } }],
-    runs: [["biz", 1, 8, 2, "hand"], ["mid", 10, 28, 4], ["aft", 30, 45, 4]],
+    runs: [["biz", 1, 8, 1, "hand"], ["fwd", 10, 20, 2], ["mid", 21, 33, 4], ["aft", 34, 45, 4]],
   },
   // Aircalin's, from its own plan of it, seat by seat: 26 in Hibiscus Business, where every seat is by an aisle and the next row is half a seat to the
   // side, 21 in Premium Economy and 244 in Economy. There is no row 4, 9 or 13. The doors and toilets are where the plan has them; the galleys ahead and
@@ -84,7 +84,7 @@ export const CABINS = {
   sb339: {
     aircraft: "a339", name: "Aircalin", cots: { 1: "AH", 10: "AH", 14: "ACDEFH", 28: "CDEF" }, names: { biz: "Hibiscus Business", plus: "Premium Economy", eco: "Economy" }, cloth: { biz: "umber", plus: "slate", eco: "royal" }, beds: ["biz"], bunk: true, welcome: true,
     parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 3], cls: "biz", p: 127, s: "A-DE-H", sp: 84, solo: 1 }, { r: [5, 8], cls: "biz", p: 127, s: "A-DE-H", sp: 84, solo: 2, at: { 8: "-DE-" } }, { m: { L: ["clo:36", "lav:104"], C: ["gal:120"], R: ["clo:36", "lav:104"] } }, { d: 2 }, { g: 30 }, { r: [10, 12], cls: "plus", p: 97, s: "AB-DEF-GH" }, { w: 1 }, { g: 26 }, { r: [14, 27], cls: "eco", p: 79, s: "AB-CDEF-GH" }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 3 }, { r: [28, 40], cls: "eco", p: 79, s: "AB-CDEF-GH" }, { r: [41, 44], cls: "eco", p: 79, s: "AB-DEF-GH" }, { d: 4 }, { m: { L: ["lav:104", "lav:104"], C: ["gal:110", "gal:90"], R: ["gal:104"] } }],
-    runs: [["biz", 1, 8, 2, "hand"], ["mid", 10, 27, 4], ["aft", 28, 44, 4]],
+    runs: [["biz", 1, 8, 1, "hand"], ["fwd", 10, 19, 2], ["mid", 20, 31, 4], ["aft", 32, 44, 4]],
   },
   // Boeing's own three classes, with as many in each as it gives: 24, 54 and 227 in the 777-200, and 30, 84 and 254 in the 777-300
   b772: {

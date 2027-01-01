@@ -3,6 +3,7 @@
 import { L_, period } from "./cabin.js";
 import { kidMind, kidWords, likeOf } from "./children.js";
 import { thinks } from "./events.js";
+import { galleyTrip } from "./aboard.js";
 import { between, pick, rnd } from "./people.js";
 import { tripOf } from "./trips.js";
 
@@ -138,7 +139,10 @@ export const QUIET = ["film", "read", "phone", "music", "window", "sleep", "talk
 // why somebody would leave their seat now, and where to: { going, there, secs, to, face }, or nothing
 export const binTrip = (S, s) => ({ going: "Getting up", there: `Getting ${pick(S, period(S) ? ["a cardigan", "a paperback", "a bag of sweets", "a coat", "a camera", "a hat"] : ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat", "a laptop", "a neck pillow"])} out of the overhead bin`, secs: between(S, 18, 50), face: s.side > 0 ? 90 : 270 });
 export function roams(S, p, s, by) {
-  if (rnd(S) > ({ restless: 0.13, sleeper: 0.004, nervous: 0.005 }[p.trait] ?? 0.014) * by) return null;
+  // (on a long flight some go and ask at the galley, rather than press the bell)
+  const long = S.total > 200 && S.stage == "cruise" && S.free && !S.rough;
+  if (rnd(S) > ({ restless: 0.13, sleeper: 0.004, nervous: 0.005 }[p.trait] ?? 0.014) * by * (long ? 1.7 : 1)) return null;
+  if (long && !(p.have && !p.have.trash) && rnd(S) < 0.5) return galleyTrip(S, p);
   const friend = S.people.find((q) => q.group == p.group && q.st == "seat" && q.k != "sleep" && Math.abs(q.x - p.x) > 60), r = rnd(S);
   if (friend && r < 0.12) return { going: `Going to see ${first(friend)} in ${friend.seat}`, there: `Leaning over to talk to ${first(friend)} in ${friend.seat}`, secs: between(S, 50, 160), to: ((o) => [o.x - 29, L_(S).ay(o.a, o.x - 29) + o.side * 8])(L_(S).byId[friend.seat]), face: L_(S).byId[friend.seat].side > 0 ? 90 : 270 };
   if (r < 0.26) return binTrip(S, s);

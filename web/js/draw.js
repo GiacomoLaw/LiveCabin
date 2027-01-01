@@ -1,6 +1,7 @@
 // The drawing: the still parts (web/js/scene.js) and each person and thing (web/js/art.js) are SVG in PilotCentre's style, made into
 // pictures once and kept, so that a full aircraft costs little to draw beside the simulator.
 import { ABOVE, above } from "./layout.js";
+import { curtains } from "./aboard.js";
 import { COT, cot, cotLook, babySeat, grow, heldChild, heldLook, lapBaby, lapLook, lookOf, stage, topOf } from "./children.js";
 import { FIGURES } from "./art.js";
 import { L_, period } from "./cabin.js";
@@ -117,7 +118,7 @@ const working = (p) => (!p.crew || p.cart || p.path?.length || p.item != "galley
 function pose(p) {
   if (p.crew) {
     if (p.pilot) return p.item != "sit" ? ["stand", p.path.length ? "walk" : "stand"] : ["seat", p.place === 2 || p.place === 3 ? "belted" : "controls"];
-    if (p.item == "sit") return ["seat", p.act.includes("tea") ? "sip" : "belted"];
+    if (p.item == "sit") return ["seat", /^(Eating|Having a proper)/.test(p.act) ? "eat" : p.act.includes("tea") ? "sip" : "belted"];
     if (p.item == "clean") return ["stand", "wipedown"];
     if (p.item == "vacuum") return ["stand", "hoover"];
     if (carried(p)) return ["stand", "offer"];
@@ -154,11 +155,14 @@ const TABLE = '<rect x="20" y="-21.500" width="27" height="43" rx="4" class="cv-
   SCARF = (p) => `${p.batik ? '<path d="M-9 -15q3 3 0 6M-3 -18q3 3 0 6M-10 9q3 3 0 6M-3 12q3 3 0 6M-13 -4q3 4 0 8" stroke="#f3e2b0" stroke-opacity=".75" stroke-width="1.800" fill="none" stroke-linecap="round"/>' : ""}${p.trim ? `<path d="M-11 -17H4M-11 17H4" stroke="${p.trim}" stroke-width="1.800" stroke-linecap="round"/>` : ""}<path d="M2 -14.500L12.500 -9L6 -4H13L16.500 0L13 4H6L12.500 9L2 14.500L-1 10V-10Z" fill="${p.scarf || "#c9463d"}" stroke="#0004" stroke-width=".7"/>`;
 // amount is how far through its little movement it is: 0 to 1, or from one foot ahead to the other, -1 to 1, for whoever walks
 function figure(p, amount) {
-  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], tray = k == "seat" && !p.crew && (TABLED.includes(item) || ((p.have || p.tray) && item != "sleep")), kid = stage(p);
+  const [k, item, h = 0] = pose(p), f = FIGURES[`${k}.${item}.${h}.0`] || FIGURES[`${k}.${item}.0.0`] || FIGURES[`${k}.none.0.0`], tray = k == "seat" && (!p.crew || item == "eat") && (TABLED.includes(item) || ((p.have || p.tray) && item != "sleep")), kid = stage(p);
   if (kid == 1 && k == "seat") return babySeat(p, amount);
   const table = `${tray ? TABLE + (p.laid ? p.have ? LAID.slice(0, LAID.indexOf("<path")) : LAID : "") : ""}${tray && p.have && !TABLED.includes(item) ? `<circle cx="36" cy="-11" r="4" class="cv-glassful"/>${p.have.k == "meal" ? '<circle cx="33" cy="6" r="8" class="cv-plate"/>' : ""}` : ""}`;
   let s = kid ? grow(p, k == "seat", f.legs, table, f.top) : f.legs + table + f.top;
   s = s.replace(/\{([-\d.]+)\}/g, (_, n) => +(n * amount).toFixed(2)).replaceAll("#T", topOf(p)).replaceAll("#H", p.hair).replaceAll("#S", p.skin).replace("[long]", p.long ? `<ellipse cx="-4" rx="10.500" ry="11.500" fill="${p.hair}"/>` : "");
+  // (something over the eyes, and a pillow round the neck)
+  if (item == "sleep" && p.neck) s = s.replace('<g transform="translate(-7 0) rotate(0)">', '<path d="M-1 -15.500Q-25 -15 -25 0Q-25 15 -1 15.500" fill="none" stroke="#56657d" stroke-width="7.500" stroke-linecap="round"/><path d="M-1 -15.500Q-25 -15 -25 0Q-25 15 -1 15.500" fill="none" stroke="#7485a0" stroke-width="3" stroke-linecap="round"/>$&');
+  if (item == "sleep" && p.mask) s = s.replace(/<path class="cv-lids"[^>]*\/>/, '<path d="M1.500 -10.300V10.300" stroke="#1d2330" stroke-width="1.400"/><rect x="1.800" y="-7.600" width="5.600" height="15.200" rx="2.700" fill="#28303f" stroke="#0006" stroke-width=".7"/>');
   if (carried(p)) s += HOLDS[carried(p)];
   if (p.k == "sick" || p.bagged) s += '<path d="M9 -8L25 -10Q28 0 25 10L9 8Q6 0 9 -8Z" fill="#f4f1ea" stroke="#8d959e" stroke-width="1"/><path d="M10 -6Q13 0 10 6" stroke="#8d959e" stroke-width="1.200" fill="none"/><path d="M18 -7V7" stroke="#4b7fb5" stroke-width="2"/>';
   if (working(p)) s = AT_WORK[working(p)] + s;
@@ -191,7 +195,7 @@ function facing(p, t) {
 }
 function face(p, t, px, close) {
   const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), amount = motion(p, t, n, close), at = pose(p),
-    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? p.scarf || 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p), working(p), p.k == "sick" || p.bagged ? "bag" : ""].join("|"), key = `${look}|${amount}|${px}`;
+    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? p.scarf || 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p), working(p), p.k == "sick" || p.bagged ? "bag" : "", p.k == "sleep" ? (p.mask ? "m" : "") + (p.neck ? "n" : "") : ""].join("|"), key = `${look}|${amount}|${px}`;
   // (one who is moving, in between two pictures: the last there was of them, rather than another size)
   const last = p.last && p.last != key && kept.get(p.last)?.img, near = last?.width && p.last.endsWith(`|${px}`) && globalThis.native?.left <= 0 && !kept.has(key);
   const img = near ? ((native.short = true), last) : picture(key, () => figure(p, amount), PLACE, px) || last;
@@ -709,6 +713,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   for (const p of S.people) if (p.st == "led" && p.arms) armful(S.people[+p.carer.slice(1)], p);
   for (const p of people) if (p.st != "seat") { luggage(c, p, px); wheels(c, p, t, px); person(c, p, t, px, close); }
   for (const p of S.people) if (COTS[p.lap?.cot] && seen(p.lap.at[0])) { const img = picture(`${cotLook(p)}|${px}`, () => cot(p), COT, px); if (img) { c.save(); c.translate(...p.lap.at); put(c, img, COT); c.restore(); } }
+  for (const [x, y] of curtains(S)) if (seen(x)) { const img = picture(`curtain|${px}`, curtain, CURTAIN, px); if (img) { c.save(); c.translate(x, y); put(c, img, CURTAIN); c.restore(); } }
   for (const p of S.crew) if (seen(p.x) && !p.deck && !p.hidden) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   if (S.turn) helpers(c, S, t, px, close, seen);
   if (L.smoking) smoke(c, S, L, people, t, seen);
@@ -745,6 +750,8 @@ function pictures(c, S, L, t, seen) {
 }
 const within = (S, id) => Boolean(id && (S.people[+id.slice(1)] || S.pilots?.find((p) => p.id == id))?.hidden);
 const COTS = { up: 1, in: 1 };
+// a curtain across an aisle, seen from above: its folds
+const CURTAIN = [-8, -30, 16, 60], curtain = () => `<path d="M0 -28q7 3.500 0 7t0 7t0 7t0 7t0 7t0 7t0 7t0 7" fill="none" stroke="#0005" stroke-width="7" stroke-linecap="round" transform="translate(1.500 1.500)"/><path d="M0 -28q7 3.500 0 7t0 7t0 7t0 7t0 7t0 7t0 7t0 7" fill="none" stroke="#4a5a7c" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 -28q7 3.500 0 7t0 7t0 7t0 7t0 7t0 7t0 7t0 7" fill="none" stroke="#6d7ea3" stroke-width="1.600"/>`;
 function inUse(c, l) {
   c.fillStyle = "rgba(22,28,40,.6)"; rr(c, l.x + 3, l.y + 3, l.w - 6, l.h - 6, 3); c.fill();
   const x = l.x + l.w / 2, y = l.y + l.h / 2; c.fillStyle = "#d9574c"; c.beginPath(); c.arc(x, y, 15, 0, TAU); c.fill();

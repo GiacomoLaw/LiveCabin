@@ -156,7 +156,7 @@ test("everyone is somebody, and things happen between them that make sense", () 
       if (n % 60 == 0) for (const p of S.people) { acts.add(p.act); assert.doesNotMatch(p.act + mind(S, p), /undefined|null|\{to\}/); assert.ok(p.mood >= 0 && p.mood <= 100); assert.ok(p.diary.length <= 10); }
     }
     const life = S.log.filter((x) => x.k == "life");
-    assert.ok(life.length >= 1 && life.length <= 7, `${life.length} moments`);
+    assert.ok(life.length >= 1 && life.length <= 10, `${life.length} moments`);
     for (const x of life) seen.add(x.text.replace(/[A-Z]\w+/g, "*"));
     assert.ok(acts.size > 60, `${acts.size} things going on`);
     if (seed == 1) console.log(life.map((x) => x.text).join(" | "), acts.size);
