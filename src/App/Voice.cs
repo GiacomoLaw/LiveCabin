@@ -70,7 +70,8 @@ namespace LiveCabin
                 if (s == null) { come.WaitOne(); continue; }
                 // (one that has waited too long, as when time goes by faster, is left out)
                 if ((DateTime.UtcNow - s.At).TotalSeconds > 45) continue; int me = run;
-                try { var there = s.Parts.Select(p => Kokoro.Clip(s.Voice, p)).Where(File.Exists).ToList(); Play(Sound(there, s.Plain == "deck"), () => over || me != run); if (there.Count == 0 && !over && me == run) Windows(s, () => over || me != run); } catch (Exception e) { Program.Wrong(e); }
+                try { var there = s.Parts.Select(p => Kokoro.Clip(s.Voice, p)).Where(File.Exists).ToList(); if (there.Count < s.Parts.Length && maker != null) there.Clear(); // (not half of it while the rest is being made)
+                    Play(Sound(there, s.Plain == "deck"), () => over || me != run); if (there.Count == 0 && !over && me == run) Windows(s, () => over || me != run); } catch (Exception e) { Program.Wrong(e); }
             }
         }
         const int Rate = 24000;
@@ -82,12 +83,14 @@ namespace LiveCabin
             var low = new Filter(deck ? 330 : 210, true); var high = new Filter(deck ? 3600 : 5600, false); double level = 0; int at = start;
             foreach (var f in clips)
             {
-                var b = File.ReadAllBytes(f); for (int i = 0; i + 1 < b.Length; i += 2, at++)
+                // (without the quiet before and after it: how long there is between two sentences is settled here)
+                var b = File.ReadAllBytes(f); int from = 0, to = b.Length & ~1; bool Quiet(int i) => Math.Abs((int)(short)(b[i] | b[i + 1] << 8)) < 300; while (from < to && Quiet(from)) from += 2; while (to > from && Quiet(to - 2)) to -= 2; from = Math.Max(0, from - 2400); to = Math.Min(b.Length & ~1, to + 4800);
+                for (int i = from; i < to; i += 2, at++)
                 {
                     double x = high.Next(low.Next((short)(b[i] | b[i + 1] << 8) / 32768.0)), a = Math.Abs(x); level += (a - level) * (a > level ? .014 : .00017);
                     double gain = level > .05 ? Math.Pow(.05 / level, .55) : 1; x = Math.Tanh(x * gain * (deck ? 2.6 : 2.3)); if (at < all.Count) all[at] += (float)x; else all.Add((float)x);
                 }
-                for (int i = 0; i < Rate * .14; i++, at++) if (at >= all.Count) all.Add(0);
+                for (int i = 0; i < Rate * .25; i++, at++) if (at >= all.Count) all.Add(0);
             }
             return all.ToArray();
         }
