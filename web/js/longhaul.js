@@ -16,10 +16,11 @@ export const handCrew = (S) => byHand(S).flatMap((r) => r.crew);
 
 const WELCOME = ["a glass of champagne", "a glass of champagne", "orange juice", "sparkling water"], AFTER = ["coffee", "tea", "a mint tea", "a glass of port", "coffee and a chocolate"];
 // each round: what it is called, its courses, and how long each takes to eat, in minutes
-const COURSES = { lay: ["the tablecloths", [1, 1]], drinks: ["drinks and canapés", [10, 20]], starter: ["the starters", [7, 11]], main: ["the main courses", [13, 21]], pudding: ["the desserts and cheese", [6, 11]], tray: ["the trays", [16, 26]], after: ["coffee", [7, 14]], brunch: ["the last meal", [14, 22]], welcome: ["welcome drinks", [5, 9]], clear: ["a tray", [1, 1]] };
+const COURSES = { towel: ["hot towels", [1, 2]], lay: ["the tablecloths", [1, 1]], drinks: ["drinks and canapés", [10, 20]], starter: ["the starters", [7, 11]], main: ["the main courses", [13, 21]], pudding: ["the desserts and cheese", [6, 11]], tray: ["the trays", [16, 26]], after: ["coffee", [7, 14]], brunch: ["the last meal", [14, 22]], welcome: ["welcome drinks", [5, 9]], clear: ["a tray", [1, 1]] };
 const ROUNDS = { drinks: ["Drinks and canapés in", ["drinks"]], dinner: ["Dinner by courses in", ["starter", "main", "pudding"]], tray: ["A meal on one tray in", ["tray", "clear"]], after: ["Coffee and liqueurs in", ["after", "clear"]], brunch: ["The meal before landing in", ["brunch", "clear"]] };
 // (before a proper meal the tables are laid, all of them, and only then does the food come. A round begun by an older version has none of that)
-const coursesOf = (F) => (F.lay && ["dinner", "brunch"].includes(F.k) ? ["lay", ...ROUNDS[F.k][1]] : ROUNDS[F.k][1]);
+// (and the first round of a longer flight begins with a hot towel)
+const coursesOf = (F) => (F.warm ? ["towel", ...ROUNDS[F.k][1]] : F.lay && ["dinner", "brunch"].includes(F.k) ? ["lay", ...ROUNDS[F.k][1]] : ROUNDS[F.k][1]);
 const where = (S) => L_(S).frontName || (L_(S).suites ? "First and Club" : "First");
 
 function nextRound(S, env) {
@@ -42,7 +43,7 @@ export function fineStep(S, env) {
     if (S.rough || S.t < F.at) return;
     const k = nextRound(S, env);
     if (!k) { F.at = S.t + 60; return; }
-    Object.assign(F, { k, at: S.t, had: {}, coming: {}, lay: true, laid: {} });
+    Object.assign(F, { k, at: S.t, had: {}, coming: {}, warm: !F.done.length && env.total >= 150, lay: true, laid: {} });
     if (["dinner", "tray", "brunch"].includes(k)) {
       const n = S.people.filter((p) => byHand(S).some((r) => r.a == seatOf(S, p).a && r.rows.includes(seatOf(S, p).row))).length;
       // (their own menu: the last main course is the one without meat or fish)
@@ -80,8 +81,8 @@ export function fineStep(S, env) {
       // two at a time, beside each other if they can be
       const n = F.had[one.id] || 0, i = ready.findIndex((p) => (F.had[p.id] || 0) == n && Math.abs(p.x - one.x) < 260), both = i < 0 ? [one] : [one, ...ready.splice(i, 1)], what = COURSES[courses[n]][0];
       for (const p of both) F.coming[p.id] = S.t;
-      task(c, "hand", [go(post.x, post.y), wait(between(S, 7, 15), courses[n] == "clear" ? "Stacking the plates" : courses[n] == "lay" ? "Getting out the tablecloths and cutlery" : `Plating up ${what}`, "galley", post.rot), ...both.flatMap((p) => { const s = seatOf(S, p); return [{ ...go(legs(s), L.ay(s.a, legs(s))), act: courses[n] == "clear" ? `Clearing away at ${both.map((q) => q.seat).join(" and ")}` : `Bringing ${what} to ${both.map((q) => q.seat).join(" and ")}`, item: "serve" }, ...(courses[n] == "clear" ? [wait(between(S, 8, 14), `Clearing away for ${p.seat}`, "serve", face(s))] : courses[n] == "lay" ? [wait(between(S, 14, 24), `Laying the table for ${p.seat}`, "serve", face(s))]
-        : [...(p.have ? [wait(between(S, 6, 9), `Taking the finished plate from ${p.seat}`, "serve", face(s)), { done: "cleared", id: p.id }] : []), wait(between(S, 7, 12), `Serving ${p.seat}`, "serve", face(s))]), { done: "dish", id: p.id }]; })]);
+      task(c, "hand", [go(post.x, post.y), wait(between(S, 7, 15), courses[n] == "clear" ? "Stacking the plates" : courses[n] == "lay" ? "Getting out the tablecloths and cutlery" : courses[n] == "towel" ? "Rolling up the hot towels" : `Plating up ${what}`, "galley", post.rot), ...both.flatMap((p) => { const s = seatOf(S, p); return [{ ...go(legs(s), L.ay(s.a, legs(s))), act: courses[n] == "clear" ? `Clearing away at ${both.map((q) => q.seat).join(" and ")}` : `Bringing ${what} to ${both.map((q) => q.seat).join(" and ")}`, item: "serve" }, ...(courses[n] == "clear" ? [wait(between(S, 8, 14), `Clearing away for ${p.seat}`, "serve", face(s))] : courses[n] == "lay" ? [wait(between(S, 14, 24), `Laying the table for ${p.seat}`, "serve", face(s))]
+        : [...(p.have ? [wait(between(S, 6, 9), `Taking the finished plate from ${p.seat}`, "serve", face(s)), { done: "cleared", id: p.id }] : []), wait(courses[n] == "towel" ? between(S, 3, 6) : between(S, 7, 12), courses[n] == "towel" ? `Offering ${p.seat} a hot towel` : `Serving ${p.seat}`, "serve", face(s))]), { done: "dish", id: p.id }]; })]);
     }
   }
   // (somebody on the way who never got there, for a call bell or rough air)
@@ -101,6 +102,7 @@ export function dish(S, id, course) {
   let what = "";
   if (!k || p.st != "seat" || p.k == "sleep" || (p.have && !p.have.trash)) return;
   if (!course) F.had[id] = (F.had[id] || 0) + 1;
+  if (k == "towel") { if (p.child && p.age < 3) return; p.have = null; p.k = "rest"; p.act = pick(S, ["Wiping their hands with a hot towel", "Holding a hot towel to their face", "Unrolling a hot towel, a little too hot"]); p.left = between(S, 40, 110); cheer(p, 1, "Started with a hot towel"); return; }
   if (k == "clear") { p.have = null; p.tray = false; return; }
   if (k == "lay") { Object.assign(p, { have: null, tray: true, laid: true, rec: false }); (F.laid ||= {})[id] = S.t; if (!["film", "laptop", "talk"].includes(p.k)) { p.k = "rest"; p.act = p.child && p.age < 9 ? "Playing with the spoon" : pick(S, ["Unfolding a napkin", "Reading the menu", "Waiting for dinner", "Moving the glass out of the way"]); p.left = between(S, 2, 5) * MIN; } return; }
   // (not everybody has everything)

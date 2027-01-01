@@ -1,5 +1,6 @@
 // The app without a web page: what is on the screen is described here, and drawn by the app itself (native/). It calls what is in globalThis.app, and
 // then take() gives what has changed in each part of the window, and what the app is to do.
+import { memberOf } from "../members.js";
 import { tripFor } from "../trips.js";
 import "./host.js";
 import { Canvas, begin, buffer, end, lost, strings } from "./canvas.js";
@@ -257,6 +258,7 @@ function person() {
   if (!p) return null;
   const thinks = mind(S, p), had = p.crew ? [] : p.have && !p.have.trash ? p.had.slice(0, -1) : p.had, out = [["h", p.name]];
   out.push(["m", p.staff ? "Here for the turnaround" : p.crew ? p.role : `Seat ${p.seat}, ${ageWords(p)}, ${{ alone: "travelling alone", work: "on a work trip", family: "with family", couple: "with a partner", friends: p.tie != null ? "travelling" : "with friends" }[p.kind]}${p.tie != null ? ` ${tieOf(p).with_}` : ""}${p.lap ? `, with ${p.lap.name}, ${p.lap.months} months${p.lap.cot == "in" ? ", asleep in a cot" : ""}` : ""}${p.tight && !p.child ? ", with a connection to catch" : ""}`]);
+  if (memberOf(p)) out.push(["m", memberOf(p)]);
   if (!p.staff) out.push(["p", about(S, p)]);
   out.push(["b", p.act]);
   if (p.st == "seat" && !p.crew && (p.rec || p.tray)) out.push(["m", [p.rec && "Seat reclined", p.tray && "Table down"].filter(Boolean).join(", ").replace(", T", ", t")]);

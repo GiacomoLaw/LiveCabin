@@ -15,6 +15,7 @@ import { beginTurn, endTurn, turnDone, turnStep } from "./turnaround.js";
 import { armed, closeNow, disarm, DOORS, eventStep, goneAround, holdBack, mayStand, missingStep, tieOf, whoElse } from "./events.js";
 import { between, crewOf, passengers, pick, rnd } from "./people.js";
 import { aboardStep, apart, briefing, broughtBack, chatWith, eats, endBriefing, forTheNight, litterRound, settledIt } from "./aboard.js";
+import { hurried, hurryOff, memberships, membersStep, packGiven, staysPut, tellOfThem } from "./members.js";
 import { cotFitted, cotStep, seatBabies } from "./cots.js";
 import { flightCrew, pilotStep } from "./pilots.js";
 import { tripLikes, tripSays } from "./trips.js";
@@ -68,6 +69,8 @@ function waveOf(S, L, p) {
   if (with_.some((q) => q.wheel || q.lap)) return 0;
   if (budget(S)) return rnd(S) < 0.18 ? 1 : 2;
   if (with_.some((q) => (q.child && q.age < 5) || q.age > 75)) return 0;
+  // (the highest members go with the first of the cabins at the front)
+  if (with_.some((q) => q.tier > 1)) { const i = ["first", "club", "biz", "plus"].findIndex((c) => L.rows.some((r) => r.cls == c)); if (i >= 0) return i + 1; }
   const at = ["first", "club", "biz", "plus"].indexOf(s.cls);
   return at >= 0 ? at + 1 : 5 + zones(S, L).findIndex((z) => z.includes(s.row));
 }
@@ -76,7 +79,8 @@ export function waveName(S, w) {
   if (!w) return "families with small children, and anyone who needs more time";
   if (budget(S)) return w == 1 ? "those with priority boarding" : "everybody else";
   const there = [1, 2, 3, 4].filter((i) => L.rows.some((r) => r.cls == ["first", "club", "biz", "plus"][i - 1])), n = w < 5 ? there.indexOf(w) + 1 : there.length + w - 4;
-  if (w < 5) return `group ${n}, ${L.names?.[["first", "club", "biz", "plus"][w - 1]] || (w == 3 && L.suites ? "Club" : PART[["first", "club", "biz", "plus"][w - 1]])}`;
+  const also = w < 5 && n == 1 && S.people.some((p) => p.tier > 1) ? ", and the highest members" : "";
+  if (w < 5) return `group ${n}, ${L.names?.[["first", "club", "biz", "plus"][w - 1]] || (w == 3 && L.suites ? "Club" : PART[["first", "club", "biz", "plus"][w - 1]])}${also}`;
   const z = zones(S, L)[w - 5]; return `group ${n}, rows ${z[0]} to ${z.at(-1)}`;
 }
 export function create(cfg, now = Date.now()) {
@@ -89,7 +93,7 @@ export function create(cfg, now = Date.now()) {
   S.people = passengers(S, L, S.cfg.pax);
   S.crew = crewOf(S, L);
   personality(S);
-  if (S.cfg.real) { whoElse(S); seatBabies(S); apart(S); }
+  if (S.cfg.real) { whoElse(S); seatBabies(S); apart(S); memberships(S); }
   S.pilots = flightCrew(S);
   S.hold = load(S);
   S.crew.forEach((c, i) => { [c.x, c.y] = L.team[i].start; });
@@ -101,6 +105,7 @@ export function create(cfg, now = Date.now()) {
   S.order = [...S.people].sort((a, b) => key.get(a.group) - key.get(b.group)).map((p) => p.id);
   if (S.cfg.real) { holdBack(S); if (S.crowd) say(S, `${S.crowd.n} of the passengers are ${tieOf({ tie: S.crowd.k }).what}`); }
   for (const t of tripSays(S)) say(S, t);
+  tellOfThem(S);
   say(S, "The crew are on board, getting the cabin ready");
   return S;
 }
@@ -127,8 +132,10 @@ export function resume(kept) {
     else if (S.v < 14) refit(S);
     // (and no screens in the hands of those on an older aircraft, as they had before 1.8)
     if (S.v < 14 && period(S)) for (const p of S.people) if (p.k == "film" || MODERN.includes(p.k)) { p.on = null; p.k = "rest"; p.act = "Resting"; p.left = Math.min(p.left, 60); }
-    fill(S, T);
+    const before = S.v < 15, was = S.people.map((p) => "raised" in p); fill(S, T);
     S.people.forEach((p, i) => fill(p, T.people[i]));
+    // (nobody is moved up, or said to be a member, in the middle of a flight)
+    if (before) { S.people.forEach((p, i) => { if (!was[i]) { delete p.raised; delete p.parted; p.tier = 0; } }); delete S.raised; }
     // (already being made ready for landing: not told again, and not sent round again)
     if (S.secure && UP.includes(S.stage)) { S.told[40] ||= S.t; S.told[20] ||= S.t; if (S.checking) S.lastBag ||= S.t; }
     if (S.sat && S.secure && UP.includes(S.stage)) S.told[10] ||= S.t;
@@ -320,15 +327,16 @@ function leaving(S, dt) {
     if (seated(p)) {
       // the aisle seat first, then whoever is next to it, once there is room to stand
       const s = seatOf(S, p), with_ = little(p) && carer(S, p), waits = past(S, p, s).some((q) => !q.wheel && !(little(q) && carer(S, q)));
-      p.k = ""; p.act = waits || !open ? "Waiting to get off" : "Getting ready to leave";
+      const run = hurried(S, p); if (staysPut(S, p)) { p.k = ""; p.act = "Staying seated, to let the others off first"; continue; }
+      p.k = ""; p.act = run ? "Ready to run for the next flight" : waits || !open ? "Waiting to get off" : "Getting ready to leave";
       // (whoever came in a wheelchair is helped off last)
       if (p.wheel && S.people.some((q) => !q.wheel && q.st != "gone")) { p.act = "Waiting for the wheelchair"; continue; }
       // (the small ones stay where they are until somebody takes them)
       if (with_ && with_.st != "gone") { p.act = "Waiting to be taken off"; continue; }
-      if (waits || (!open && !(s.aisle && p.sleepy < 0.5))) continue;
+      if (!run && (waits || (!open && !(s.aisle && p.sleepy < 0.5)))) continue;
       const bin = p.bag && p.bin && p.bin != s.row ? L.rows.find((r) => r.n == p.bin) : null, back = bin && bin.x > s.x + 20 ? bin.x : 0;
       // (theirs is further back: against everybody coming the other way there is no getting to it)
-      if (back && open && S.people.some((q) => q != p && q.st != "gone" && !q.wheel && q.group != p.group && q.x > s.x + 10 && q.x < back + 90 && (q.st != "seat" || !(q.bag && q.bin > seatOf(S, q).row)) && L.near(q.x, q.y) == s.a)) { p.act = "Waiting for the aisle to clear: their bag is further back"; continue; }
+      if (!run && back && open && S.people.some((q) => q != p && q.st != "gone" && !q.wheel && q.group != p.group && q.x > s.x + 10 && q.x < back + 90 && (q.st != "seat" || !(q.bag && q.bin > seatOf(S, q).row)) && L.near(q.x, q.y) == s.a)) { p.act = "Waiting for the aisle to clear: their bag is further back"; continue; }
       if (aisle.some((q) => Math.abs(q.x - legs(s)) < 42 && L.near(q.x, q.y) == s.a)) continue;
       if (rnd(S) > dt * 0.5) continue;
       Object.assign(p, { st: "stand", path: back && open ? [...outOf(S, p), ...L.go(s.a, legs(s), s.a, legs(bin))] : outOf(S, p), left: p.bag ? between(S, 8, 24) + (bin && !back ? 8 : 0) : 2, act: back && open ? `Going back for a bag above row ${p.bin}` : p.bag ? (p.bin && p.bin != s.row ? `Reaching along for a bag above row ${p.bin}` : "Getting a bag down") : "Standing in the aisle" });
@@ -729,6 +737,7 @@ function ops(S, c, dt) {
     if (o.done == "welcome") dish(S, o.id, "welcome");
     if (o.done == "bed") bedDone(S, o.id);
     if (o.done == "told") { S.rowdy.coming = 0; told(S, c, S.people[+o.id.slice(1)]); }
+    if (o.done == "pack") packGiven(S, o.id);
     if (o.done == "ate") c.ate = (c.ate || 0) + 1;
     if (o.done == "settled") settledIt(S, o.id, o.how);
     if (o.done == "calm" && o.chat) cheer(S.people[+o.id.slice(1)], 4, "Had a good talk with one of the crew");
@@ -1202,7 +1211,7 @@ function stageFrom(S, env) {
     if (was != "taxiin") { settle(S); S.carts = []; S.svc = null; if (!S.sat) sitCrew(S); touchdown(S, env); }
     say(S, "Parked at the gate", "mark");
     pa(S, "Cabin crew, disarm the doors and cross-check", DOORS.disarm);
-    S.manual = S.t + 40;
+    S.manual = S.t + 40; hurryOff(S);
   }
   // (once it has slowed down)
   if (to == "taxiin" && !S.diverted) S.greet = S.t + 25;
@@ -1369,7 +1378,7 @@ function tick(S, dt, env) {
   if (slow && !["parked", "leaving", "empty", "turn"].includes(S.stage)) for (const p of S.people) if (seated(p)) sitting(S, p, slow, env);
   walkers(S, dt);
   for (const c of S.crew) ops(S, c, dt);
-  pilotStep(S, dt); if (slow) { cotStep(S, slow); aboardStep(S, slow); }
+  pilotStep(S, dt); if (slow) { cotStep(S, slow); aboardStep(S, slow); membersStep(S, slow); }
   if (slow) diaries(S);
   // the cabin lights: down for takeoff and landing in the dark, and low through the night
   // (looked at with the night, which has the last word)

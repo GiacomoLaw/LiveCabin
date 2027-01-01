@@ -3,7 +3,7 @@
 // plain data in S.turn, moved on by turnStep.
 import { free, go, L_, say, settle, sweepOps, task, wait } from "./cabin.js";
 import { startLoading } from "./hold.js";
-import { rnd } from "./people.js";
+import { messOf } from "./members.js";
 
 const WATER = 360, FAR = 760;
 const budget = (S) => S.cfg.service == "budget";
@@ -15,14 +15,16 @@ export function beginTurn(S) {
   S.stage = "turn";
   S.door[L.board[0]] = true;
   S.turn = {
-    at: S.t, litter: S.people.filter(() => rnd(S) < 0.45).map((p) => p.seat), cleaned: 0, rows: L.rows.length, staff: [], stop: 0, truck: null, trolleys: 0,
+    at: S.t, litter: S.mess || messOf(S), cleaned: 0, rows: L.rows.length, staff: [], stop: 0, truck: null, trolleys: 0,
     // the trolleys to change at each galley: fewer where only a bar is carried
     stops: L.cater.map((c) => [c.door, few ? c.few : c.n]), water: 0, next: false, hold: null, checked: 0, checking: false, ready: false,
   };
   const door = doorX(S, L.board[0]), hands = few ? S.crew.length : 4 * L.aisles,
     // each has a stretch of one aisle, and the seats that are reached from it
     share = (i) => { const a = i % L.aisles, z = Math.floor(i / L.aisles), of = Math.ceil(hands / L.aisles), rows = L.rows.filter((r) => L.seats.some((s) => s.row == r.n && s.a == a)), n = Math.ceil(rows.length / of); return [a, rows.slice(z * n, (z + 1) * n)]; };
-  const rowsOf = (i, secs) => { const [a, rows] = share(i); return rows.flatMap((r) => [{ ...go(r.x - 28, L.ay(a, r.x - 28)), act: `Cleaning row ${r.n}` }, wait(secs, `Cleaning row ${r.n}`, "clean", 90), wait(secs, `Cleaning row ${r.n}`, "clean", 270), { done: "row", id: r.n, a }]); };
+  // (a row with more in it takes longer)
+  const piles = {}; for (const id of S.turn.litter) { const s = L.byId[id]; if (s) { const k = s.row * 2 + s.a; piles[k] = (piles[k] || 0) + 1; } } const much = (r, a) => 0.62 + 0.16 * Math.min(8, piles[r.n * 2 + a] || 0);
+  const rowsOf = (i, secs) => { const [a, rows] = share(i); return rows.flatMap((r) => [{ ...go(r.x - 28, L.ay(a, r.x - 28)), act: `Cleaning row ${r.n}` }, wait(secs * much(r, a), `Cleaning row ${r.n}`, "clean", 90), wait(secs * much(r, a), `Cleaning row ${r.n}`, "clean", 270), { done: "row", id: r.n, a }]); };
   S.turn.jobs = Array.from({ length: hands }, (_, i) => share(i)[1].length).reduce((a, b) => a + b, 0); S.turn.did = 0;
   if (few) {
     // the crew of a budget airline do it themselves

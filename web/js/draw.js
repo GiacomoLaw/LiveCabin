@@ -108,11 +108,11 @@ const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", fil
 // at an overhead bin with a bag, on the way in or out
 const atBin = (p) => p.bag && !p.path.length && (p.st == "stow" || (p.st == "stand" && p.left > 0));
 // what one of the crew has in their hands, on the way to somebody or beside them: tablecloths, plates of food, glasses, or what was finished with
-const carried = (p) => (!p.crew || p.cart || p.item != "serve" ? "" : /tablecloths|^Laying the table/.test(p.act) ? "linen" : /^(Clearing away|Taking the finished)/.test(p.act) ? "empty" : /^(Bringing drinks|Bringing coffee|Coming round with welcome|Offering .* welcome)/.test(p.act) ? "glasses" : /^(Bringing the|Serving )/.test(p.act) ? "plates" : "");
+const carried = (p) => (!p.crew || p.cart || p.item != "serve" ? "" : /hot towel/.test(p.act) ? "towels" : /activity pack/.test(p.act) ? "packs" : /tablecloths|^Laying the table/.test(p.act) ? "linen" : /^(Clearing away|Taking the finished)/.test(p.act) ? "empty" : /^(Bringing drinks|Bringing coffee|Coming round with welcome|Offering .* welcome)/.test(p.act) ? "glasses" : /^(Bringing the|Serving )/.test(p.act) ? "plates" : "");
 const PLATE = (y, f) => `<circle cx="29" cy="${y}" r="7.200" class="cv-plate"/>${f}`, FOOD = (y) => `<circle cx="28" cy="${y - 1}" r="2.700" fill="#c98a4b"/><circle cx="31" cy="${y + 1.5}" r="2" fill="#7fa65a"/>`,
   // what is in front of whoever is at work in a galley: an open oven with the trays in it, a trolley being filled, or a row of glasses
   AT_WORK = { oven: '<rect x="20" y="-19" width="26" height="38" rx="3" fill="#20252d" stroke="#0008"/><rect x="23" y="-16" width="20" height="32" rx="2" fill="#ff9c3f" opacity=".38"/><path d="M24 -10H42M24 -2H42M24 6H42M24 13H42" stroke="#d8dde3" stroke-width="3.500"/><rect x="13" y="-19" width="7" height="38" rx="2" fill="#aab2bd" stroke="#0005"/>', trolley: '<rect x="20" y="-17" width="30" height="34" rx="4" fill="#c3cad2" stroke="#0007"/><rect x="24" y="-13" width="22" height="26" rx="2" fill="#7f8893"/><path d="M26 -8H44M26 -1H44M26 6H44" stroke="#eef1f4" stroke-width="4"/>', glasses: '<rect x="20" y="-20" width="20" height="40" rx="2" fill="#cfd5dc" stroke="#0004"/>' + [-14, -5, 4, 13].flatMap((y) => [26, 34].map((x) => `<circle cx="${x}" cy="${y}" r="3.500" class="cv-glassful"/>`)).join("") },
-  HOLDS = { linen: '<rect x="19" y="-13" width="17" height="26" rx="2" fill="#fbfaf6" stroke="#0004"/><path d="M27.500 -13V13M19 0H36" stroke="#0002"/>', plates: PLATE(-8, FOOD(-8)) + PLATE(8, FOOD(8)), empty: '<rect x="18" y="-14" width="20" height="28" rx="3" fill="#aab2bd" stroke="#0005"/>' + PLATE(-5, "") + '<circle cx="31" cy="9" r="3.200" class="cv-glassful"/>', glasses: `<rect x="18" y="-14" width="19" height="28" rx="3" fill="#cfd5dc" stroke="#0005"/>${[[23, -8], [32, -6], [24, 2], [32, 8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.400" class="cv-glassful"/>`).join("")}` },
+  HOLDS = { towels: `<rect x="18" y="-14" width="19" height="28" rx="3" fill="#cfd5dc" stroke="#0005"/>${[-10, -4.5, 1, 6.5].map((y) => `<rect x="21" y="${y}" width="13" height="4.600" rx="2.300" fill="#fff" stroke="#0003" stroke-width=".7"/>`).join("")}`, packs: '<rect x="20" y="-12" width="15" height="20" rx="1.500" fill="#f2b632" stroke="#0005" transform="rotate(8 27 0)"/><rect x="22" y="-9" width="15" height="20" rx="1.500" fill="#3f8fc4" stroke="#0005"/><circle cx="29.500" cy="0" r="3.600" fill="#fff" opacity=".85"/>', linen: '<rect x="19" y="-13" width="17" height="26" rx="2" fill="#fbfaf6" stroke="#0004"/><path d="M27.500 -13V13M19 0H36" stroke="#0002"/>', plates: PLATE(-8, FOOD(-8)) + PLATE(8, FOOD(8)), empty: '<rect x="18" y="-14" width="20" height="28" rx="3" fill="#aab2bd" stroke="#0005"/>' + PLATE(-5, "") + '<circle cx="31" cy="9" r="3.200" class="cv-glassful"/>', glasses: `<rect x="18" y="-14" width="19" height="28" rx="3" fill="#cfd5dc" stroke="#0005"/>${[[23, -8], [32, -6], [24, 2], [32, 8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.400" class="cv-glassful"/>`).join("")}` },
   LAID = '<rect x="23" y="-19" width="21" height="38" rx="1.500" fill="#fbfaf6"/><path d="M31 -13V-6M34 -13V-6M31 6V13M35 6V13" stroke="#9aa3ad" stroke-width="1.500" stroke-linecap="round"/><rect x="24" y="-3.500" width="4" height="7" rx="1" fill="#d9d2c3"/><circle cx="39.500" cy="-13" r="3" class="cv-glassful"/>';
 const working = (p) => (!p.crew || p.cart || p.path?.length || p.item != "galley" ? "" : /oven/.test(p.act) ? "oven" : /oading the trolley|trolley ready/.test(p.act) ? "trolley" : /^(Filling the jugs|Pouring|Getting the glasses)/.test(p.act) ? "glasses" : "");
 function pose(p) {
@@ -163,6 +163,7 @@ function figure(p, amount) {
   // (something over the eyes, and a pillow round the neck)
   if (item == "sleep" && p.neck) s = s.replace('<g transform="translate(-7 0) rotate(0)">', '<path d="M-1 -15.500Q-25 -15 -25 0Q-25 15 -1 15.500" fill="none" stroke="#56657d" stroke-width="7.500" stroke-linecap="round"/><path d="M-1 -15.500Q-25 -15 -25 0Q-25 15 -1 15.500" fill="none" stroke="#7485a0" stroke-width="3" stroke-linecap="round"/>$&');
   if (item == "sleep" && p.mask) s = s.replace(/<path class="cv-lids"[^>]*\/>/, '<path d="M1.500 -10.300V10.300" stroke="#1d2330" stroke-width="1.400"/><rect x="1.800" y="-7.600" width="5.600" height="15.200" rx="2.700" fill="#28303f" stroke="#0006" stroke-width=".7"/>');
+  if (!p.crew && k == "seat" && /hot towel/.test(p.act)) s += '<rect x="19" y="-7" width="11" height="14" rx="3" fill="#fff" stroke="#0003" stroke-width=".8"/><path d="M22 -4V4M26 -4V4" stroke="#0001"/>';
   if (carried(p)) s += HOLDS[carried(p)];
   if (p.k == "sick" || p.bagged) s += '<path d="M9 -8L25 -10Q28 0 25 10L9 8Q6 0 9 -8Z" fill="#f4f1ea" stroke="#8d959e" stroke-width="1"/><path d="M10 -6Q13 0 10 6" stroke="#8d959e" stroke-width="1.200" fill="none"/><path d="M18 -7V7" stroke="#4b7fb5" stroke-width="2"/>';
   if (working(p)) s = AT_WORK[working(p)] + s;
@@ -195,7 +196,7 @@ function facing(p, t) {
 }
 function face(p, t, px, close) {
   const n = p.crew ? p.id?.charCodeAt(2) || 3 : +p.id.slice(1), amount = motion(p, t, n, close), at = pose(p),
-    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? p.scarf || 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p), working(p), p.k == "sick" || p.bagged ? "bag" : "", p.k == "sleep" ? (p.mask ? "m" : "") + (p.neck ? "n" : "") : ""].join("|"), key = `${look}|${amount}|${px}`;
+    look = [at.join(), p.top, p.hair, p.skin, p.long, lookOf(p), p.vest, p.crew ? p.scarf || 1 : 0, p.have ? p.have.k == "meal" ? 2 : 1 : 0, (p.tray ? 1 : 0) + (p.laid ? 2 : 0), carried(p), working(p), p.k == "sick" || p.bagged ? "bag" : "", p.k == "sleep" ? (p.mask ? "m" : "") + (p.neck ? "n" : "") : !p.crew && /hot towel/.test(p.act) ? "t" : ""].join("|"), key = `${look}|${amount}|${px}`;
   // (one who is moving, in between two pictures: the last there was of them, rather than another size)
   const last = p.last && p.last != key && kept.get(p.last)?.img, near = last?.width && p.last.endsWith(`|${px}`) && globalThis.native?.left <= 0 && !kept.has(key);
   const img = near ? ((native.short = true), last) : picture(key, () => figure(p, amount), PLACE, px) || last;
@@ -239,8 +240,9 @@ function tugAt(c, S, L, px, seen) {
 }
 // what the last flight left on the seats
 const LITTER = ['<circle cx="-4" cy="2" r="5" fill="#fff" stroke="#9a958a"/><circle cx="-4" cy="2" r="3" fill="#cdbb9a"/>', '<rect x="-9" y="-7" width="17" height="13" rx="1" fill="#f5f1e6" stroke="#8d959e" transform="rotate(18)"/><path d="M-5 -2H4M-5 1H2" stroke="#8d959e" transform="rotate(18)"/>', '<path d="M-7 -5L6 -7L8 4L-4 6Z" fill="#d8574a" stroke="#0004"/><path d="M-3 -2L4 -3" stroke="#fff" stroke-opacity=".6"/>', '<path d="M-14 -13Q0 -18 13 -11Q17 2 12 13Q-2 17 -14 11Q-10 0 -14 -13Z" fill="#3a5a94" stroke="#0004"/><path d="M-8 -8Q2 -2 8 8" stroke="#fff" stroke-opacity=".2" fill="none"/>'];
+const leftOf = (S) => S.turn?.litter || (S.stage == "empty" && S.mess) || NOTHING, NOTHING = [];
 function litter(c, S, L, px) {
-  for (const id of S.turn.litter) { const s = L.byId[id]; if (!s) continue; const i = Math.floor(Math.abs(s.row * 7 + s.y)) % LITTER.length, img = picture(`litter ${i}|${px}`, () => LITTER[i], [-20, -20, 40, 40], px); if (img) { c.save(); c.translate(s.x - 2, s.y); c.rotate(s.row); put(c, img, [-20, -20, 40, 40]); c.restore(); } }
+  const many = {}; for (const id of leftOf(S)) { const s = L.byId[id]; if (!s) continue; const nth = (many[id] = (many[id] || 0) + 1) - 1, i = Math.floor(Math.abs(s.row * 7 + s.y + nth * 3)) % LITTER.length, img = picture(`litter ${i}|${px}`, () => LITTER[i], [-20, -20, 40, 40], px); if (img) { c.save(); c.translate(s.x - 2 - [0, 22, 8, 30][nth % 4], s.y + [0, 9, -12, -7][nth % 4]); c.rotate(s.row + nth * 2); put(c, img, [-20, -20, 40, 40]); c.restore(); } }
 }
 function truckAt(c, S, L, px, seen) {
   const t = S.turn.truck;
@@ -607,7 +609,10 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   // The still picture, made ready to show this view, or moved along to it
   const prepare = (still, view, px, s, more, slowly = false) => {
     still.now = px;
-    const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (waits() ? Math.floor(t / 400) : "") : "", key = [name, where, px, S.turn && !lod ? S.turn.litter.length + (waits() ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
+    // (in a browser, where pictures come later, it is made again until they are all there. In the app they are there at once: the clock must not be in the
+    // key, or a picture that takes longer than that to make would be begun again for ever)
+    const later = !globalThis.native && waits() ? Math.floor(t / 400) : "";
+    const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + later : "", key = [name, where, px, (S.turn || S.stage == "empty") && !lod ? leftOf(S).length + later : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
     const bare = (c, a, b, ya, yb) => {
       if (!lod) { surroundings(c, L, where, a, b, ya, yb); if (where != "sky" && layer != "upper") shadow(c, L); }
       // the wings, fading away from the aircraft
@@ -617,8 +622,8 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
         c.fillStyle = g; c.beginPath(); c.moveTo(w0, y); c.quadraticCurveTo(w0 + (w1 - w0) * 0.74, y + up * 14, w1, y + up * 60); c.lineTo(w2, y + up * far); c.lineTo(w3, y + up * far); c.lineTo(w4, y); c.closePath(); c.fill();
       }
       c.drawScene(aircraft(name, draws), a, ya, b, yb);
-      if (layer == "hold") stowed(c, S, px, lod);
-      else if (S.turn && !lod && layer == "cabin") litter(c, S, L, px);
+      const had = must; must = true;
+      try { if (layer == "hold") stowed(c, S, px, lod); else if ((S.turn || S.stage == "empty") && !lod && layer == "cabin") litter(c, S, L, px); } finally { must = had; }
     };
     if (still.fit(key, s, view, wide, tall, ...ends, t, bare, slowly)) { still.of = name; still.men = new Map(); still.px = px; still.close = view.k > 0.62; return !slowly; }
     // (more at a time where they are small)

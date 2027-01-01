@@ -4,6 +4,7 @@ import { READY, FORTY, GOODBYE, L_, PLAIN, ROUGH, SAFETY, SERVED, SOON, TEN, TWE
 import { AFTER_ALL, AROUND, AWAY, DOORS, ELSEWHERE, HEAT, WAITS } from "./events.js";
 import { DIMMED } from "./longhaul.js";
 import { FILMS, START } from "./reel.js";
+import { LET_OFF } from "./members.js";
 import { KEEP_SEATED } from "./upsets.js";
 
 // British voices, or American ones with an American airline. The captain never sounds like whoever is in charge of the cabin
@@ -29,7 +30,7 @@ export function lines(S, mins = 0) {
   const kinds = Object.keys(SERVED), shop = S.cfg.service == "budget"; add(false, ...kinds.filter((k) => shop || !/shop|gifts/.test(k)).map((k) => SERVED[k]));
   if (long > 240) add(false, DIMMED);
   if (period(S) && L_(S).screens?.length) add(false, ...FILMS.map(START));
-  add(true, FORTY(S)); add(false, SOON, TWENTY(S), PLAIN.landing); add(true, TEN); add(false, GOODBYE(S), DOORS.disarm, KEEP_SEATED);
+  add(true, FORTY(S)); add(false, SOON, TWENTY(S), PLAIN.landing); add(true, TEN); add(false, GOODBYE(S), DOORS.disarm, KEEP_SEATED, LET_OFF);
   for (const list of Object.values(WAITS)) for (const [, deck, t] of list) for (const p of parts) add(deck, t(p));
   add(false, ...Object.values(HEAT)); for (const why of AROUND.why) add(true, AROUND.says(why));
   // (somewhere else after all: one of the likely airports, or one that is not named)
