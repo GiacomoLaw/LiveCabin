@@ -36,9 +36,11 @@ jobs:
           if ($tags -contains "v$v") { throw "v$v is already released. Raise <Version> in src/App/App.csproj first" }
           "version=$v" >> $env:GITHUB_OUTPUT
       - name: Test the cabin
-        run: node --test tests/web/cabin.test.mjs
+        run: node --test tests/web/cabin.test.mjs tests/web/native.test.mjs
       - name: Test the app
         run: dotnet test tests/Core.Tests
+      - name: Put together what goes inside it
+        run: npm install && node tools/prepare.mjs
       - name: Build
         run: |
           dotnet build src/App -c Release -o out
@@ -52,9 +54,7 @@ jobs:
           $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable" -PassThru
           Start-Sleep 25
           if ($app.HasExited) { throw "It closed by itself, with code $($app.ExitCode)" }
-          $s = (Invoke-WebRequest http://127.0.0.1:48320/state -UseBasicParsing).Content
-          if ($s -notmatch '"link":"on"') { throw "It did not read X-Plane: $s" }
-          if (@(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count -eq 0) { throw "WebView2 did not start" }
+          if (-not (Get-Process -Id $app.Id).MainWindowHandle) { throw "It has no window" }
           Stop-Process $app
       - name: Release it
         env:

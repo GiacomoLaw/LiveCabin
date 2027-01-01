@@ -2,3 +2,4 @@ bin/
 obj/
 out/
 node_modules/
+build/

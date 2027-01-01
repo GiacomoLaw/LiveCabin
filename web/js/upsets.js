@@ -11,13 +11,16 @@ const own = (S, p, k) => { let h = ((S.luck || 1) ^ (k * 0x9e3779b1)) + +p.id.sl
 const near = (S, p, far = 95) => S.people.filter((q) => q != p && seated(q) && Math.abs(q.x - p.x) < far && Math.abs(q.y - p.y) < 105);
 
 // ---------- airsickness ----------
-// about one in sixteen is prone to it, more of the children, and none of the smallest
-export const prone = (S, p) => !(p.child && p.age < 3) && own(S, p, 1) < (p.child && p.age < 13 ? 0.16 : 0.06) + (p.nervous ? 0.04 : 0);
+// In a survey of 923 passengers on 38 airline flights, one in two hundred was sick and about one in twelve felt so (Turner, Griffin and Holland, 2000:
+// https://pubmed.ncbi.nlm.nih.gov/11439716). Here about one in thirty can feel ill at all, and only in rough air that lasts; more of the children, and none of the smallest
+export const prone = (S, p) => !(p.child && p.age < 3) && own(S, p, 1) < (p.child && p.age < 13 ? 0.08 : 0.03) + (p.nervous ? 0.02 : 0);
+// and those who are sick, if it is bad enough: one of them, or two on a large aircraft and now and then on a smaller one
+const sickest = (S) => S.people.filter((p) => prone(S, p)).sort((a, b) => own(S, a, 3) - own(S, b, 3)).slice(0, S.people.length > 220 || own(S, { id: "p0" }, 4) < 0.3 ? 2 : 1);
 const mix = (hex, to, k) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + parseInt(to.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
 const act = (p, k, words, secs) => Object.assign(p, { k, act: words, left: secs, rec: false });
 function queasy(S, p, dt, b) {
   // rough air for some minutes does it, and it takes longer to go again than it took to come
-  if (b > 0.07) p.queasy = Math.min(1.05, (p.queasy || 0) + dt * b * (prone(S, p) ? 0.012 : 0.0009) * (0.5 + own(S, p, 2)) * (p.k == "sleep" ? 0.25 : 1));
+  if (b > 0.07) { if (prone(S, p)) p.queasy = Math.min((p.queasy || 0) > 0.9 && !p.worst && !(p.worst = sickest(S).includes(p)) ? 0.9 : 1.05, (p.queasy || 0) + dt * b * 0.012 * (0.5 + own(S, p, 2)) * (p.k == "sleep" ? 0.25 : 1)); }
   else if (p.queasy) p.queasy = Math.max(0, p.queasy - dt * (UP.includes(S.stage) ? 0.0013 : 0.006));
   if (!p.ill && p.queasy > 0.45 && p.k != "sleep") {
     p.ill = 1; p.well = p.skin; p.skin = mix(p.skin, "#c9d6b4", 0.42); p.on = null; p.fetch = 0;

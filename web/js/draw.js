@@ -39,6 +39,8 @@ function tidy() {
   }
 }
 let arrived = 0;
+// whether some pictures are still being made
+const waits = () => making || queue.length || globalThis.native?.short || globalThis.native?.was;
 let made = 0, lately = 0, swept = 0, making = 0, clock = 0;
 const queue = [];
 // a picture by its name; null until it is ready. svg() gives it, box is [x, y, wide, high] and px how fine it is
@@ -46,8 +48,12 @@ function picture(key, svg, box, px, first = false) {
   const had = kept.get(key);
   if (had) { had.used = ++clock; had.at = performance.now(); return had.img; }
   tidy();
+  // (in the app it is made there and then, natively; a great many at once over a few frames)
+  const host = globalThis.native;
+  if (host && !first && host.left-- <= 0) { arrived++; host.short = true; return null; }
   const slot = { px, img: null, at: performance.now(), size: 0, used: ++clock, box, big: first };
   kept.set(key, slot);
+  if (host) { slot.img = host.picture(svg(), box, px, first); arrived++; if (!first) held += slot.size = slot.img.width * slot.img.height * 4; return slot.img; }
   const job = { key, slot, svg, box, px, first };
   first ? queue.unshift(job) : queue.push(job);
   // (those asked for in the same frame are made together)
@@ -510,7 +516,12 @@ function looks(S, L, still, t, px, close, seen, s, picked) {
   if (runs || picked) out.push(Math.floor(t / 50));
   return out.join();
 }
-const stills = new WeakMap(), AROUND = [64, 44, 66, 44], WIDE = [122, 84, 66, 84];
+// everything there was on the graphics card is gone: it is all made again
+// (what is on the window has been lost, and nothing else: it is put there again)
+export const again = () => { for (const s of shown) s.look = null; };
+export function forget() { kept.clear(); held = 0; stills = new WeakMap(); shown.clear(); for (const k in glows) delete glows[k]; for (const k in clouds) delete clouds[k]; for (const L of Object.values(layouts_)) { L.inside = L.outside = L.above = null; } }
+const layouts_ = {};
+let stills = new WeakMap(); const AROUND = [64, 44, 66, 44], WIDE = [122, 84, 66, 84];
 // the dark in the cabin, which stops at its walls; warmer as it comes up in the morning. Gives how dark it is
 function dark(c, S, L) {
   const night = S.dim > 0.015 ? S.dim : 0;
@@ -536,6 +547,7 @@ function nightfall(c, S, L, g, lod, seen) {
 const windowsOf = (L) => (L.windows ||= (L.built ? windowsBuilt : L.suites ? windows777 : !L.kin ? windows747 : windows320)(L));
 export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin", calm = false } = {}) {
   era = period(S);
+  layouts_[S.cfg.layout + S.cfg.smoking] = L_(S);
   const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), px = fine(view.k, dpr), s = view.k * dpr;
   tidy();
   let still = stills.get(canvas); if (!still) { stills.set(canvas, (still = new Still(lod ? "#0e141d" : "#19212e"))); shown.add(still); }
@@ -546,7 +558,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   // Close up only the part of the aircraft around the view is made, as the still picture has no more than that either
   const hw = wide / 2 / s, tight = level >= 1.4 && LEN > 3 * hw && !whole(s, tall, L.bounds.x0 - 40, L.bounds.x1 + 40), cut = tight ? [Math.max(VIEW[0], Math.floor((view.x - hw * 2.1) / 400) * 400), Math.min(VIEW[0] + VIEW[2], Math.ceil((view.x + hw * 2.1) / 400) * 400)] : null, BOX = cut ? [cut[0], VIEW[1], cut[1] - cut[0], VIEW[3]] : VIEW, sceneOf = (x) => `scene ${name} ${x}${cut && x == level ? ` ${cut}` : ""}`;
   still.now = px;
-  const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (making || queue.length ? Math.floor(t / 400) : "") : "", keyOf = (at) => [name, at, S.turn && !lod ? S.turn.litter.length + (making ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
+  const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (waits() ? Math.floor(t / 400) : "") : "", keyOf = (at) => [name, at, S.turn && !lod ? S.turn.litter.length + (waits() ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
   // The aircraft itself is only wanted while the still picture is made: once that has all of it, it is let go of
   const key = keyOf(level), done = still.key == key && !still.stale(key, s, view, wide, tall, ...ends, t), edge = !still.all && (view.x - hw * 1.5 < still.x0 && still.x0 > ends[0] || view.x + hw * 1.5 > still.x1 && still.x1 < ends[1]);
   let at = level, back = done && !edge ? null : picture(sceneOf(level), draws, BOX, level, true), from = BOX;

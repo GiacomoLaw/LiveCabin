@@ -746,14 +746,15 @@ test("pushed back, they are on their way: no longer waiting, and the safety demo
   assert.equal(T.stage, "ready"); assert.ok(T.people.every((p) => ["seat", "gone"].includes(p.st)));
 });
 
-test("long rough air makes some ill and a few of them sick, and they get over it; smooth air does not", () => {
-  const fly = (rough) => {
-    const S = create({ seed: 12, pax: 160, layout: "a320", dep: "EGLL", to: "Rome" }, 0); let most = 0; press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 150));
+test("long rough air makes a few ill and one or two of them sick, and they get over it; smooth air does not", () => {
+  const fly = (rough, seed) => {
+    const S = create({ seed, pax: 160, layout: "a320", dep: "EGLL", to: "Rome" }, 0); let most = 0; press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 150));
     for (let m = 0; m < 240 && S.stage != "empty"; m += 1 / 30) { const e = demoAt(m, 150); step(S, 2, { ...e, bump: m > 60 && m < 60 + rough ? 0.24 : 0.01 }); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); most = Math.max(most, S.people.filter((p) => p.ill).length); }
     assert.equal(S.stage, "empty"); assert.ok(!S.people.some((p) => p.ill || p.well)); return [most, S.tally.sick || 0];
   };
-  const calm = fly(0), long = fly(12); console.log("ill in smooth air", calm, "after 12 rough minutes", long);
-  assert.deepEqual(calm, [0, 0]); assert.ok(long[0] >= 5 && long[0] < 40 && long[1] >= 1 && long[1] < 14);
+  const calm = fly(0, 12), long = fly(12, 12), awful = [1, 2, 3, 4, 5, 6].map((seed) => fly(30, seed)); console.log("ill in smooth air", calm, "after 12 rough minutes", long, "after 30", awful.join(" | "));
+  // (one in two hundred of those on board, in the survey that upsets.js names: one or two of them, however bad it is)
+  assert.deepEqual(calm, [0, 0]); for (const [ill, sick] of [long, ...awful]) assert.ok(ill < 14 && sick <= 2, `${ill} ${sick}`); assert.ok(awful.some((x) => x[1]) && awful.reduce((a, x) => a + x[0], 0) >= 8);
 });
 
 test("somebody who drinks too much is told so, then refused, and it ends; never where no alcohol is loaded", () => {

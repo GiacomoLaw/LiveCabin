@@ -1334,7 +1334,8 @@ function tick(S, dt, env) {
   for (const c of S.crew) ops(S, c, dt);
   if (slow) diaries(S);
   // the cabin lights: down for takeoff and landing in the dark, and low through the night
-  S.lights = !S.dark ? "Bright" : ["taxi", "takeoff", "approach", "taxiin"].includes(S.stage) || S.low ? "Dimmed" : S.stage == "ready" && S.close?.st == "done" ? "Soft" : S.stage == "cruise" && !S.svc ? "Low" : S.stage == "climb" || S.stage == "descent" ? "Soft" : "Bright";
+  // (looked at with the night, which has the last word)
+  if (slow || !S.lights) S.lights = !S.dark ? "Bright" : ["taxi", "takeoff", "approach", "taxiin"].includes(S.stage) || S.low ? "Dimmed" : S.stage == "ready" && S.close?.st == "done" ? "Soft" : S.stage == "cruise" && !S.svc ? "Low" : S.stage == "climb" || S.stage == "descent" ? "Soft" : "Bright";
   if (slow) nightStep(S, slow, env);
 }
 

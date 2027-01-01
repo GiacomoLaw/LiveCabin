@@ -107,7 +107,7 @@ To publish a version: raise `<Version>` in `src/App/App.csproj`, then on GitHub 
 ## What it needs
 
 - X-Plane 12.1.1 or later, with its Web API on, as it is by default (Settings, Network: not "Disable Incoming Traffic").
-- Windows 10 or 11, 64-bit. The window uses Microsoft's WebView2 Runtime, part of Windows 11 and most of Windows 10. Without it, the cabin opens in your browser.
+- Windows 10 or 11, 64-bit. Nothing else: since version 2 there is no browser in it, and the window is drawn with Direct2D, which is part of Windows.
 
 The seatbelt sign is read from `AirbusFBW/SeatBeltSignsOn` (ToLiss) where the aircraft has it, or else `sim/cockpit2/switches/fasten_seat_belts`. **The ToLiss name has not been tried with the real aircraft yet.** Without either, the sign goes by altitude.
 
@@ -117,6 +117,7 @@ It is made to leave X-Plane's frame rate alone:
 
 - It is below X-Plane in priority for the processor and for the graphics card, so X-Plane always goes first, and at the very bottom while minimised.
 - It runs in Windows' efficiency mode, which on a processor with two kinds of core leaves the fast ones to X-Plane.
+- It is one small program. Versions before 2 were a page in Edge's WebView2, which ran half a dozen programs of its own.
 - The cabin is kept as a finished picture and only who or what changes is drawn again, by the graphics card, as X-Plane is mostly held up by the processor.
 - It draws as smoothly as it can for a small share of one processor core, and leaves out every frame that would look the same as the one before. While X-Plane or anything else is in front it draws about 15 times a second (30 with **Smooth** on), at the lowest priority Windows has, and while minimised or fully covered not at all.
 - The fullest cabin, 514 seats, costs no more than the A320. Beside a program that works as hard as it can on the same two cores, as a simulator does, that program made as many frames with the window open as without it.
@@ -125,18 +126,20 @@ It is made to leave X-Plane's frame rate alone:
 
 ## How it works
 
-- `web/`: the page. `js/cabin.js` is everything that happens in the cabin and `js/hold.js` in the hold, both plain data moved on by `step`; `js/layout.js` the seats, galleys and doors; `js/people.js` who is on board and `js/personality.js` what they are like, what they say they are doing and the small things that happen between them; `js/feed.js` the readings and the demo flight; `js/app.js` the window's controls.
-- The drawing: `js/scene.js` is the aircraft itself and `js/draw.js` everyone and everything that moves, each made into a picture once and kept. `js/art.js` holds the figures and shading, taken from PilotCentre by `tools/build-art.mjs`.
-- `src/Core`: reads X-Plane's Web API every two seconds (`XPlane.cs`, from Deuterium Sim Link), works out the phase, the touchdown and the turbulence (`Tracker.cs`), and serves the page to this PC only (`Server.cs`).
-- `src/App`: the window, on .NET Framework 4.8 with WebView2. The page and the WebView2 files are inside the one `.exe`.
-- It asks the internet for your SimBrief plan, when you press the button, for whether there is a new version, and, the first time **Sound** is on, for the natural voice: `js/voice.js` runs Kokoro, a small neural voice, on your PC (about 90 MB from Hugging Face, and the engine that runs it from jsDelivr, kept after that). The flight open is kept on the PC and carries on when the window is opened again.
+- `web/js`: the cabin. `cabin.js` is everything that happens in it and `hold.js` in the hold, both plain data moved on by `step`; `layout.js` the seats, galleys and doors; `people.js` who is on board and `personality.js` what they are like, what they say they are doing and the small things that happen between them; `feed.js` the readings and the demo flight.
+- The drawing: `scene.js` is the aircraft itself and `draw.js` everyone and everything that moves, each made into a picture once and kept. `art.js` holds the figures and shading, taken from PilotCentre by `tools/build-art.mjs`.
+- `web/js/native`: what joins that to the window. `app.js` is the window's logic, and describes each part of it in lines and buttons; `canvas.js` stands in for a browser's canvas, and writes what is drawn into one list of numbers; `host.js` is the little else that a browser would give.
+- `src/Native`: `Engine.cs` runs the cabin with V8, in the app's own process; `Painter.cs` draws the list with the graphics card; `Svg.cs` makes the pictures, which are SVG; `Direct2D.cs` is the little of Direct2D they use.
+- `src/Core`: reads X-Plane's Web API every two seconds (`XPlane.cs`, from Deuterium Sim Link), and works out the phase, the touchdown and the turbulence (`Tracker.cs`).
+- `src/App`: the window and its controls, on .NET Framework 4.8. Everything is inside the one `.exe`; the engine is put in the app's folder the first time.
+- It asks the internet for your SimBrief plan, when you press the button, and for whether there is a new version. The flight open is kept on the PC and carries on when the window is opened again.
 
 To add an airline's layout of the A320: add it to `LAYOUTS` in `layout.js`. `events.js` has the late passengers, doors, delays, weather, go-arounds and diversions. To add an aircraft: describe its body and its cabin, part by part, in `fleet.js`, which works out the seats, aisles, crew posts and trolleys; `scenefleet.js` draws any of them. The A320, 747 and BA 777s are done by hand instead: give `layout.js` its rows, toilets, doors, crew posts and crew seats, `scene.js` its drawing, and `hold.js` its compartments. Some positions in `cabin.js` are still the A320's own and need to move to the layout first.
 
 ## Developing
 
-- `node --test tests/web/cabin.test.mjs` flies whole flights; `dotnet test tests/Core.Tests` tests the rest.
-- `dotnet build src/App -c Release -o out` builds `LiveCabin.exe`. GitHub does the same (Actions, Build, Run workflow) and opens it on Windows; the `.exe` is under Artifacts on the run's page.
+- `npm test` flies whole flights, in the cabin and through the app's own drawing; `dotnet test tests/Core.Tests` tests the rest.
+- `npm install && node tools/prepare.mjs` puts together what goes inside the app, and `dotnet build src/App -c Release -o out` then builds `LiveCabin.exe`. GitHub does the same (Actions, Build, Run workflow) and opens it on Windows; the `.exe` is under Artifacts on the run's page.
 - `node tools/fake-xplane.mjs fly` stands in for X-Plane.
 
 The typeface is Archivo, under the SIL Open Font License (`web/fonts/OFL.txt`). What else is inside it is in [web/third-party.txt](web/third-party.txt).
@@ -147,11 +150,11 @@ For flight simulation only. Not connected with or endorsed by British Airways, A
 
 Each has habits of their own, stays with a film or a book for as long as people do, looks up now and then, and goes back to it after a meal or a trip to the toilet. They sleep by the clock where the aircraft is. How often they get up is set against a [study of 1,540 passengers on ten flights](https://pmc.ncbi.nlm.nih.gov/articles/PMC5889623): on four hours in the air about two in five never leave their seat, and those by the window get up least. A test holds it to that.
 
-Rough air that goes on makes a few people queasy: about one in sixteen is prone to it, and more of the children. They go pale, ask for a bag, and after a long spell some are sick. It takes a while to pass once the air is smooth. On about one flight in seven with a bar somebody has too much to drink: the crew ask them to be quieter, then refuse them more, and most fall asleep. A few get a written warning, and now and then the police meet the aircraft. How often all this happens is a guess, and more often than in real life.
+Rough air that goes on makes a few people queasy: about one in thirty is prone to it, and more of the children. They go pale and ask for a bag, and if it is bad enough one or two of all on board are sick: in a [survey of 923 passengers on 38 airline flights](https://pubmed.ncbi.nlm.nih.gov/11439716) it was one in two hundred. It takes a while to pass once the air is smooth. On about one flight in seven with a bar somebody has too much to drink: the crew ask them to be quieter, then refuse them more, and most fall asleep. A few get a written warning, and now and then the police meet the aircraft. How often all this happens is a guess, and more often than in real life.
 
 ## Sound
 
-**Sound** reads the announcements aloud after a chime. **Natural voice** is a neural voice made on your PC, one for whoever is in charge of the cabin and another for the captain; off, Windows' own voice reads. Each sentence is made once, ahead of time and on one processor core at most, and kept. With nothing to do the voice is closed, and gives its memory back.
+**Sound** reads the announcements aloud with the voices Windows has: a British one where there is one, a woman's or a man's for whoever is in charge of the cabin, and another for the captain. More can be added in Windows' settings, under Time and language, Speech. (The neural voice of versions 1.7 and 1.8 needed the browser, and is not in version 2.)
 
 ## Long flights
 

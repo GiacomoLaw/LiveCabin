@@ -154,38 +154,6 @@ public class Tests
         Assert.True(t.Bump > 0.25);
     }
 
-    [Fact]
-    public async Task ServesOnlyThisPcAndOnlyItsOwnFiles()
-    {
-        using (var old = Server.At(48329, p => p == "old.html" ? Encoding.UTF8.GetBytes("old") : null))
-        {
-            Assert.True(old.Reply("GET /old.html HTTP/1.1\r\nHost: 127.0.0.1:48329").Item1.StartsWith("200"));
-            Assert.True(old.Reply("GET /index.html HTTP/1.1\r\nHost: 127.0.0.1:48329").Item1.StartsWith("404"));
-            Assert.True(Server.At(48329, p => null) == null);
-        }
-        using var s = new Server(p => p == "index.html" ? Encoding.UTF8.GetBytes("<p>cabin</p>") : null, () => "{\"link\":\"off\"}");
-        using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
-        Assert.Equal("<p>cabin</p>", await http.GetStringAsync(s.Url));
-        Assert.Contains("off", await http.GetStringAsync(s.Url + "state"));
-        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync(s.Url + "secret.txt")).StatusCode);
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await http.PostAsync(s.Url, new StringContent(""))).StatusCode);
-        var other = new HttpRequestMessage(HttpMethod.Get, s.Url + "state");
-        other.Headers.Host = "evil.example";
-        Assert.Equal(HttpStatusCode.Forbidden, (await http.SendAsync(other)).StatusCode);
-    }
-
-    [Fact]
-    public async Task OpenedAgainAtOnceItHasTheSamePort()
-    {
-        for (int i = 0; i < 3; i++)
-        {
-            using var s = new Server(p => null, () => "{}");
-            Assert.Equal(Server.FirstPort, s.Port);
-            using var http = new HttpClient(new HttpClientHandler { UseProxy = false });
-            await http.GetStringAsync(s.Url + "state");
-        }
-    }
-
     // GitHub stood in for, with the file at another address
     sealed class FakeGitHub : HttpMessageHandler
     {

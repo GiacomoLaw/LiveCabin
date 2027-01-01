@@ -1,9 +1,0 @@
-<!doctype html>
-<meta charset="utf-8" />
-<title>Live Cabin</title>
-<script>
-  // Hands the flight an older version left at this address to the page at the usual one, and to no other
-  let kept = null;
-  try { kept = localStorage.getItem("livecabin"); } catch {}
-  if (/^\?48\d{3}$/.test(location.search)) parent.postMessage(kept || "null", "http://127.0.0.1:" + location.search.slice(1));
-</script>

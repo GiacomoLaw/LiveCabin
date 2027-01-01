@@ -17,9 +17,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 8.0.x }
       - name: Test the cabin
-        run: node --test tests/web/cabin.test.mjs
+        run: node --test tests/web/cabin.test.mjs tests/web/native.test.mjs
       - name: Test the app
         run: dotnet test tests/Core.Tests
+      - name: Put together what goes inside it
+        run: npm install && node tools/prepare.mjs
       - name: Build
         run: dotnet build src/App -c Release -o out
       - name: Open it, the .exe by itself as it is given out
@@ -37,10 +39,7 @@ jobs:
           [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
           $i.Save("$pwd/shot/window.png")
           if ($app.HasExited) { throw "It closed by itself, with code $($app.ExitCode)" }
-          $s = (Invoke-WebRequest http://127.0.0.1:48320/state -UseBasicParsing).Content
-          Write-Host $s
-          if ($s -notmatch '"link":"on"') { throw "It did not read X-Plane" }
-          if (@(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count -eq 0) { throw "WebView2 did not start" }
+          if (-not (Get-Process -Id $app.Id).MainWindowHandle) { throw "It has no window" }
           Stop-Process $app
       - uses: actions/upload-artifact@v4
         if: always()

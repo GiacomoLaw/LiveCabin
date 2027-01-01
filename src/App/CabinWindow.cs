@@ -1,163 +1,200 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using LiveCabin.Core;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
+using LiveCabin.Native;
 
 namespace LiveCabin
 {
-    // The window: small, above X-Plane if wanted, and where it was left
+    // The window: small, above X-Plane if wanted, and where it was left. The cabin itself is worked out by web/js, run by Engine, and drawn by Painter
     sealed class CabinWindow : Form
     {
-        readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(14, 20, 29) };
-        readonly Updates updates = new Updates();
-        Release found;
-        bool busy;
-        readonly string url, place = Path.Combine(Program.Folder, "window.txt");
+        [DllImport("user32.dll")] static extern uint MsgWaitForMultipleObjects(uint n, IntPtr h, bool all, uint ms, uint mask);
+        readonly Engine js; readonly Painter painter; readonly unsafe float* list; readonly Link link; readonly Updates updates = new Updates(); readonly Voice voice = new Voice(); Release found; bool busy;
+        readonly Stopwatch clock = Stopwatch.StartNew(); readonly string place = Path.Combine(Program.Folder, "window.txt"), prefs = Path.Combine(Program.Folder, "settings.json");
+        readonly Bar head = new Bar(), update = new Bar(Look.Card), act = new Bar(), tools = new Bar(); readonly Sheet edge = new Sheet { BackColor = Look.Line }, edge2 = new Sheet { BackColor = Look.Line }; readonly Bar reviewBar = new Bar(); readonly Lines review = new Lines(), who = new Lines { BackColor = Look.Card }, log = new Lines(); readonly Btn unpick = new Btn("unpick", "×"); readonly Facts facts = new Facts(); readonly Scene scene = new Scene(); readonly Found finds = new Found(); readonly SetupPage setup; readonly NextForm next;
+        string page = ""; bool front, away, repaint = true, turning; double due, ticked, looked, stated, tidied; static readonly CultureInfo I = CultureInfo.InvariantCulture; static readonly HttpClient web = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 
-        public CabinWindow(string url)
+        public unsafe CabinWindow(Link link)
         {
-            this.url = url;
-            Text = "Live Cabin";
-            BackColor = Color.FromArgb(14, 20, 29);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            MinimumSize = new Size(380, 240);
-            ClientSize = new Size(900, 560);
-            StartPosition = FormStartPosition.CenterScreen;
-            using (var icon = Assembly.GetExecutingAssembly().GetManifestResourceStream("livecabin.ico"))
-                if (icon != null) Icon = new Icon(icon);
-            Controls.Add(web);
-            Restore();
-            Load += async (_, __) =>
-            {
-                try
+            this.link = link; Text = "Live Cabin"; BackColor = Look.Back; ForeColor = Look.Fore; AutoScaleMode = AutoScaleMode.None; KeyPreview = true; Look.Scale = Look.Dpi(Handle); Look.Dark(Handle);
+            MinimumSize = new Size(Look.S(400), Look.S(300)); ClientSize = new Size(Look.S(1010), Look.S(660)); var wa = Screen.FromHandle(Handle).WorkingArea; StartPosition = FormStartPosition.Manual; Location = new Point(wa.X + Math.Max(0, (wa.Width - Width) / 2), wa.Y + Math.Max(0, (wa.Height - Height) / 2));
+            using (var icon = Program.Open("livecabin.ico")) if (icon != null) Icon = new Icon(icon);
+            js = new Engine(Program.EngineFile()); js.String(Program.Text("app.js") + ";0"); list = js.Buffer("app.buffer()", out _); painter = new Painter(scene.Handle, js.String("app.styles()"), js.String("app.defs()"));
+            setup = new SetupPage(finds, Press, Set, k => Made.List(Json.Parse(js.String("app.found(" + Engine.Quote(k) + ")")))); next = new NextForm(finds, Press, Set, k => Made.List(Json.Parse(js.String("app.found(" + Engine.Quote(k) + ")"))));
+            foreach (var c in new Control[] { finds, head, update, setup, reviewBar, review, next, act, scene, tools, facts, edge, edge2, unpick, who, log }) Controls.Add(c);
+            foreach (var b in new[] { head, update, act, tools, reviewBar }) b.Press = Press; who.Press = log.Press = Press; unpick.Click += (_, __) => Press("unpick");
+            reviewBar.Start().Say("How the flight went", Look.Fore, true, true, 15).Buttons(new List<object> { new List<object> { "reviewed", "Close", "p" } }).Done();
+            Mouse(); scene.Uncovered = () => repaint = true;
+            Restore(); string Read(string f) { try { return Engine.Quote(File.ReadAllText(f)); } catch (Exception) { return "null"; } }
+            var old = File.Exists(prefs) ? null : Program.OldSettings(); js.String($"app.start({T},{(old == null ? Read(prefs) : Engine.Quote(old))},{Read(Program.Flight)});''"); Told("idle"); Take();
+            Activated += (_, __) => Seen(); Deactivate += (_, __) => Seen(); Resize += (_, __) => { Seen(); Lay(); }; FormClosing += (_, __) => { Keep(); try { js.String("app.S&&app.press(" + T + ",'keep')"); Take(); } catch (Exception) { } };
+            // (while the window is dragged or a menu is open, Windows runs things itself: this goes on all the same)
+            var also = new Timer { Interval = 40 }; also.Tick += (_, __) => Turn(); also.Start(); Lay(); _ = Check(false);
+        }
+        string T => clock.Elapsed.TotalMilliseconds.ToString("0.00", I);
+        protected override void Dispose(bool all) { if (all) { painter?.Dispose(); voice.Dispose(); } base.Dispose(all); }
+
+        // ---------- what is pressed, and what comes of it ----------
+        void Press(string k) { if (k == "about") { About(); return; } js.String($"app.press({T},{Engine.Quote(k)});''"); due = 0; Take(); }
+        void Set(string k, string v) { js.String($"app.set({Engine.Quote(k)},{Engine.Quote(v)});''"); Take(); }
+        void Take()
+        {
+            var s = js.String("app.take()"); if (string.IsNullOrEmpty(s)) return; var all = Json.Parse(s); foreach (var m in Made.List(Made.Of(all, "messages"))) Message(Made.At(m, 0), Made.At(m, 1)); var ui = Made.Of(all, "ui") as Dictionary<string, object>; if (ui == null || ui.Count == 0) return; bool lay = false;
+            foreach (var p in ui)
+                switch (p.Key)
                 {
-                    var options = new CoreWebView2EnvironmentOptions(Performance.Browser);
-                    var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "WebView2"), options);
-                    await web.EnsureCoreWebView2Async(env);
-                    Performance.Watch(env);
-                    var s = web.CoreWebView2.Settings;
-                    s.AreDefaultContextMenusEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = false;
-                    web.CoreWebView2.WebMessageReceived += (___, e) =>
-                    {
-                        if (!e.Source.StartsWith(url, StringComparison.Ordinal)) return;
-                        var m = e.TryGetWebMessageAsString();
-                        if (m.StartsWith("keep:", StringComparison.Ordinal)) Program.KeepFlight(m.Substring(5));
-                        else if (m == "ontop") TopMost = true;
-                        else if (m == "notontop") TopMost = false;
-                        else if (m == "hello") { Tell("idle"); seen = null; Seen(); }
-                        else if (m == "check" || m == "look") _ = Check(m == "check");
-                        else if (m == "install") _ = Install();
-                    };
-                    // only its own page is shown in it
-                    web.CoreWebView2.NavigationStarting += (___, e) => e.Cancel = !e.Uri.StartsWith(url, StringComparison.Ordinal);
-                    web.CoreWebView2.NewWindowRequested += (___, e) => e.Handled = true;
-                    web.CoreWebView2.Navigate(url);
+                    case "page": page = Made.Str(p.Value); lay = true; repaint = true; break;
+                    case "head": { var l = Made.Of(p.Value, "link"); head.Start().Say(Made.Text(p.Value, "name"), Look.Fore, true, false, 15).Say(Made.Text(p.Value, "stage"), Look.Amber, true).Dot(Made.At(l, 0) == "on" ? Look.Good : Look.Amber).Say(Made.At(l, 1), Look.Mute).Say("", null, false, true).Buttons(Made.Of(p.Value, "buttons")).Done(); lay = true; break; }
+                    case "update": update.Start(); if (p.Value != null) update.Say(Made.Text(p.Value, "words"), Look.Fore, false, true).Buttons(Made.Of(p.Value, "buttons")); update.Done(); lay = true; break;
+                    case "act": act.Start().Buttons(Made.Of(p.Value, "left")).Say(Made.Text(p.Value, "note"), Look.Fore, false, true).Buttons(Made.Of(p.Value, "buttons")).Done(); lay = true; break;
+                    case "tools": tools.Start().Buttons(p.Value).Done(); lay = true; break;
+                    case "facts": facts.Set(p.Value); lay = true; break;
+                    case "who": { bool was = picked; picked = p.Value != null; who.Set(p.Value, false); lay |= was != picked; break; }
+                    case "log": log.Set(p.Value); break;
+                    case "next": hasNext = p.Value != null; if (hasNext) next.Set(p.Value); lay = true; break;
+                    case "setup": if (p.Value != null) setup.Set(p.Value); break;
+                    case "review": if (p.Value != null) review.Review(p.Value); break;
                 }
-                catch (Exception e)
-                {
-                    // no WebView2 on this PC: the browser shows the page just as well, for as long as this window is open
-                    web.Visible = false;
-                    Controls.Add(new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(236, 231, 220), Padding = new Padding(20), Text = "Live Cabin has opened in your browser, because Microsoft's WebView2 Runtime could not be started here. Keep this window open while you use it.\n\nInstall the WebView2 Runtime from Microsoft to see the cabin in this window.\n\n" + e.Message });
-                    try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { }
-                }
-            };
-            // minimised, nothing is drawn
-            Resize += (_, __) =>
+            if (lay) Lay();
+        }
+        bool picked, hasNext;
+        void Message(string k, string v)
+        {
+            switch (k)
             {
-                bool away = WindowState == FormWindowState.Minimized;
-                Performance.Away(away);
-                // (WebView2 gives back what memory it can)
-                try { if (web.CoreWebView2 != null) web.CoreWebView2.MemoryUsageTargetLevel = away ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal; } catch (Exception) { }
-                Seen();
-            };
-            // with another program in front it draws half as often, and not at all while that one covers it
-            Activated += (_, __) => Seen();
-            Deactivate += (_, __) => Seen();
-            looks.Tick += (_, __) => Seen();
-            looks.Start();
-            FormClosing += (_, __) => Keep();
+                case "prefs": Write(prefs, v); break;
+                case "keep": Program.KeepFlight(v); break;
+                case "ontop": TopMost = v == "1"; break;
+                case "speak": { var p = v.Split(new[] { '\n' }, 3); voice.Say(p[2], p[1], double.Parse(p[0], I)); break; }
+                case "hush": voice.Hush(); break;
+                case "check": _ = Check(true); break;
+                case "install": _ = Install(); break;
+                case "ask": { var p = v.Split(new[] { '\n' }, 3); _ = Answer(p[0], p[1], p[2]); break; }
+            }
+        }
+        static void Write(string f, string s) { try { Directory.CreateDirectory(Program.Folder); File.WriteAllText(f + ".new", s); if (File.Exists(f)) File.Replace(f + ".new", f, null); else File.Move(f + ".new", f); } catch (Exception) { } }
+        async Task Answer(string id, string what, string arg)
+        {
+            string a = null;
+            try { if (what == "airports") { await Task.Yield(); a = Program.Text("airports.json"); } else if (what == "frame") a = await link.Frame(arg == "quiet"); else if (what == "simbrief") a = await web.GetStringAsync("https://www.simbrief.com/api/xml.fetcher.php?" + arg + "&json=1"); } catch (Exception) { }
+            if (IsDisposed) return; js.String($"app.answer({id},{(a == null ? "null" : Engine.Quote(a))});''"); due = 0; Take();
         }
 
-        readonly Timer looks = new Timer { Interval = 500 };
-        string seen;
+        // ---------- the drawing ----------
+        int High => scene.Height - StripHigh; int StripHigh => Math.Min(Look.S(46), scene.Height / 4);
+        // One look at whether it is time for something; gives how long there is until the next, in milliseconds
+        public unsafe uint Turn()
+        {
+            if (turning || IsDisposed) return 20; turning = true;
+            try
+            {
+                double t = clock.Elapsed.TotalMilliseconds; if (t - looked > 500) { looked = t; Seen(); } if (t - stated > 1000) { stated = t; js.String($"app.state({T},{Engine.Quote(link.ToJson(DateTime.UtcNow))});''"); }
+                bool shown = page == "flight" && !away && scene.Width > 8 && High > 8;
+                if (shown && t >= due)
+                {
+                    painter.Size(scene.Width, scene.Height, StripHigh); if (painter.Lost) { js.String($"app.lost({T});''"); painter.Ready(); repaint = false; } else if (repaint) { js.String("app.again();''"); repaint = false; }
+                    double wait = js.Number($"app.frame({T},{scene.Width},{High},{StripHigh},{Look.Scale.ToString(I)})");
+                    if (wait > 0) { List<object> words = list[1] > 0 ? Made.List(Json.Parse(js.String("app.strings()"))) : null; painter.Draw(list, i => (string)words[i]); frames++; } due = t + Math.Abs(wait);
+                }
+                if (t - ticked > (front || !shown ? 500 : 1000)) { ticked = t; js.String($"app.tick({T},{(shown ? "false" : "true")});''"); Take(); if (t - tidied > 120000) { tidied = t; js.Tidy(); } }
+                double left = Math.Min(shown ? due : double.MaxValue, ticked + 500) - clock.Elapsed.TotalMilliseconds; return (uint)Math.Max(1, Math.Min(500, left));
+            }
+            finally { turning = false; }
+        }
+        // (for finding out what it takes: a line every five seconds)
+        public void Watch() { var w = new Timer { Interval = 5000 }; w.Tick += (_, __) => { using (var p = Process.GetCurrentProcess()) Console.WriteLine($"{T} private {p.PrivateMemorySize64 / 1048576} set {p.WorkingSet64 / 1048576} net {GC.GetTotalMemory(false) / 1048576} cpu {p.TotalProcessorTime.TotalSeconds:0.0} frames {frames} | {painter.Held} | {js.Heap()} {js.String("app.memory()")}"); }; w.Start(); }
+        int frames;
+        public void Run() { Show(); while (Created) { Application.DoEvents(); if (!Created) break; uint ms = Turn(); MsgWaitForMultipleObjects(0, IntPtr.Zero, false, ms, 0x1cff); } }
 
-        // tells the page, when it changes, whether this window is the one in front and whether any of it can be seen
+        void Mouse()
+        {
+            Point from = default; double moved = 0; bool held = false, inStrip = false; string N(double v) => v.ToString("0.##", I); double D(double v) => v / Look.Scale;
+            scene.MouseDown += (_, e) => { scene.Focus(); if (e.Button != MouseButtons.Left) return; from = e.Location; moved = 0; held = true; inStrip = e.Y < StripHigh; if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; } };
+            scene.MouseMove += (_, e) => { if (!held) return; if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; return; } moved += Math.Abs(e.X - from.X) + Math.Abs(e.Y - from.Y); if (moved > 5) { js.String($"app.drag({T},{N(D(e.X - from.X))},{N(D(e.Y - from.Y))});''"); due = 0; } from = e.Location; };
+            scene.MouseUp += (_, e) => { if (!held) return; held = false; if (!inStrip && moved <= 5) { js.String($"app.pick({T},{N(D(e.X))},{N(D(e.Y - StripHigh))});''"); due = 0; } Take(); };
+            scene.MouseWheel += (_, e) => { js.String($"app.zoom({T},{Math.Exp(e.Delta * .0014).ToString("0.####", I)},{N(D(e.X))},{N(D(Math.Max(0, e.Y - StripHigh)))});''"); due = 0; };
+            scene.KeyDown += (_, e) => { int x = e.KeyCode == Keys.Left ? 1 : e.KeyCode == Keys.Right ? -1 : 0, y = e.KeyCode == Keys.Up ? 1 : e.KeyCode == Keys.Down ? -1 : 0; if (x != 0 || y != 0) js.String($"app.drag({T},{x * 90},{y * 60});''"); else if (e.KeyCode == Keys.Oemplus || e.KeyCode == Keys.Add) Press("in"); else if (e.KeyCode == Keys.OemMinus || e.KeyCode == Keys.Subtract) Press("out"); else return; e.Handled = true; due = 0; Take(); };
+            scene.Resize += (_, __) => { repaint = true; due = 0; };
+        }
+
+        // ---------- where everything goes ----------
+        void Lay()
+        {
+            if (WindowState == FormWindowState.Minimized || setup == null) return; int w = ClientSize.Width, h = ClientSize.Height, y = 0; void At(Control c, int x, int top, int wide, int high, bool on = true) { on &= wide > 0 && high > 0; if (on) c.SetBounds(x, top, wide, high); c.Visible = on; }
+            int hh = head.Place(w); At(head, 0, 0, w, hh); y += hh; int uh = update.Place(w); At(update, 0, y, w, uh, uh > 0); y += uh; At(edge, 0, y, w, 1); y++; bool flight = page == "flight", over = page == "review";
+            At(setup, 0, y, w, h - y, page == "setup"); int rh = reviewBar.Place(w); At(reviewBar, 0, y, w, rh, over); At(review, 0, y + rh, w, h - y - rh, over);
+            int nh = flight && hasNext ? next.Place(w, false) : 0; At(next, 0, y, w, nh, nh > 0); int top = y + nh, ah = act.Place(w); At(act, 0, top, w, ah, flight); top += ah; int th = tools.Place(w), fh = facts.Place(w), below = Math.Max(Look.S(70), Math.Min(Look.S(picked ? 260 : 170), (int)((h - top) * (picked ? .42 : .26)))), low = h - below;
+            At(log, picked ? Look.S(340) : 0, low, w - (picked ? Look.S(340) : 0), below, flight && (!picked || w > Look.S(520))); int pw = w > Look.S(520) ? Look.S(340) : w; At(who, 0, low, pw, below, flight && picked); At(unpick, pw - Look.S(42), low + Look.S(5), Look.S(26), Look.S(24), flight && picked); if (picked) unpick.BringToFront();
+            At(edge2, 0, low - 1, w, 1, flight); At(facts, 0, low - 1 - fh, w, fh, flight); At(tools, 0, low - 1 - fh - th, w, th, flight); At(scene, 0, top, w, low - 1 - fh - th - top, flight); if (!flight && !picked) finds.Close();
+        }
+        protected override void WndProc(ref System.Windows.Forms.Message m)
+        {
+            // on to a screen with another measure
+            if (m.Msg == 0x2e0) { Look.Scale = ((int)m.WParam & 0xffff) / 96f; var r = (int[])new int[4]; Marshal.Copy(m.LParam, r, 0, 4); Bounds = Rectangle.FromLTRB(r[0], r[1], r[2], r[3]); foreach (Control c in All(this)) if (c is Field || c is Pick) c.Font = Look.Text(14); Lay(); setup.PerformLayout(); Invalidate(true); repaint = true; return; }
+            base.WndProc(ref m);
+        }
+        static IEnumerable<Control> All(Control c) => c.Controls.Cast<Control>().SelectMany(x => new[] { x }.Concat(All(x)));
+
+        // whether this window is the one in front, and whether any of it can be seen: behind X-Plane it draws less often, and not at all while covered
         void Seen()
         {
-            if (web.CoreWebView2 == null) return;
-            bool front = Form.ActiveForm == this, away = WindowState == FormWindowState.Minimized || !front && !TopMost && Foreground.Covers(this);
-            string now = "{\"front\":" + (front ? "true" : "false") + ",\"away\":" + (away ? "true" : "false") + "}";
-            if (now == seen) return;
-            seen = now;
-            Performance.Behind(!front);
-            web.CoreWebView2.PostWebMessageAsJson(now);
+            if (js == null) return; bool f = ActiveForm == this, a = WindowState == FormWindowState.Minimized || !f && !TopMost && Foreground.Covers(this);
+            if (f != front || looked == 0) { front = f; js.String($"app.front({(f ? "true" : "false")});''"); Performance.Behind(!f); } if (a != away) { away = a; Performance.Away(a); if (!a) { repaint = true; due = 0; } }
         }
 
-        // what the page says about updates: { update: { state, current, version, words } }
-        void Tell(string state, string words = "") =>
-            web.CoreWebView2?.PostWebMessageAsJson("{\"update\":{\"state\":" + Json.Quote(state) + ",\"current\":" + Json.Quote(Updater.Current) + ",\"version\":" + Json.Quote(found?.Version ?? "") + ",\"words\":" + Json.Quote(words) + "}}");
-
+        // ---------- updates ----------
+        void Told(string state, string words = "") { js.String("app.update(" + Engine.Quote("{\"state\":" + Json.Quote(state) + ",\"current\":" + Json.Quote(Updater.Current) + ",\"version\":" + Json.Quote(found?.Version ?? "") + ",\"words\":" + Json.Quote(words) + "}") + ");''"); Take(); }
         // asked is whether the button was pressed: the look as the app opens says nothing unless there is a new version
         async Task Check(bool asked)
         {
-            if (busy) return;
-            busy = true;
-            if (asked) Tell("checking");
-            try
-            {
-                found = await updates.Newer(Updater.Current);
-                if (found != null) Tell("found", found.Notes.Split('\n')[0].Trim());
-                else if (asked) Tell("newest");
-            }
-            catch (Exception e) { if (asked) Tell("failed", e is System.IO.InvalidDataException ? e.Message : "GitHub could not be reached. Check the connection"); }
+            if (busy) return; busy = true; if (asked) Told("checking");
+            try { found = await updates.Newer(Updater.Current); if (IsDisposed) return; if (found != null) Told("found", found.Notes.Split('\n')[0].Trim()); else if (asked) Told("newest"); }
+            catch (Exception e) { if (asked && !IsDisposed) Told("failed", e is InvalidDataException ? e.Message : "GitHub could not be reached. Check the connection"); }
             finally { busy = false; }
         }
-
         async Task Install()
         {
-            if (busy || found == null) return;
-            busy = true;
-            Tell("installing");
-            try
-            {
-                await Updater.Install(updates, found);
-                Close();
-            }
-            catch (Exception e) { Tell("failed", e.Message); }
-            finally { busy = false; }
+            if (busy || found == null) return; busy = true; Told("installing");
+            try { await Updater.Install(updates, found); Close(); } catch (Exception e) { Told("failed", e.Message); } finally { busy = false; }
+        }
+
+        void About()
+        {
+            using (var f = new Form { Text = "Licences and credits", BackColor = Look.Back, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(Look.S(620), Look.S(460)), TopMost = TopMost, ShowInTaskbar = false })
+            { f.Controls.Add(new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BackColor = Look.Back, ForeColor = Look.Fore, BorderStyle = BorderStyle.None, Font = Look.Text(12.5), Text = Program.Text("third-party.txt").Replace("\r", "").Replace("\n", "\r\n") }); Look.Dark(f.Handle); f.ShowDialog(this); }
         }
 
         void Restore()
         {
             try
             {
-                var n = File.ReadAllText(place).Split(' ').Select(x => int.Parse(x, CultureInfo.InvariantCulture)).ToArray();
-                var r = new Rectangle(n[0], n[1], Math.Max(380, n[2]), Math.Max(240, n[3]));
+                var n = File.ReadAllText(place).Split(' ').Select(x => int.Parse(x, I)).ToArray(); var r = new Rectangle(n[0], n[1], Math.Max(380, n[2]), Math.Max(240, n[3]));
                 // (not on a screen that is no longer there)
                 if (!Screen.AllScreens.Any(s => { var x = Rectangle.Intersect(s.WorkingArea, r); return x.Width > 120 && x.Height > 60; })) return;
-                StartPosition = FormStartPosition.Manual;
-                Bounds = r;
+                StartPosition = FormStartPosition.Manual; Bounds = r;
             }
             catch (Exception) { }
         }
+        void Keep() { var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds; Write(place, string.Join(" ", new[] { r.X, r.Y, r.Width, r.Height }.Select(x => x.ToString(I)))); }
+    }
 
-        void Keep()
-        {
-            try
-            {
-                var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-                Directory.CreateDirectory(Program.Folder);
-                File.WriteAllText(place, string.Join(" ", new[] { r.X, r.Y, r.Width, r.Height }.Select(x => x.ToString(CultureInfo.InvariantCulture))));
-            }
-            catch (Exception) { }
-        }
+    // a few numbers, each with its name
+    sealed class Facts : Sheet
+    {
+        List<object> all = new List<object>(); public void Set(object l) { all = Made.List(l); Invalidate(); }
+        IEnumerable<(string, string, int, int)> Each(int w) { int x = Look.S(10), y = Look.S(5); foreach (var f in all) { string k = Made.At(f, 0), v = Made.At(f, 1); int n = Look.Wide(k, Look.Text(13)) + Look.S(5) + Look.Wide(v, Look.Text(13, true)); if (x > Look.S(10) && x + n > w - Look.S(8)) { x = Look.S(10); y += Look.S(20); } yield return (k, v, x, y); x += n + Look.S(16); } }
+        public int Place(int w) { int y = 0; foreach (var (_, __, ___, at) in Each(w)) y = at; return all.Count == 0 ? 0 : y + Look.S(25); }
+        protected override void OnPaint(PaintEventArgs e) { e.Graphics.Clear(BackColor); const TextFormatFlags F = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding; foreach (var (k, v, x, y) in Each(Width)) { TextRenderer.DrawText(e.Graphics, k, Look.Text(13), new Point(x, y), Look.Mute, F); TextRenderer.DrawText(e.Graphics, v, Look.Text(13, true), new Point(x + Look.Wide(k, Look.Text(13)) + Look.S(5), y), Look.Fore, F); } }
     }
 }
