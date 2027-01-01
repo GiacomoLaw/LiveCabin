@@ -19,6 +19,8 @@ export const FRAMES = {
   // (the 300 with 6.43 m less of it: 3.07 ahead of the wing and the rest behind)
   b762: { name: "Boeing 767-200", W: 472, LEN: 3917, start: 420, nose: 700, tail: [760, 84], wing: [1413, 1593, 2043, 2453, 2593, 600], can: [160, 186, 176, "DPE"], holds: [["fwd", "Forward hold", "1 and 2", 860, 1400, 1040, 178], ["aft", "Aft hold", "3 and 4", 2640, 3160, 3000, 178], ["bulk", "Bulk hold", "5", 3190, 3480, 3340, 100]], gear: 2383, finest: 1.8 },
   a346: { name: "Airbus A340-600", W: 528, LEN: 6420, start: 430, nose: 760, tail: [900, 96], wing: [2560, 2740, 3300, 3780, 3940, 640], can: [160, 210, 202, "AKE"], holds: [["fwd", "Forward hold", "1 and 2", 900, 2500, 1080, 270], ["aft", "Aft hold", "3 and 4", 4020, 5360, 5200, 270], ["bulk", "Bulk hold", "5", 5400, 5800, 5560, 112]], gear: 3680, finest: 1.8 },
+  // (the A340-600 with 11.67 m less of it: 5.87 ahead of the wing, 1.60 where the wing is, and the rest behind; and four pairs of doors)
+  a339: { name: "Airbus A330-900", W: 528, LEN: 5253, start: 430, nose: 760, tail: [900, 96], wing: [1973, 2140, 2640, 3040, 3190, 700], can: [160, 210, 202, "AKE"], holds: [["fwd", "Forward hold", "1 and 2", 900, 1910, 1080, 270], ["aft", "Aft hold", "3 and 4", 3270, 4200, 4040, 270], ["bulk", "Bulk hold", "5", 4240, 4640, 4400, 112]], gear: 2930, finest: 1.8 },
   b772: { name: "Boeing 777-200", W: 590, LEN: 5300, start: 440, nose: 800, tail: [900, 102], wing: [2060, 2240, 2800, 3260, 3430, 640], can: [160, 246, 236, "AKE"], finest: 1.8 },
   b77w: { name: "Boeing 777-300", W: 590, LEN: 6300, start: 440, nose: 800, tail: [900, 102], wing: [2500, 2680, 3280, 3760, 3975, 640], can: [160, 246, 236, "AKE"], finest: 1.8 },
 };
@@ -69,6 +71,20 @@ export const CABINS = {
     aircraft: "a346", name: "Iberia", names: { biz: "Business Plus", eco: "Turista" }, cloth: { biz: "slate", eco: "coal" }, beds: ["biz"], bunk: true, welcome: true,
     parts: [{ m: { L: ["lav:100"], C: ["gal:100"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { g: 56 }, { r: [1, 12], cls: "biz", p: 100, stag: true, s: "AC-EDHG-JL", at: { 1: "A--L" } }, { m: { L: ["lav:104"], C: ["gal:120"], R: ["lav:104"] } }, { d: 2 }, { r: [14, 24], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 14: "AC--JL" } }, { d: 3 }, { r: [25, 39], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 39: "-DEGH-" } }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 4 }, { m: { C: ["gal:90"] } }, { r: [40, 53], cls: "eco", p: 79, s: "AC-DEGH-JL", at: { 40: "AC--JL", 51: "AC-DH-JL", 52: "AC-DEH-JL", 53: "-DEH-" } }, { d: 5 }, { m: { L: ["lav:104"], C: ["gal:110", "gal:104"], R: ["lav:104"] } }],
     runs: [["biz", 1, 12, 2, "hand", 2], ["mid", 14, 26, 5], ["ctr", 27, 39, 5], ["aft", 40, 53, 5]],
+  },
+  // 287 in three classes, which is what Airbus gives as typical: here 30 in Business, 21 in Premium Economy and 236 in Economy
+  a339: {
+    aircraft: "a339", name: "Standard", names: { biz: "Business", plus: "Premium Economy", eco: "Economy" }, cloth: { biz: "slate", plus: "coal", eco: "ink" }, beds: ["biz"], bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 8], cls: "biz", p: 122, s: "A-DG-K", sp: 84, solo: 1, at: { 8: "-DG-" } }, { m: { L: ["lav:104"], C: ["gal:110"], R: ["lav:104"] } }, { d: 2 }, { m: { C: ["gal:70"] } }, { r: [10, 12], cls: "plus", p: 97, s: "AC-DEG-HK" }, { w: 1 }, { r: [15, 28], cls: "eco", p: 79, s: "AC-DEFG-HK" }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 3 }, { r: [30, 45], cls: "eco", p: 79, s: "AC-DEFG-HK", at: { 45: "-DEFG-" } }, { d: 4 }, { m: { L: ["lav:104"], C: ["gal:110", "gal:90"], R: ["lav:104"] } }],
+    runs: [["biz", 1, 8, 2, "hand"], ["mid", 10, 28, 4], ["aft", 30, 45, 4]],
+  },
+  // Aircalin's, from its own plan of it, seat by seat: 26 in Hibiscus Business, where every seat is by an aisle and the next row is half a seat to the
+  // side, 21 in Premium Economy and 244 in Economy. There is no row 4, 9 or 13. The doors and toilets are where the plan has them; the galleys ahead and
+  // in the middle, and the colours, are a guess
+  sb339: {
+    aircraft: "a339", name: "Aircalin", names: { biz: "Hibiscus Business", plus: "Premium Economy", eco: "Economy" }, cloth: { biz: "umber", plus: "slate", eco: "royal" }, beds: ["biz"], bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 3], cls: "biz", p: 127, s: "A-DE-H", sp: 84, solo: 1 }, { r: [5, 8], cls: "biz", p: 127, s: "A-DE-H", sp: 84, solo: 2, at: { 8: "-DE-" } }, { m: { L: ["clo:36", "lav:104"], C: ["gal:120"], R: ["clo:36", "lav:104"] } }, { d: 2 }, { g: 30 }, { r: [10, 12], cls: "plus", p: 97, s: "AB-DEF-GH" }, { w: 1 }, { r: [14, 27], cls: "eco", p: 79, s: "AB-CDEF-GH" }, { m: { L: ["lav:104"], C: ["lav2:104"], R: ["lav:104"] } }, { d: 3 }, { r: [28, 40], cls: "eco", p: 79, s: "AB-CDEF-GH" }, { r: [41, 44], cls: "eco", p: 79, s: "AB-DEF-GH" }, { d: 4 }, { m: { L: ["lav:104", "lav:104"], C: ["gal:110", "gal:90"], R: ["gal:104"] } }],
+    runs: [["biz", 1, 8, 2, "hand"], ["mid", 10, 27, 4], ["aft", 28, 44, 4]],
   },
   // Boeing's own three classes, with as many in each as it gives: 24, 54 and 227 in the 777-200, and 30, 84 and 254 in the 777-300
   b772: {
@@ -206,13 +222,16 @@ export function build(id) {
         const s = p.at?.[n] || p.s, B = s.split("-"), base = p.s.split("-"), cx = x + (j + 1) * pitch - 42, list = [];
         B.forEach((b, q) => {
           const letters = [...b].filter((l) => l != ":"), last = q == B.length - 1, short = !p.stag && !p.turn && (q == 0 || last) && letters.length < base[q]?.length && !b.includes(":");
-          letters.forEach((l, i2) => { let y = A.at[l]; if (short) y = q == 0 ? W - EDGE - 4 - A.sp * (i2 + 0.5) : EDGE + 4 + A.sp * (letters.length - i2 - 0.5); list.push([l, y, q, last]); });
+          // (solo: each seat has its own table beside it. By the windows it is on the aisle in one row and at the window in the next, and the two in
+          // the middle are together when those by the windows are on the aisle, and apart when they are not)
+          const aside = p.solo ? (n % 2 == p.solo % 2 ? 15 : -15) : 0;
+          letters.forEach((l, i2) => { let y = A.at[l] + (q == 0 || (q == 1 && !i2) ? -aside : aside); if (short) y = q == 0 ? W - EDGE - 4 - A.sp * (i2 + 0.5) : EDGE + 4 + A.sp * (letters.length - i2 - 0.5); list.push([l, y, q, last]); });
         });
         const facing = { A: 180 - p.turn, D: 180 + p.turn, G: 180 - p.turn, K: 180 + p.turn }, back = p.room && n % 2 == 1, here = p.stag ? list.filter(([l]) => (n % 2 ? "ADHL" : "CEGJ").includes(l)) : p.room ? list.filter(([l]) => (back ? "AEFK" : "CDGH").includes(l)) : list;
         rows.push({ n, x: cx, cls: p.cls, exit: Boolean(p.exit?.includes(n)), fixed: j == p.r[1] - p.r[0] && !C.beds?.includes(p.cls) });
         for (const [l, y0, q, last] of here) {
           const left = q == 0, right = last, a = twin ? (left ? 0 : right ? 1 : y0 >= MID - 1 ? 0 : 1) : 0, y = y0 - (left ? 1 : right ? -1 : 0) * taper(cx);
-          seats.push({ id: n + l, row: n, l, x: cx + (p.turn && (left || right) ? 42 : 0), y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: p.turn ? facing[l] : back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), slim: p.stag ? 0.8 : p.wide || 1, sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
+          seats.push({ id: n + l, row: n, l, x: cx + (p.turn && (left || right) ? 42 : 0), y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: p.turn ? facing[l] : back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), ...(p.solo ? { shelf: (q == 0 || (q == 1 && y0 > MID) ? 1 : -1) * (n % 2 == p.solo % 2 ? 1 : -1) } : {}), slim: p.stag ? 0.8 : p.wide || 1, sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
         }
       });
       x += pitch * (p.r[1] - p.r[0] + 1); path.push([x0 + 30, A.ay], [x - 20, A.ay]); near = A; return;

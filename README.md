@@ -17,6 +17,8 @@ Every aircraft has a layout called **Standard**, which is what it opens with. Th
 <tr><td>British Airways</td><td>218 (196 for sale)</td><td>Published seat maps, with Club to row 11</td></tr>
 <tr><td>Cathay Pacific (A321neo)</td><td>202</td><td>Three published maps that agree on every seat; galleys, toilets and colours are partly estimated</td></tr>
 <tr><td>Full economy</td><td>220</td><td>Typical</td></tr>
+<tr><td rowspan="2" valign="top"><b>Airbus A330-900</b></td><td>Standard</td><td>287</td><td>The number Airbus gives as typical for three classes; how many in each, and the rows, are worked out</td></tr>
+<tr><td>Aircalin</td><td>291</td><td>The airline's own plan, seat by seat, with its doors and toilets; galleys and colours are partly estimated</td></tr>
 <tr><td rowspan="3" valign="top"><b>Airbus A340-600</b></td><td>Standard</td><td>317</td><td>The seat counts of South African Airways; the rows are worked out</td></tr>
 <tr><td>Iberia</td><td>346</td><td>A published map, seat by seat; galleys, toilets and colours are partly estimated</td></tr>
 <tr><td>Cathay Pacific</td><td>288</td><td>A map kept from before it left in 2008; galleys, toilets and colours are partly estimated</td></tr>

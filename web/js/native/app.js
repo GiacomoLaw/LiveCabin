@@ -39,6 +39,7 @@ const AIRCRAFT = {
   b762: { name: "Boeing 767-200", most: [330, 11000], pax: 185, cargo: 3500, icao: /^B762/, wide: true },
   b763: { name: "Boeing 767-300", most: [420, 14000], pax: 205, cargo: 5000, icao: /^B76/, wide: true },
   a346: { name: "Airbus A340-600", most: [560, 24000], pax: 275, cargo: 9000, icao: /^A34/, wide: true },
+  a339: { name: "Airbus A330-900", most: [520, 20000], pax: 250, cargo: 8000, icao: /^A33/, wide: true },
   b747: { name: "Boeing 747-200", most: [560, 20000], pax: 300, cargo: 6000, icao: /^B74/, wide: true },
   b772: { name: "Boeing 777-200", most: [480, 18000], pax: 260, cargo: 8000, icao: /^B77[2L]/, wide: true },
   b77w: { name: "Boeing 777-300", most: [700, 24000], pax: 310, cargo: 10000, icao: /^B77[3W]/, wide: true },
