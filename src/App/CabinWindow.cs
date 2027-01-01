@@ -23,7 +23,7 @@ namespace LiveCabin
         readonly Engine js; readonly Painter painter; readonly unsafe float* list; readonly Link link; readonly Updates updates = new Updates(); readonly Voice voice = new Voice(); Release found; bool busy;
         readonly Stopwatch clock = Stopwatch.StartNew(); readonly string place = Path.Combine(Program.Folder, "window.txt"), prefs = Path.Combine(Program.Folder, "settings.json");
         readonly Bar head = new Bar(), update = new Bar(Look.Card), act = new Bar(), tools = new Bar(); readonly Sheet edge = new Sheet { BackColor = Look.Line }, edge2 = new Sheet { BackColor = Look.Line }; readonly Bar reviewBar = new Bar(); readonly Lines review = new Lines(), who = new Lines { BackColor = Look.Card }, log = new Lines(); readonly Btn unpick = new Btn("unpick", "×"); readonly Facts facts = new Facts(); readonly Scene scene = new Scene(); readonly Found finds = new Found(); readonly SetupPage setup; readonly NextForm next;
-        string page = ""; bool front, away, repaint = true, turning; double due, ticked, looked, stated, tidied; static readonly CultureInfo I = CultureInfo.InvariantCulture; static readonly HttpClient web = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        string page = ""; bool front, away, repaint = true, turning; bool closing; double moved, due, ticked, looked, stated, tidied; static readonly CultureInfo I = CultureInfo.InvariantCulture; static readonly HttpClient web = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 
         public unsafe CabinWindow(Link link)
         {
@@ -39,12 +39,12 @@ namespace LiveCabin
             Restore(); string Read(string f) { try { return Engine.Quote(File.ReadAllText(f)); } catch (Exception) { return "null"; } }
             var saved = Read(prefs); if (!saved.Contains("moved")) { var old = Program.OldSettings(); if (old != null && !saved.Contains("form")) saved = Engine.Quote(old); }
             js.String($"app.start({T},{saved},{Read(Program.Flight)});''"); Told("idle"); Take();
-            Activated += (_, __) => Seen(); Deactivate += (_, __) => Seen(); Resize += (_, __) => { Seen(); Lay(); }; FormClosing += (_, __) => { Keep(); try { js.String("app.S&&app.press(" + T + ",'keep')"); Take(); } catch (Exception) { } };
+            Activated += (_, __) => Seen(); Deactivate += (_, __) => Seen(); Resize += (_, __) => { Seen(); Lay(); }; FormClosing += (_, __) => { closing = true; Keep(); try { js.String("app.S&&app.press(" + T + ",'keep')"); Take(); } catch (Exception) { } };
             // (while the window is dragged or a menu is open, Windows runs things itself: this goes on all the same)
             var also = new Timer { Interval = 40 }; also.Tick += (_, __) => Turn(); also.Start(); Lay(); _ = Check(false);
         }
         string T => clock.Elapsed.TotalMilliseconds.ToString("0.00", I);
-        protected override void Dispose(bool all) { if (all) { painter?.Dispose(); voice.Dispose(); } base.Dispose(all); }
+        protected override void Dispose(bool all) { if (all) { painter?.Dispose(); voice.Dispose(); note?.Dispose(); gone?.Dispose(); } base.Dispose(all); }
 
         // ---------- what is pressed, and what comes of it ----------
         void Press(string k) { if (k == "about") { About(); return; } if (k == "more") { More(); return; } js.String($"app.press({T},{Engine.Quote(k)});''"); due = 0; Take(); }
@@ -58,7 +58,7 @@ namespace LiveCabin
                     case "page": page = Made.Str(p.Value); lay = true; repaint = true; break;
                     case "head": { menu = Made.List(Made.Of(p.Value, "menu")); var l = Made.Of(p.Value, "link"); head.Start().Say(Made.Text(p.Value, "name"), Look.Fore, true, false, 15).Say(Made.Text(p.Value, "stage"), Look.Amber, true).Dot(Made.At(l, 0) == "on" ? Look.Good : Look.Amber).Say(Made.At(l, 1), Look.Mute).Say("", null, false, true).Buttons(Made.Of(p.Value, "buttons")).Done(); lay = true; break; }
                     case "update": update.Start(); if (p.Value != null) update.Say(Made.Text(p.Value, "words"), Look.Fore, false, true).Buttons(Made.Of(p.Value, "buttons")); update.Done(); lay = true; break;
-                    case "act": act.Start().Buttons(Made.Of(p.Value, "left")).Say(Made.Text(p.Value, "note"), Look.Fore, false, true).Buttons(Made.Of(p.Value, "buttons")).Done(); lay = true; break;
+                    case "act": act.Start().Buttons(Made.Of(p.Value, "left")).Say(Made.Text(p.Value, "note"), Made.Num(p.Value, "good") == 1 ? Look.Good : Look.Fore, Made.Num(p.Value, "good") == 1, true).Buttons(Made.Of(p.Value, "buttons")).Done(); lay = true; break;
                     case "tools": tools.Start().Buttons(p.Value).Done(); lay = true; break;
                     case "facts": facts.Set(p.Value); lay = true; break;
                     case "who": { bool was = picked; picked = p.Value != null; who.Set(p.Value, false); lay |= was != picked; break; }
@@ -75,12 +75,13 @@ namespace LiveCabin
             switch (k)
             {
                 case "prefs": Write(prefs, v); if (Made.Of(Json.Parse(v), "volume") is double loud) voice.Loud = loud; break;
-                case "keep": Program.KeepFlight(v); break;
+                case "keep": { double began = clock.Elapsed.TotalMilliseconds; var kept = js.String("app.kept()"); Took("putting the flight by", began); if (kept != null) Program.KeepFlight(kept, closing); break; }
                 case "ontop": TopMost = v == "1"; break;
                 case "speak": { var p = Json.Parse(v); voice.Say(Made.Text(p, "text"), Made.List(Made.Of(p, "parts")).ConvertAll(Made.Str).ToArray(), Made.Text(p, "voice"), Made.Text(p, "plain")); break; }
                 case "voices": voice.Prepare(v); break;
                 case "hush": voice.Hush(); break;
                 case "report": { bool ok = false; try { Clipboard.SetText(Report(v)); ok = true; } catch (Exception) { } BeginInvoke((Action)(() => { if (IsDisposed) return; js.String($"app.reported({(ok ? "true" : "false")});''"); Take(); })); break; }
+                case "notify": { var p = v.Split(new[] { '\n' }, 3); if (p[0] != "") voice.Chime(); Notify(p[1], p[2]); break; }
                 case "issue": try { Process.Start(new ProcessStartInfo("https://github.com/GiacomoLaw/LiveCabin/issues/new") { UseShellExecute = true }); } catch (Exception) { } break;
                 case "check": _ = Check(true); break;
                 case "install": _ = Install(); break;
@@ -115,15 +116,20 @@ namespace LiveCabin
                 if (shown && t >= due)
                 {
                     painter.Size(scene.Width, scene.Height, StripHigh); if (painter.Lost) { js.String($"app.lost({T});''"); painter.Ready(); repaint = false; } else if (repaint) { js.String("app.again();''"); repaint = false; }
-                    double wait = js.Number($"app.frame({T},{scene.Width},{High},{StripHigh},{Look.Scale.ToString(I)})");
-                    if (wait > 0) { List<object> words = list[1] > 0 ? Made.List(Json.Parse(js.String("app.strings()"))) : null; painter.Draw(list, i => (string)words[i]); frames++; if (wrong > 0 && frames % 200 == 0) wrong = 0; } due = t + Math.Abs(wait);
+                    double began = clock.Elapsed.TotalMilliseconds, wait = js.Number($"app.frame({T},{scene.Width},{High},{StripHigh},{Look.Scale.ToString(I)})");
+                    if (wait > 0) { List<object> words = list[1] > 0 ? Made.List(Json.Parse(js.String("app.strings()"))) : null; Took("cabin", began); began = clock.Elapsed.TotalMilliseconds; painter.Draw(list, i => (string)words[i]); Took("drawing", began); foreach (var x in painter.Spent) Took("- " + x.Key, clock.Elapsed.TotalMilliseconds - x.Value); frames++; if (wrong > 0 && frames % 200 == 0) wrong = 0; } due = t + Math.Abs(wait);
                 }
-                if (t - ticked > (front || !shown ? 500 : 1000)) { ticked = t; js.String($"app.tick({T},{(shown ? "false" : "true")});''"); Take(); if (t - tidied > 120000) { tidied = t; js.Tidy(); } }
+                if (t - ticked > (front || !shown ? 500 : 1000)) { ticked = t; double began = clock.Elapsed.TotalMilliseconds; js.String($"app.tick({T},{(shown ? "false" : "true")});''"); Take(); Took("once a second", began); // (only while nobody is looking closely: everything waits for it)
+                    if (t - tidied > 300000 && (!front || away) && t - moved > 20000) { tidied = t; began = clock.Elapsed.TotalMilliseconds; js.Tidy(); Took("tidying", began); } }
                 double left = Math.Min(shown ? due : double.MaxValue, ticked + 500) - clock.Elapsed.TotalMilliseconds; return (uint)Math.Max(1, Math.Min(500, left));
             }
         }
+        // what took longest lately, by what it was, for finding out what holds it up: also in the report of a problem
+        readonly Dictionary<string, (double Most, double Ever, int Long)> times = new Dictionary<string, (double, double, int)>();
+        void Took(string what, double from) { double ms = clock.Elapsed.TotalMilliseconds - from; times.TryGetValue(what, out var w); times[what] = (Math.Max(w.Most, ms), Math.Max(w.Ever, ms), w.Long + (ms > 20 ? 1 : 0)); }
+        string Slow(bool lately) { var s = string.Join(", ", times.Select(x => $"{x.Key} {(lately ? x.Value.Most : x.Value.Ever):0.0}{(x.Value.Long > 0 ? $" ({x.Value.Long} over 20)" : "")}")); if (lately) foreach (var k in times.Keys.ToList()) times[k] = (0, times[k].Ever, times[k].Long); return s; }
         // (for finding out what it takes: a line every five seconds)
-        public void Watch() { var w = new Timer { Interval = 5000 }; w.Tick += (_, __) => { using (var p = Process.GetCurrentProcess()) Console.WriteLine($"{T} private {p.PrivateMemorySize64 / 1048576} set {p.WorkingSet64 / 1048576} net {GC.GetTotalMemory(false) / 1048576} cpu {p.TotalProcessorTime.TotalSeconds:0.0} frames {frames} | {painter.Held} | {js.Heap()} {js.String("app.memory()")}"); }; w.Start(); }
+        public void Watch() { var w = new Timer { Interval = 5000 }; w.Tick += (_, __) => { using (var p = Process.GetCurrentProcess()) Console.WriteLine($"{T} private {p.PrivateMemorySize64 / 1048576} set {p.WorkingSet64 / 1048576} net {GC.GetTotalMemory(false) / 1048576} cpu {p.TotalProcessorTime.TotalSeconds:0.0} frames {frames} | {painter.Held} | ms: {Slow(true)} | {js.Heap()} {js.String("app.memory()")}"); }; w.Start(); }
         int frames;
         public void Run() { Show(); while (Created) { Application.DoEvents(); if (!Created) break; uint ms = Turn(); MsgWaitForMultipleObjects(0, IntPtr.Zero, false, ms, 0x1cff); } }
 
@@ -131,7 +137,7 @@ namespace LiveCabin
         {
             Point from = default; double moved = 0, vx = 0, vy = 0, when = 0, near = 0; bool held = false, inStrip = false; string N(double v) => v.ToString("0.##", I); double D(double v) => v / Look.Scale;
             scene.MouseDown += (_, e) => { scene.Focus(); if (e.Button != MouseButtons.Left) return; from = e.Location; moved = 0; held = true; vx = vy = 0; when = clock.Elapsed.TotalMilliseconds; js.String("app.still();''"); inStrip = e.Y < StripHigh; if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; } };
-            scene.MouseMove += (_, e) => { double now = clock.Elapsed.TotalMilliseconds; if (!held) { if (!front && now - near > 500) { near = now; js.String($"app.touch({T});''"); } return; } { double dt = Math.Max(1, now - when), k = Math.Min(1, dt / 45); vx += ((e.X - from.X) / dt - vx) * k; vy += ((e.Y - from.Y) / dt - vy) * k; when = now; } if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; return; } moved += Math.Abs(e.X - from.X) + Math.Abs(e.Y - from.Y); if (moved > 5) { js.String($"app.drag({T},{N(D(e.X - from.X))},{N(D(e.Y - from.Y))});''"); due = 0; } from = e.Location; };
+            scene.MouseMove += (_, e) => { double now = clock.Elapsed.TotalMilliseconds; this.moved = now; if (!held) { if (!front && now - near > 500) { near = now; js.String($"app.touch({T});''"); } return; } { double dt = Math.Max(1, now - when), k = Math.Min(1, dt / 45); vx += ((e.X - from.X) / dt - vx) * k; vy += ((e.Y - from.Y) / dt - vy) * k; when = now; } if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; return; } moved += Math.Abs(e.X - from.X) + Math.Abs(e.Y - from.Y); if (moved > 5) { js.String($"app.drag({T},{N(D(e.X - from.X))},{N(D(e.Y - from.Y))});''"); due = 0; } from = e.Location; };
             scene.MouseUp += (_, e) => { if (!held) return; held = false; if (!inStrip && moved <= 5) { js.String($"app.pick({T},{N(D(e.X))},{N(D(e.Y - StripHigh))});''"); due = 0; } else if (!inStrip && clock.Elapsed.TotalMilliseconds - when < 60) { js.String($"app.fling({T},{N(D(vx))},{N(D(vy))});''"); due = 0; } Take(); };
             scene.MouseWheel += (_, e) => { js.String($"app.zoom({T},{Math.Exp(e.Delta * .0014).ToString("0.####", I)},{N(D(e.X))},{N(D(Math.Max(0, e.Y - StripHigh)))});''"); due = 0; };
             scene.KeyDown += (_, e) => { int x = e.KeyCode == Keys.Left ? 1 : e.KeyCode == Keys.Right ? -1 : 0, y = e.KeyCode == Keys.Up ? 1 : e.KeyCode == Keys.Down ? -1 : 0; if (x != 0 || y != 0) js.String($"app.drag({T},{x * 90},{y * 60});''"); else if (e.KeyCode == Keys.Oemplus || e.KeyCode == Keys.Add) Press("in"); else if (e.KeyCode == Keys.OemMinus || e.KeyCode == Keys.Subtract) Press("out"); else return; e.Handled = true; due = 0; Take(); };
@@ -181,6 +187,21 @@ namespace LiveCabin
             catch (Exception e) { update.Level = -1; if (!IsDisposed) Told("failed", e is InvalidDataException ? e.Message.TrimEnd('.') : e is System.Net.Http.HttpRequestException || e is OperationCanceledException || e is IOException && e.InnerException is System.Net.WebException ? "The download stopped. Check the connection and try again" : e.Message.TrimEnd('.')); } finally { busy = false; }
         }
 
+        // ---------- telling whoever is flying ----------
+        [StructLayout(LayoutKind.Sequential)] struct Flash { public int Size; public IntPtr W; public int How, Times, Every; } [DllImport("user32.dll")] static extern bool FlashWindowEx(ref Flash f);
+        NotifyIcon note; Timer gone;
+        // as a notification of Windows, with a chime of its own (a game in full screen can keep Windows' quiet), and the button on the taskbar lights up
+        void Notify(string title, string words)
+        {
+            try { if (!Focused && ActiveForm != this) { var f = new Flash { Size = Marshal.SizeOf(typeof(Flash)), W = Handle, How = 2 | 12, Times = 5 }; FlashWindowEx(ref f); } } catch (Exception) { }
+            try
+            {
+                if (note == null) { note = new NotifyIcon { Icon = Icon, Text = "Live Cabin" }; void Front(object _, EventArgs __) { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); } note.BalloonTipClicked += Front; note.Click += Front; gone = new Timer { Interval = 30000 }; gone.Tick += (_, __) => { gone.Stop(); note.Visible = false; }; }
+                note.Visible = true; note.ShowBalloonTip(10000, title, words, ToolTipIcon.None); gone.Stop(); gone.Start();
+            }
+            catch (Exception e) { Program.Wrong(e); }
+        }
+
         // ---------- the menu, and the report ----------
         List<object> menu = new List<object>(); Menu open;
         void More()
@@ -193,7 +214,7 @@ namespace LiveCabin
             string wrong = "none"; try { var f = Path.Combine(Program.Folder, "errors.txt"); if (File.Exists(f)) { var all = File.ReadAllText(f); wrong = all.Length > 6000 ? "…" + all.Substring(all.Length - 6000) : all; } } catch (Exception) { }
             string windows = ""; try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) windows = $"{k.GetValue("DisplayVersion")} {k.GetValue("CurrentBuild")}"; } catch (Exception) { }
             long mb = 0; try { using (var p = Process.GetCurrentProcess()) mb = p.PrivateMemorySize64 / 1048576; } catch (Exception) { }
-            var s = $"Live Cabin {Updater.Current}\nWindows {windows}, {Look.Scale * 100:0}%, {Screen.AllScreens.Length} screens\n{cabin}\nRunning for {clock.Elapsed.TotalMinutes:0} minutes, {mb} MB, {frames} frames\n\nErrors:\n{wrong.Trim()}";
+            var s = $"Live Cabin {Updater.Current}\nWindows {windows}, {Look.Scale * 100:0}%, {Screen.AllScreens.Length} screens\n{cabin}\nRunning for {clock.Elapsed.TotalMinutes:0} minutes, {mb} MB, {frames} frames\nLongest, ms: {Slow(false)}\n\nErrors:\n{wrong.Trim()}";
             var me = Environment.UserName; if (me.Length > 2) s = System.Text.RegularExpressions.Regex.Replace(s, @"(?<=[\\/])" + System.Text.RegularExpressions.Regex.Escape(me) + @"(?=[\\/])", "someone", System.Text.RegularExpressions.RegexOptions.IgnoreCase); return s.Replace("\r", "").Replace("\n", "\r\n");
         }
 

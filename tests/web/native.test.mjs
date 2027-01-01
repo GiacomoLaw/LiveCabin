@@ -8,12 +8,13 @@ function open(saved = null, kept = null) {
   a.start(1000, saved, kept); take(); return { a, ui, sent, take, soon: () => new Promise((r) => setImmediate(r)) };
 }
 // goes through the list as the app does: every number has to be where it is looked for
-const OPS = { 1: 1, 2: 3, 3: 1, 4: 8, 5: 6, 7: 10, 8: 4, 9: 0, 12: 4, 13: 2 };
+const OPS = { 1: 1, 2: 3, 3: 1, 4: 8, 5: 6, 7: 10, 8: 4, 9: 0, 12: 4, 13: 2, 14: 1, 15: 5, 16: 1 };
+const scenes = new Set();
 function check(a, made) {
   const d = new Float32Array(a.buffer()), n = d[0], words = JSON.parse(a.strings()); let i = 2, used = 0, clips = 0, shapes = 0;
   while (i < n) {
-    const op = d[i++]; if (op == 2 || op == 4) made.add(d[i]); if (op == 3) assert.ok(made.delete(d[i]), "a picture that was not there"); if (op == 7) assert.ok(made.has(d[i]), "drawn before it was made"); if (op == 1) assert.ok(d[i] < 3 || made.has(d[i]));
-    if (op == 4) { assert.match(words[used++], /</); assert.notEqual(words[used - 1], "<g></g>", "a picture with nothing in it"); } if (op == 8) clips++; if (op == 9) clips--;
+    const op = d[i++]; if (op == 2 || op == 4) made.add(d[i]); if (op == 3) assert.ok(made.delete(d[i]), "a picture that was not there"); if (op == 7) assert.ok(made.has(d[i]), "drawn before it was made"); if (op == 1) { assert.ok(d[i] < 3 || made.has(d[i])); assert.equal(clips, 0, "another picture is drawn on while part of this one is cut off"); }
+    if (op == 4) { assert.match(words[used++], /</); assert.notEqual(words[used - 1], "<g></g>", "a picture with nothing in it"); } if (op == 14) { used++; scenes.add(d[i]); } if (op == 15 && !scenes.has(d[i])) throw Error("a scene that was not read"); if (op == 16) scenes.delete(d[i]); if (op == 8) clips++; if (op == 9) clips--;
     if (op == 6) { shapes++; i += 9 + d[i + 8]; } else if (op == 10) { assert.ok(d[i + 6] > 1); i += 7 + d[i + 6] * 5; } else if (op == 11) { used += d[i + 1]; i += 3 + d[i + 2]; } else { assert.ok(op in OPS, `${op} at ${i}`); i += OPS[op]; }
   }
   assert.equal(i, n); assert.equal(clips, 0); assert.equal(used, words.length); return shapes;
@@ -35,6 +36,17 @@ test("a flight under way carries on, with the settings, and nothing of it is los
   const S = create({ seed: 4, layout: "cx77w", pax: 240, dep: "EGLL", from: "London", to: "Tokyo" }, 0); press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 400)); for (let m = 0; m < 90; m += 1 / 20) step(S, 3, demoAt(m, 400));
   const kept = JSON.stringify({ S, flight: { layout: "cx77w", pax: 240, number: "CX1", dep: { icao: "EGLL" }, arr: { icao: "RJTT" }, mins: 400 }, demo: null, at: Date.now() }), { a, ui } = open(JSON.stringify({ ontop: false, form: { sb: "me" } }), kept);
   assert.equal(ui.page, "flight"); assert.equal(ui.head.name, "CX1, EGLL to RJTT"); assert.equal(a.S.people.length, S.people.length); assert.equal(JSON.stringify(a.S.people.map((p) => [p.name, p.seat, p.had])), JSON.stringify(S.people.map((p) => [p.name, p.seat, p.had]))); assert.ok(ui.log.length >= Math.min(120, S.log.length)); assert.equal(ui.head.menu.find((b) => b[0] == "ontop")[2], "");
+});
+
+test("dragged about close up, strips are added and nothing is made again, and everybody is drawn as they are", async () => {
+  for (const [id, stage] of [["rp747", "cruise"], ["ba77w", "boarding"]]) {
+    const { a, take, soon } = open(), made = new Set(); await soon(); a.set("craft", LAYOUTS[id].aircraft || "a320"); a.set("layout", id); a.press(1000, "demo"); take(); await soon(); take(); let t = 1000; a.front(true); if (stage == "cruise") { a.press(t, "rate30"); a.press(t, "finish"); }
+    for (let i = 0; i < 4000 && (stage == "cruise" ? a.S.stage != "cruise" : i < 1500); i++) { t += 60; if (a.frame(t, 1000, 300, 46, 1) > 0) check(a, made); if (i % 8 == 0) a.tick(t, false); } a.press(t, "rate1");
+    const f = new Float32Array(a.buffer()); let most = 0, ovals = 0, strips = 0; const look = () => { check(a, made); let n = 0, i = 2; while (i < f[0]) { const o = f[i++]; if (o == 15) n++; if (o == 6) { if (f[i] == 2 && f[i + 9] == -8 && f[i + 11] == 12 && f[i + 12] == 21) ovals++; i += 9 + f[i + 8]; } else i += o == 10 ? 7 + f[i + 6] * 5 : o == 11 ? 3 + f[i + 2] : OPS[o]; } return n; };
+    for (let i = 0; i < 12; i++) { a.zoom(t, 1.3, 500, 150); for (let k = 0; k < 20; k++) if (a.frame((t += 16), 1000, 300, 46, 1) > 0) look(); } for (let i = 0; i < 120; i++) if (a.frame((t += 16), 1000, 300, 46, 1) > 0) look();
+    for (let i = 0; i < 900; i++) { a.drag(t, Math.floor(i / 150) % 2 ? 45 : -45, 0); if (a.frame((t += 16), 1000, 300, 46, 1) > 0) { const n = look(); most = Math.max(most, n); strips += n; } if (i % 30 == 0) a.tick(t, false); }
+    assert.equal(ovals, 0, id); assert.ok(most <= 2 && strips > 10, `${id}: ${most} at once, ${strips} in all`);
+  }
 });
 
 test("a turnaround can be drawn on every aircraft, litter and all", async () => {
@@ -64,7 +76,7 @@ test("the announcements are made ready once for a flight, and the volume is a sl
 test("the rest is in a menu, and a problem can be reported without saying who it is", async () => {
   const { a, ui, take, soon, sent } = open(); await soon(); a.press(1000, "sound"); a.press(1000, "demo"); take(); await soon(); take(); a.tick(1500, false); take(); await soon(); take();
   const voices = sent.filter(([k]) => k == "voices").at(-1)[1]; assert.match(voices, /We will be landing in Marseille instead\./); assert.match(voices, /welcome to Nice/);
-  assert.ok(ui.head.buttons.some((b) => b[0] == "more") && !ui.head.buttons.some((b) => ["smooth", "ontop", "updates"].includes(b[0]))); assert.deepEqual(ui.head.menu.map((m) => m[0]), ["ontop", "smooth", "-", "updates", "report", "about"]);
+  assert.ok(ui.head.buttons.some((b) => b[0] == "more") && !ui.head.buttons.some((b) => ["smooth", "ontop", "updates"].includes(b[0]))); assert.deepEqual(ui.head.menu.map((m) => m[0]), ["ontop", "smooth", "tell", "-", "updates", "report", "about"]);
   const was = ui.head.menu[1][2]; a.press(2000, "smooth"); take(); assert.notEqual(ui.head.menu[1][2], was);
   a.press(2000, "report"); take(); const r = sent.findLast(([k]) => k == "report")[1]; assert.match(r, /^Cabin: .*passengers/); assert.match(r, /X-Plane: demo flight/); assert.doesNotMatch(r, /undefined|NaN/); a.reported(true); take(); assert.ok(ui.update.buttons.some((b) => b[0] == "issue")); a.press(2000, "issue"); take(); assert.ok(sent.some(([k]) => k == "issue")); assert.equal(ui.update, null);
 });

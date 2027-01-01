@@ -6,7 +6,7 @@ import { answered, ranOut, tally, watch } from "./review.js";
 import { able, plateOf } from "./children.js";
 import { asleepNow, askBed, backToWork, bedDone, byHand, dish, fedByHand, fineStep, handCrew, handed, makeBed, nightStep, welcome } from "./longhaul.js";
 import { above, layout } from "./layout.js";
-import { load, startLoading, stepHold } from "./hold.js";
+import { load, shut, startLoading, stepHold } from "./hold.js";
 import { catchUp, noSmoking, puff, smokeStep } from "./smoking.js";
 import { showing, watch as viewing } from "./reel.js";
 import { binTrip, BRIEF, ofThen, diaries, likes, moments, PASTIMES, personality, QUIET, refit, roams, words } from "./personality.js";
@@ -740,6 +740,8 @@ export const FORTY = (S) => `Ladies and gentlemen, this is the flight deck. We e
 export const TWENTY = (S) => `Ladies and gentlemen, we expect to land${to_(S, "in")} in about 20 minutes, and the seatbelt sign is now on. Please return to your seat, fasten your seatbelt, put your seat upright and your table away, and open your window blind.`;
 export const SERVED = { drinks: "Ladies and gentlemen, we will shortly be coming through the cabin with a selection of drinks.", snack: "Ladies and gentlemen, we will shortly be coming through the cabin with drinks and snacks.", snack2: "Ladies and gentlemen, before we land we will be serving another snack.", meal: "Ladies and gentlemen, your meal is on its way.", meal2: "Ladies and gentlemen, before we land we will be serving another meal.", tea: "Ladies and gentlemen, we will now be serving tea and coffee.", shop: "Ladies and gentlemen, we will shortly be coming through the cabin with hot and cold food, snacks and drinks to buy. We take cards and contactless.", shop2: "Ladies and gentlemen, we are coming through the cabin once more with food and drinks to buy.", gifts: "Ladies and gentlemen, we are now coming through the cabin with gifts and scratch cards.", duty: "Ladies and gentlemen, our duty free selection is now on its way through the cabin." };
 export const PLAIN = { takeoff: "Cabin crew, seats for takeoff.", landing: "Ladies and gentlemen, we are preparing for landing. Please return to your seat, fasten your seatbelt, put your seat upright and your table away, and open your window blind." };
+// to the flight deck, once there is nothing left to wait for
+export const READY = "Flight deck, this is the cabin. Everyone is on board, the hold is closed and the doors are armed. We are ready to go.";
 export const SOON = "Ladies and gentlemen, the seatbelt sign will be switched on shortly. If you need to use the toilet, please do so now.";
 // how long there is still to go, as a captain says it
 const roughly = (m) => { const h = Math.round(m / 30) / 2; return m >= 55 && m < 65 ? "an hour" : m < 85 ? `${Math.round(m / 10) * 10} minutes` : h == 1.5 ? "an hour and a half" : h % 1 ? `${Math.floor(h)} and a half hours` : `${h} hours`; };
@@ -880,6 +882,8 @@ function services(S, dt, env) {
   }
 }
 function cart(S, c, dt) {
+  // (too rough, and it is stowed: whoever had it sits down and belts in, and takes hold of it again when it is over)
+  if (S.rough && c.back && c.x == c.home) { for (const id of c.crew) { const p = crew(S, id); if (p.cart == c.id || (p.job != "jump" && p.job != "bunk")) { p.cart = null; p.item = ""; toJump(S, p, "Belted in, it is too rough to stand"); } } return; }
   // (somebody who left it for a call bell takes hold of it again; with nobody at it, it stands still)
   for (const id of c.crew) { const p = crew(S, id); if (p.cart != c.id && (free(p) || p.job != "bell")) Object.assign(p, { cart: c.id, job: "service", ops: [], path: [] }); }
   if (c.crew.every((id) => crew(S, id).cart != c.id)) return;
@@ -1186,7 +1190,7 @@ function pushBack(S, env, dt) {
     if (S.stage != "ready") { if (S.stage == "boarding") say(S, "The aircraft is moving, so everyone is hurried into their seats"); settle(S); S.stage = "ready"; }
     if (!armed(S)) closeNow(S);
     Object.assign(S, { pushed: S.t, door: {}, delay: null });
-    say(S, "Pushing back", "mark");
+    say(S, "Pushing back", "mark"); shut(S, (text, k) => say(S, text, k));
     for (const p of S.people) if (seated(p) && !p.have && p.k != "sleep" && !p.child) {
       if (seatOf(S, p).window && rnd(S) < 0.5) { p.on = null; p.k = "window"; p.act = pick(S, S.dark ? ["Watching the lights of the gate slide away", "Watching the wands of the ground crew"] : ["Watching the terminal slide away", "Watching the tug push them back", "Waving at the ground crew"]); p.left = between(S, 30, 110); }
       else if (!period(S) && (p.k == "phone" || rnd(S) < 0.12)) { p.on = null; p.k = "phone"; p.act = pick(S, ["Putting the phone in flight mode", "Sending one last message"]); p.left = between(S, 15, 60); }
@@ -1219,10 +1223,13 @@ function weather(S, dt, env) {
       cheer(p, p.nervous ? -5 : -2, "The turbulence was unsettling");
     }
   }
-  if (b > 0.2) S.calm = S.t + 90;
+  // (they wait until it has been smooth for a minute and a half; or for the seatbelt sign to go off, which is the flight deck saying that it is over: after
+  // that it takes more than a few light bumps to have them sit down again)
+  if (S.rough && !S.belts && S.beltsAt > S.rough && !(S.cleared > S.rough) && b < 0.34) { S.cleared = S.t; S.calm = S.t + 8; }
+  if (b > (S.t - (S.cleared ?? -1e9) < 5 * MIN ? 0.34 : 0.2)) S.calm = S.t + 90;
   const rough = S.t < (S.calm || 0);
   if (rough && !S.rough) { S.rough = S.t; if (S.free) pa(S, "Rough air: the crew stop and sit down", ROUGH); }
-  if (!rough && S.rough) { S.rough = null; say(S, "Smoother again, the crew carry on"); }
+  if (!rough && S.rough) { const word = S.cleared > S.rough ? "The seatbelt sign is off: the crew get up and carry on" : "Smoother again, the crew carry on"; S.rough = null; say(S, word); }
 }
 function babies(S, dt) {
   if (!["climb", "descent", "approach", "cruise"].includes(S.stage)) return;
@@ -1244,7 +1251,8 @@ export function overtake(S, env) {
   const from = before ? env.total : S.toGo, to = air ? env.toGo : 0.5, gone = Math.min(from - to, 300), start = to + gone, T = env.total;
   if (!(gone > 1.5)) return 0;
   S.hand = null; S.byCall = false;
-
+  // (it was loaded in the meantime)
+  shut(S, () => {}, true);
   for (let s = 0, n = Math.round(gone * 60); s < n; s++) {
     const left = start - s / 60, up = Math.max(0, T - left), top = Math.max(env.alt || 0, 34000), alt = Math.max(1500, Math.min(top, (up / 19) * top, (left / 26) * top)), now = env.now - (n - s) * 1000;
     step(S, 1, { phase: left < 26 ? (alt < 3500 ? "approach" : "descent") : up < 19 ? "climb" : "cruise", alt, agl: alt, gs: 420, vs: 0, engines: true, belts: alt < 10000 || left < 18, bump: 0.01, touch: 0, dark: env.dark, toGo: left, total: T, now, hour: (env.hour - (n - s) / 3600 + 24) % 24 });

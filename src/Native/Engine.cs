@@ -27,8 +27,9 @@ namespace LiveCabin.Native
         public Engine(string dll)
         {
             if (LoadLibrary(dll) == IntPtr.Zero) throw new InvalidOperationException("The cabin's engine could not be loaded (" + Marshal.GetLastWin32Error() + ")");
-            // (one thread for all of it, and a heap that stays small)
-            mr_init_v8(Bytes("--single-threaded --expose-gc --max-semi-space-size=2"), Bytes("")); ready = done.SafeWaitHandle.DangerousGetHandle(); back = (id, v) => { if (id == asked) { answer = v; done.Set(); } else mr_free_value(context, v); }; context = mr_init_context(back);
+            // (one thread for all of it, and a heap that stays small. On that one thread what runs often is also compiled, which took up to fifty milliseconds in
+            // the middle of a frame: so only what is small is, and only a little at a time. With a thread beside it for that, it falls over on Windows)
+            mr_init_v8(Bytes("--single-threaded --expose-gc --max-semi-space-size=2 --max-optimized-bytecode-size=1000 --max-inlined-bytecode-size-cumulative=200"), Bytes("")); ready = done.SafeWaitHandle.DangerousGetHandle(); back = (id, v) => { if (id == asked) { answer = v; done.Set(); } else mr_free_value(context, v); }; context = mr_init_context(back);
         }
         static byte[] Bytes(string s) { var b = new byte[Encoding.UTF8.GetByteCount(s) + 1]; Encoding.UTF8.GetBytes(s, 0, s.Length, b, 0); return b; }
         Value* Ask(string code)

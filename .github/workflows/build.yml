@@ -44,15 +44,18 @@ jobs:
           Copy-Item out/LiveCabin.exe give/
       - name: Open it, the .exe by itself as it is given out, and give it a hard time
         run: |
-          node tools/make-flight.mjs rp747
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           Add-Type 'using System; using System.Runtime.InteropServices; public static class W {
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
-            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr w, int x, int y, int wide, int high, bool paint); [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr w, uint m, IntPtr a, IntPtr b); }'
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr w, int x, int y, int wide, int high, bool paint); [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr w, uint m, IntPtr a, IntPtr b);
+            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b); public delegate bool Each(IntPtr w, IntPtr l); [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr w, Each f, IntPtr l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+            public struct Box { public int L, T, R, B; } [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out Box b);
+            public static IntPtr Cabin(IntPtr w) { IntPtr best = IntPtr.Zero; long most = 0; EnumChildWindows(w, (c, l) => { Box b; GetWindowRect(c, out b); long a = (long)(b.R - b.L) * (b.B - b.T); if (IsWindowVisible(c) && a > most) { most = a; best = c; } return true; }, IntPtr.Zero); return best; } }'
           function Shot($name) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd/shot/$name.png") }
           # (how long until there is a window: the first time, when it puts its engine on the disk, and after that)
           foreach ($time in "The first time", "After that") {
-            $clock = [System.Diagnostics.Stopwatch]::StartNew(); $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable" -PassThru
+            node tools/make-flight.mjs rp747 | Out-Null
+            $clock = [System.Diagnostics.Stopwatch]::StartNew(); $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable", "--watch" -PassThru -RedirectStandardOutput "watch-$($time.Length).txt"
             while (-not $app.HasExited -and (Get-Process -Id $app.Id).MainWindowHandle -eq 0 -and $clock.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 10 }
             "{0} it is open in {1:n0} ms" -f $time, $clock.Elapsed.TotalMilliseconds; Start-Sleep 2
             if ($time -eq "The first time") { Stop-Process $app; Start-Sleep 1 }
@@ -63,6 +66,14 @@ jobs:
           $w = (Get-Process -Id $app.Id).MainWindowHandle; if (-not $w -or $w -eq 0) { throw "It has no window" }
           $o = (Get-Process -Name notepad | Where-Object MainWindowHandle | Select-Object -First 1).MainWindowHandle
           Shot before
+          # zoomed in and out, and dragged about close up: how long the longest frames take
+          [W]::SetForegroundWindow($w) | Out-Null; $c = [W]::Cabin($w); $b = New-Object W+Box; [W]::GetWindowRect($c, [ref]$b) | Out-Null; $mx = [int](($b.R - $b.L) / 2); $my = [int](($b.B - $b.T) / 2 + 20)
+          function At($x, $y) { [IntPtr][long](([long]$y -shl 16) -bor ($x -band 0xffff)) }
+          function Wheel($n) { [W]::PostMessage($c, 0x20A, [IntPtr][long](([long]$n * 120) * 65536), (At ($b.L + $mx) ($b.T + $my))) | Out-Null }
+          function Said($what) { Start-Sleep 6; $l = Get-Content watch-10.txt | Select-Object -Last 2 | Select-Object -First 1; foreach ($x in $l) { if ($x -match "ms: ([^|]*)") { "{0}: {1}" -f $what, $Matches[1] } } }
+          Said "left alone"; 1..6 | ForEach-Object { Wheel 1; Start-Sleep -Milliseconds 90 }; Said "zoomed in"
+          foreach ($k in 1..20) { $x = $mx + 300; [W]::PostMessage($c, 0x201, [IntPtr]1, (At $x $my)) | Out-Null; foreach ($j in 1..14) { $x -= 40 * $(if ($k -gt 10) { -1 } else { 1 }); [W]::PostMessage($c, 0x200, [IntPtr]1, (At $x $my)) | Out-Null; Start-Sleep -Milliseconds 16 }; [W]::PostMessage($c, 0x202, [IntPtr]0, (At $x $my)) | Out-Null; Start-Sleep -Milliseconds 120 }; Said "dragged"; Shot close
+          foreach ($k in 1..12) { Wheel $(if ($k % 2) { -2 } else { 2 }); Start-Sleep -Milliseconds 700 }; Said "zoomed about"; 1..6 | ForEach-Object { Wheel -1; Start-Sleep -Milliseconds 60 }; Said "zoomed out"
           # from one window to the other, as quickly as can be, as well as smaller, larger, away and back
           for ($n = 0; $n -lt 400 -and -not $app.HasExited; $n++) {
             [W]::SetForegroundWindow($(if ($n % 2) { $w } else { $o })) | Out-Null

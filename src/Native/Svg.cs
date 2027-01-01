@@ -216,9 +216,41 @@ namespace LiveCabin.Native
             return n < 0;
         }
         static readonly string[] Nothing = new string[0];
-        public void Draw(Target on, string svg, Mat at) => Draw(on, svg, at, Style.Plain, new List<string[]>(), new Dictionary<string, string>(), new Dictionary<string, List<float>>());
-        // named: what can be used again by its name. cuts: what can be cut out with
-        void Draw(Target on, string svg, Mat at, Style s0, List<string[]> around, Dictionary<string, string> named, Dictionary<string, List<float>> cuts)
+        // One shape of a drawing: a box, a round box, an oval or a path, where it is, and what it is filled and lined with. Or the beginning (4) and the end
+        // (5) of what is cut out with a path
+        sealed class Item { public int Kind; public Box At, Seen; public float RX, RY, W, FillA, LineA; public IntPtr Shape, Ends; public Mat M; public Paint Fill, Line; }
+        // A drawing that has been read, to be drawn from at any size
+        public sealed class Scene : IDisposable { internal readonly List<object> Items = new List<object>(); public void Dispose() { foreach (Item i in Items) D2D.Free(ref i.Shape); Items.Clear(); } }
+        public Scene Read(string svg) { var x = new Scene(); Draw(null, svg, Mat.One, Style.Plain, new List<string[]>(), new Dictionary<string, string>(), new Dictionary<string, List<float>>(), x.Items); return x; }
+        // as much of it as is in the box, which is in its own measure; at is where it goes
+        public void Play(Target on, Scene x, Mat at, Box want)
+        {
+            int skip = 0; var cut = new Stack<(Target, Item)>();
+            foreach (Item i in x.Items)
+            {
+                if (i.Kind == 5) { if (skip > 0) { skip--; continue; } var (back, of) = cut.Pop(); var m = at.In(of.M); on.Set(Mat.One); D2D.Must(on.End(), "A picture"); var brush = back.Brush(on, m); back.Set(m); back.Fill(of.Shape, brush); D2D.Free(ref brush); on.Dispose(); on = back; continue; }
+                if (skip > 0) { if (i.Kind == 4) skip++; continue; }
+                if (i.Seen.R < want.L || i.Seen.L > want.R || i.Seen.B < want.T || i.Seen.T > want.B) { if (i.Kind == 4) skip = 1; continue; }
+                if (i.Kind == 4) { cut.Push((on, i)); var apart = on.Picture(on.Wide, on.High); apart.Begin(); apart.Clear(default); on = apart; continue; }
+                on.Set(at.In(i.M)); Put(on, i);
+            }
+        }
+        static void Put(Target on, Item i)
+        {
+            IntPtr Brush(Paint p, double o) { if (p.G != null) return on.Shade(p.G, i.At, o); var c = p.C; c.A *= (float)o; return on.Solid(c); }
+            bool fill = !i.Fill.None, line = !i.Line.None && i.W > 0;
+            if (i.Kind == 0 || i.Kind == 1) { var r = new Round { Rect = i.At, RX = i.RX, RY = i.RY }; if (fill) { if (i.Kind == 1) on.Fill(r, Brush(i.Fill, i.FillA)); else on.Fill(i.At, Brush(i.Fill, i.FillA)); } if (line) on.Line(r, Brush(i.Line, i.LineA), i.W); }
+            else if (i.Kind == 2) { var e = new Oval { C = new Pt((i.At.L + i.At.R) / 2, (i.At.T + i.At.B) / 2), RX = i.RX, RY = i.RY }; if (fill) on.Fill(e, Brush(i.Fill, i.FillA)); if (line) on.Line(e, Brush(i.Line, i.LineA), i.W); }
+            else { if (fill) on.Fill(i.Shape, Brush(i.Fill, i.FillA)); if (line) on.Line(i.Shape, Brush(i.Line, i.LineA), i.W, i.Ends); }
+        }
+        // where a shape is in the whole of the drawing, with the line around it
+        static Box Where(Box b, Mat m, double w)
+        {
+            double l = double.MaxValue, t = l, r = double.MinValue, o = r; foreach (var (x, y) in new[] { (b.L - w, b.T - w), (b.R + w, b.T - w), (b.L - w, b.B + w), (b.R + w, b.B + w) }) { double X = m.A * x + m.C * y + m.E, Y = m.B * x + m.D * y + m.F; l = Math.Min(l, X); r = Math.Max(r, X); t = Math.Min(t, Y); o = Math.Max(o, Y); } return new Box(l, t, r, o);
+        }
+        public void Draw(Target on, string svg, Mat at) => Draw(on, svg, at, Style.Plain, new List<string[]>(), new Dictionary<string, string>(), new Dictionary<string, List<float>>(), null);
+        // named: what can be used again by its name. cuts: what can be cut out with. kept: where it is put instead of being drawn
+        void Draw(Target on, string svg, Mat at, Style s0, List<string[]> around, Dictionary<string, string> named, Dictionary<string, List<float>> cuts, List<object> kept)
         {
             var styles = new Stack<Style>(); var mats = new Stack<Mat>(); var m0 = at; int skip = 0, defs = 0; var own_ = new Stack<Dictionary<string, string>>(); var cut = new Stack<(int, Target, IntPtr, Mat)>();
             foreach (var t in Tags(svg))
@@ -228,7 +260,7 @@ namespace LiveCabin.Native
                 if (skip > 0) continue;
                 if (t.Close) { if (t.Name != "g") continue; s0 = styles.Pop(); m0 = mats.Pop(); around.RemoveAt(around.Count - 1); var v = own_.Pop(); if (v != null) foreach (var k in v) if (k.Value == null) vars.Remove(k.Key); else vars[k.Key] = k.Value;
                     // (what was cut is drawn apart, and then put in its place through the hole)
-                    if (cut.Count > 0 && cut.Peek().Item1 == styles.Count) { var (_, back, hole, m1) = cut.Pop(); on.Set(Mat.One); D2D.Must(on.End(), "A picture"); var brush = back.Brush(on, m1); back.Set(m1); back.Fill(hole, brush); D2D.Free(ref brush); D2D.Free(ref hole); on.Dispose(); on = back; }
+                    if (cut.Count > 0 && cut.Peek().Item1 == styles.Count) { if (kept != null) { cut.Pop(); kept.Add(new Item { Kind = 5 }); continue; } var (_, back, hole, m1) = cut.Pop(); on.Set(Mat.One); D2D.Must(on.End(), "A picture"); var brush = back.Brush(on, m1); back.Set(m1); back.Fill(hole, brush); D2D.Free(ref brush); D2D.Free(ref hole); on.Dispose(); on = back; }
                     continue; }
                 // what it says of itself, then what its class says, then its own style
                 var s = s0; double group = s0.Opacity; s.Opacity = 1; var m = m0; string own = null; var cls = Nothing;
@@ -242,31 +274,25 @@ namespace LiveCabin.Native
                 s.Opacity *= group;
                 if (t.Name == "g") { if (t.Empty) continue; Dictionary<string, string> v = null;
                     if (own != null && own.Contains("--")) { v = new Dictionary<string, string>(); foreach (var d in Declared(own)) if (d.Key.StartsWith("--")) { v[d.Key] = vars.TryGetValue(d.Key, out var was) ? was : null; vars[d.Key] = d.Value; } }
-                    var c = t["clip-path"]; if (c != null && cuts.TryGetValue(c.Substring(5).TrimEnd(')'), out var edge)) { cut.Push((styles.Count, on, D2D.Geometry(edge), m)); var apart = on.Picture(on.Wide, on.High); apart.Begin(); apart.Clear(default); on = apart; }
+                    var c = t["clip-path"]; if (c != null && cuts.TryGetValue(c.Substring(5).TrimEnd(')'), out var edge)) { if (kept != null) { var hole = D2D.Geometry(edge); cut.Push((styles.Count, null, IntPtr.Zero, m)); kept.Add(new Item { Kind = 4, Shape = hole, M = m, Seen = Where(D2D.Bounds(hole), m, 0) }); } else { cut.Push((styles.Count, on, D2D.Geometry(edge), m)); var apart = on.Picture(on.Wide, on.High); apart.Begin(); apart.Clear(default); on = apart; } }
                     own_.Push(v); styles.Push(s0); mats.Push(m0); around.Add(cls); s0 = s; m0 = m; continue; }
-                if (t.Name == "use") { if (named.TryGetValue((t["href"] ?? "#").Substring(1), out var what)) Draw(on, what, m.In(Mat.Move(t.N("x"), t.N("y"))), s, around, named, cuts); continue; }
+                if (t.Name == "use") { if (named.TryGetValue((t["href"] ?? "#").Substring(1), out var what)) Draw(on, what, m.In(Mat.Move(t.N("x"), t.N("y"))), s, around, named, cuts, kept); continue; }
                 if (s.Hidden || s.Opacity <= 0) continue;
-                on.Set(m);
-                float w = (float)s.Width; bool line = !s.Line.None && w > 0; double fa = s.Opacity * s.FillA, la = s.Opacity * s.LineA;
-                IntPtr Brush(Paint p, Box b, double o) { if (p.G != null) return on.Shade(p.G, b, o); var c = p.C; c.A *= (float)o; return on.Solid(c); }
+                var o = new Item { M = m, W = (float)s.Width, FillA = (float)(s.Opacity * s.FillA), LineA = (float)(s.Opacity * s.LineA), Fill = s.Fill, Line = s.Line };
                 if (t.Name == "rect")
                 {
-                    double x = t.N("x"), y = t.N("y"), wide = t.N("width"), high = t.N("height"), rx = t.N("rx", t.N("ry")); var b = new Box(x, y, x + wide, y + high); var r = new Round { Rect = b, RX = (float)Math.Min(rx, wide / 2), RY = (float)Math.Min(t.N("ry", rx), high / 2) };
-                    if (wide <= 0 || high <= 0) continue;
-                    if (!s.Fill.None) { if (rx > 0) on.Fill(r, Brush(s.Fill, b, fa)); else on.Fill(b, Brush(s.Fill, b, fa)); }
-                    if (line) on.Line(r, Brush(s.Line, b, la), w);
+                    double x = t.N("x"), y = t.N("y"), wide = t.N("width"), high = t.N("height"), rx = t.N("rx", t.N("ry")); if (wide <= 0 || high <= 0) continue;
+                    o.Kind = rx > 0 ? 1 : 0; o.At = new Box(x, y, x + wide, y + high); o.RX = (float)Math.Min(rx, wide / 2); o.RY = (float)Math.Min(t.N("ry", rx), high / 2);
                 }
-                else if (t.Name == "circle" || t.Name == "ellipse")
+                else if (t.Name == "circle" || t.Name == "ellipse") { double rx = t.N("r", t.N("rx")), ry = t.N("r", t.N("ry")), x = t.N("cx"), y = t.N("cy"); o.Kind = 2; o.RX = (float)rx; o.RY = (float)ry; o.At = new Box(x - rx, y - ry, x + rx, y + ry); }
+                else if (t.Name == "path") { var d = t["d"]; if (string.IsNullOrEmpty(d)) continue; o.Kind = 3; o.Shape = D2D.Geometry(Path(d)); o.Ends = D2D.Stroke(s.Ends, s.Corners); if (kept != null || s.Fill.G != null || s.Line.G != null) o.At = D2D.Bounds(o.Shape); }
+                else if (t.Name == "text" && !s.Fill.None)
                 {
-                    double rx = t.N("r", t.N("rx")), ry = t.N("r", t.N("ry")), x = t.N("cx"), y = t.N("cy"); var e = new Oval { C = new Pt(x, y), RX = (float)rx, RY = (float)ry }; var b = new Box(x - rx, y - ry, x + rx, y + ry);
-                    if (!s.Fill.None) on.Fill(e, Brush(s.Fill, b, fa)); if (line) on.Line(e, Brush(s.Line, b, la), w);
+                    var d = Letters?.Invoke(t.Text.Replace("&amp;", "&"), t.N("x"), t.N("y"), s.Size, s.Weight >= 600, s.Centred, s.About); if (d == null || d.Count == 0) continue;
+                    o.Kind = 3; o.Shape = D2D.Geometry(d); o.Line = new Paint { None = true }; if (kept != null) o.At = D2D.Bounds(o.Shape);
                 }
-                else if (t.Name == "path")
-                {
-                    var d = t["d"]; if (string.IsNullOrEmpty(d)) continue; var g = D2D.Geometry(Path(d)); var b = s.Fill.G != null || s.Line.G != null ? D2D.Bounds(g) : default;
-                    if (!s.Fill.None) on.Fill(g, Brush(s.Fill, b, fa)); if (line) on.Line(g, Brush(s.Line, b, la), w, D2D.Stroke(s.Ends, s.Corners)); D2D.Free(ref g);
-                }
-                else if (t.Name == "text" && !s.Fill.None) { var c = s.Fill.C; c.A *= (float)fa; var d = Letters?.Invoke(t.Text.Replace("&amp;", "&"), t.N("x"), t.N("y"), s.Size, s.Weight >= 600, s.Centred, s.About); if (d == null || d.Count == 0) continue; var g = D2D.Geometry(d); on.Fill(g, on.Solid(c)); D2D.Free(ref g); }
+                else continue;
+                if (kept != null) { o.Seen = Where(o.At, m, o.Line.None ? 0 : o.W * 2); kept.Add(o); } else { on.Set(m); Put(on, o); D2D.Free(ref o.Shape); }
             }
         }
 

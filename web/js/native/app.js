@@ -4,7 +4,7 @@ import "./host.js";
 import { Canvas, begin, buffer, end, lost, strings } from "./canvas.js";
 import { against, review } from "../review.js";
 import { ageWords } from "../children.js";
-import { divert, tieOf, wet } from "../events.js";
+import { divert, tieOf, waitsFor, wet } from "../events.js";
 import { cast, lines, sentences } from "../lines.js";
 import { alternates, city } from "../places.js";
 import { ABOVE, above, choices, layout, LAYOUTS, smokable } from "../layout.js";
@@ -52,7 +52,7 @@ const GROUND = () => ({ phase: "gate", alt: 0, agl: 0, gs: 0, vs: 0, belts: null
 // what the cabin goes by now, and how fast; null while it has to wait
 function current(dt) {
   if (demo) {
-    if (!["waiting", "boarding", "turn"].includes(S.stage)) demo.min += (dt * demo.rate) / 60;
+    if (!["waiting", "boarding", "turn"].includes(S.stage) && !(S.stage == "ready" && !S.pushed && !S.go && demo.min < 1)) demo.min += (dt * demo.rate) / 60;
     return [demoAt(demo.min, flight.mins, demo.at), demo.rate];
   }
   if (fresh()) return sim.paused ? null : [fromSim(sim, flight), Math.max(1, sim.rate || 1)];
@@ -83,7 +83,7 @@ function advance() {
   if (!demo && fresh()) { if (now - went > 60e3) overtake(S, env); went = now; strayed(); }
   if (demo || !atGate()) fast = 1;
   step(S, dt * c[1] * fast, env);
-  for (const e of S.events.splice(0)) speak(e);
+  for (const e of S.events.splice(0)) { if (e.ready && prefs.tell !== false) tell("notify", `${prefs.sound ? "" : "chime"}\nGood to go\n${title() ? `${title()}: ` : ""}everyone is on board, the hold is closed and the doors are armed.`); speak(e); }
 }
 // about to land a long way from where the flight was going: it has been diverted, to the airport ahead
 let strays = false;
@@ -104,7 +104,7 @@ function divertTo(a, auto = false) {
   
 }
 let shown = 0, keptAt = 0, renewing = false;
-function putBy(x) { tell("keep", x ? JSON.stringify(x) : ""); }
+let held_ = null; function putBy(x) { held_ = x ? JSON.stringify(x) : ""; tell("keep", ""); }
 // the flight as it is now, for when the app is opened again. A demo is only kept through an update
 function keep(update = false) { renewing ||= update; keptAt = Date.now(); if (S && (!demo || renewing)) putBy({ S, flight, demo, at: keptAt }); }
 
@@ -225,16 +225,17 @@ function header() {
     ...(demo ? [1, 10, 30].map((r) => ["rate" + r, r + "×", demo.rate == r ? "o" : ""]) : []),
     ...(prefs.sound && making ? [["#", making]] : []), ["sound", "Sound", prefs.sound ? "o" : "", "Read the announcements aloud"], ...(prefs.sound ? [["~", "volume", String(Math.round((prefs.volume ?? 0.8) * 100)), "How loud"]] : []),
     ...(S ? [["new", Date.now() - sure < 4000 ? "Press again to end it" : "New flight", ""]] : []), ["more", "More", "", "Settings, updates and help"]],
-    menu: [["ontop", "Keep on top of other windows", prefs.ontop ? "o" : ""], ["smooth", "Smoother behind X-Plane (30 a second)", prefs.smooth ? "o" : ""], ["-"], ["updates", "Check for updates", ""], ["report", "Report a problem", ""], ["about", "Licences and credits", ""]] };
+    menu: [["ontop", "Keep on top of other windows", prefs.ontop ? "o" : ""], ["smooth", "Smoother behind X-Plane (30 a second)", prefs.smooth ? "o" : ""], ["tell", "Tell me when it is good to go", prefs.tell === false ? "" : "o"], ["-"], ["updates", "Check for updates", ""], ["report", "Report a problem", ""], ["about", "Licences and credits", ""]] };
 }
 const landing = (a) => (!calls(S).length || calls(S).every((n) => S.told[n]) ? [] : [["#", "Minutes to landing"], ...calls(S).map((n) => ["m" + n, `${S.told[n] ? "✓ " : ""}${n}`, (a?.[0] == "m" + n ? "p" : "") + (S.told[n] ? "x" : ""), callText(n).join(". ")])]);
 const hurry = () => (!atGate() ? [] : [...(demo ? [] : [["#", "Speed"], ...[1, 5, 20].map((r) => ["fast" + r, r + "×", fast == r ? "o" : ""])]), ["finish", { boarding: "Finish boarding", leaving: "Everyone off now", turn: "Finish turnaround" }[S.stage] || (S.hold.st == "loading" ? "Finish loading" : "Finish unloading"), ""]]);
 const flying = () => ["climb", "cruise", "descent", "approach"].includes(S.stage);
 function acts(a, q) {
   const flying_ = flying(), waits = !demo && !fresh() && !["waiting", "boarding", "ready", "leaving", "empty", "turn"].includes(S.stage);
-  const note = waits ? "No reading from X-Plane, so the cabin is waiting" : S.stage == "empty" ? report(q) : a ? (/^m\d/.test(a[0]) ? `${a[0].slice(1)} minutes: ${a[2].toLowerCase()}` : a[2]) : S.stage == "turn" ? (S.turn.ready ? (S.turn.next ? "Ready once the bags are on" : "The cabin is ready. Add the next flight to go on") : S.turn.staff.find((c) => c.id == "c0")?.act || S.turn.staff[0]?.act || S.crew[0].act) : S.rough ? "Rough air: the crew are belted in" : S.svc ? (S.crew.find((c) => c.cart) || S.crew.find((c) => c.job == "service") || S.crew[0]).act : S.fine?.k ? S.crew.find((c) => c.job == "hand")?.act || "" : S.secured && !S.sat ? "Cabin secure" : S.sat && flying_ ? "The crew are belted in" : S.stage == "boarding" ? `${q.on} of ${q.all} on board${S.order.length && S.wave != null ? `, now ${waveName(S, S.wave)}` : ""}` : S.stage == "leaving" ? `${q.on} still on board` : "";
+  const atStand = S.stage == "ready" && !S.pushed;
+  const note = waits ? "No reading from X-Plane, so the cabin is waiting" : S.stage == "empty" ? report(q) : a ? (/^m\d/.test(a[0]) ? `${a[0].slice(1)} minutes: ${a[2].toLowerCase()}` : a[2]) : S.stage == "turn" ? (S.turn.ready ? (S.turn.next ? "Ready once the bags are on" : "The cabin is ready. Add the next flight to go on") : S.turn.staff.find((c) => c.id == "c0")?.act || S.turn.staff[0]?.act || S.crew[0].act) : S.rough ? "Rough air: the crew are belted in" : S.svc ? (S.crew.find((c) => c.cart) || S.crew.find((c) => c.job == "service") || S.crew[0]).act : S.fine?.k ? S.crew.find((c) => c.job == "hand")?.act || "" : S.secured && !S.sat ? "Cabin secure" : S.sat && flying_ ? "The crew are belted in" : S.stage == "boarding" ? `${q.on} of ${q.all} on board${S.order.length && S.wave != null ? `, now ${waveName(S, S.wave)}` : ""}` : S.stage == "leaving" ? `${q.on} still on board` : atStand ? (S.go ? "Good to go: push back when you like" : `Not ready to go yet: waiting for ${waitsFor(S).join(" and ")}`) : "";
   const g = weights(S), busy = ["loading", "unloading"].includes(S.hold.st) ? ` Bags ${S.hold.st == "loading" ? `loaded: ${g.n} of ${g.of}` : `off: ${g.of - g.n} of ${g.of}`}.` : "";
-  return { note: note + (busy && note ? "." : "") + busy, left: [["belt", `Seatbelts ${S.belts ? "on" : "off"}`, S.belts ? "b" : "", "Follows X-Plane until you switch it here"], ...(S.hand != null ? [["auto", "Automatic", "", "Follow X-Plane again"]] : [])],
+  return { good: atStand && S.go ? 1 : 0, note: note + (busy && note ? "." : "") + busy, left: [["belt", `Seatbelts ${S.belts ? "on" : "off"}`, S.belts ? "b" : "", "Follows X-Plane until you switch it here"], ...(S.hand != null ? [["auto", "Automatic", "", "Follow X-Plane again"]] : [])],
     buttons: [...(["empty", "turn"].includes(S.stage) && prefs.review ? [["review", "Flight summary", ""]] : []), ...(S.stage == "waiting" && S.hold.st == "wait" && S.hold.items.length ? [["load", "Load the bags", ""]] : []), ...hurry(), ...landing(a), ...(flying_ && !S.sat && !diverting ? [["divert", "Divert", "", "Land somewhere else"]] : []), ...(a?.[0] && !/^m\d/.test(a[0]) ? [[a[0], a[1], "p"]] : [])] };
 }
 const kg = (n) => `${Math.round(n).toLocaleString("en-GB")} kg`;
@@ -411,6 +412,7 @@ function updates() {
 function pressed(k) {
   if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) tell("hush"); }
   else if (k == "smooth") keepPrefs({ smooth: !prefs.smooth });
+  else if (k == "tell") keepPrefs({ tell: prefs.tell === false });
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell("ontop", prefs.ontop ? "1" : ""); }
   else if (k == "check" || k == "install") { if (k == "install") keep(true); tell(k); }
   else if (k == "report") tell("report", told()); else if (k == "issue") { noted = null; tell("issue"); } else if (k == "noted") noted = null;
@@ -458,13 +460,13 @@ globalThis.app = {
   },
   // a frame: gives how long to wait for the next, in milliseconds, or less than nothing where there was nothing new to draw
   frame(t, w, h, strip, dpi) {
-    host.time = t; host.turn(); if (!S || looking) return -200; begin(); native.left = 30; native.was = native.short; native.short = false; stripNew = false;
+    host.time = t; host.turn(); if (!S || looking) return -200; begin(); native.left = t - touched < 1500 ? 10 : 20; native.was = native.short; native.short = false; stripNew = false;
     for (const [c, high] of [[view$, h], [strip$, strip]]) if (c.width != w || c.height != high) { c.width = w; c.height = high; c.clientWidth = w / dpi; c.clientHeight = high / dpi; if (c == strip$) stripAt = -1e9; }
     advance(); const same = paint(t) === false; idle = same ? idle + 1 : 0; const any = end();
     return same && !stripNew && !any ? -pause() : pause();
   },
   // twice a second. hidden: nothing is being drawn
-  tick(t, hidden) { host.time = t; host.turn(); if (S) { if (hidden) { begin(); advance(); } if (renewing || Date.now() - keptAt > 10e3) keep(); } ready(); finished(); }, voice(words) { making = words; }, reported(ok) { noted = ok ? "copied" : "failed"; },
+  tick(t, hidden) { host.time = t; host.turn(); if (S) { if (hidden) { begin(); advance(); } if (renewing || Date.now() - keptAt > (now() - touched < 3000 ? 60e3 : 20e3)) keep(); } ready(); finished(); }, voice(words) { making = words; }, reported(ok) { noted = ok ? "copied" : "failed"; },
   lost(t) { host.time = t; lost(); forget(); view$.lost(); strip$.lost(); },
   again() { again(); stripAt = -1e9; }, front(on) { front = on; }, touch(t) { host.time = t; touched = t; },
   state(t, json) { host.time = t; const v = JSON.parse(json); link = v.link; if (v.reading) { sim = v.reading; simAt = Date.now() - (v.age || 0) * 1000; if (!S) nearest(); } },
@@ -485,5 +487,7 @@ globalThis.app = {
     }
     return Object.keys(ui).length || messages.length ? JSON.stringify({ ui, messages: messages.splice(0) }) : "";
   },
+  // (the last that was put by, once)
+  kept() { const s = held_; held_ = null; return s; },
   memory: () => JSON.stringify(memory()), get S() { return S; },
 };

@@ -600,13 +600,6 @@ test("a full cabin of 514 costs next to nothing to work out, even with every tro
   assert.ok((performance.now() - a) / 2000 < 0.6, "too slow");
 });
 
-test("the picture of the aircraft and the still picture made from it agree on how much of it there is", async () => {
-  const { whole } = await import("../../web/js/still.js");
-  assert.equal(whole(1, 700, 0, 3000), true);
-  assert.equal(whole(2.4, 1000, 0, 6000), false);
-  assert.match((await import("node:fs")).readFileSync(new URL("../../web/js/draw.js", import.meta.url), "utf8"), /tight = [^,]*!whole\(/);
-});
-
 const booked = (o) => create({ pax: 140, layout: "ba", to: "Rome", dep: "EGLL", from: "London", cargo: 900, real: true, ...o }, 0);
 const doorsShut = (S) => { press(S, "board"); let i = 0; while (!(S.stage == "ready" && S.close?.st == "done") && i++ < 9000) step(S, 1, demoAt(0, 95)); assert.ok(i < 9000, `still ${S.stage}`); return S; };
 const said = (S, x) => S.log.some((l) => x.test(l.text));
@@ -794,6 +787,27 @@ test("pushed back, they are on their way: no longer waiting, and the safety demo
   // moving before everybody is on board: they are hurried, as on the way to the runway
   const T = create({ seed: 8, pax: 130, layout: "a320" }, 0); press(T, "board"); for (let i = 0; i < 100; i++) step(T, 2, env({})); assert.equal(T.stage, "boarding"); step(T, 1, env({ push: true, gs: 2 }));
   assert.equal(T.stage, "ready"); assert.ok(T.people.every((p) => ["seat", "gone"].includes(p.st)));
+});
+
+test("after rough air the crew get up when the seatbelt sign goes off, or when it has been smooth for a while", () => {
+  const fly = (after) => { const S = create({ seed: 5, pax: 120, layout: "eco", dep: "EGLL", from: "London", to: "Rome", cargo: 0 }, 0); press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 150)); let m = 0; for (; m < 60; m += 1 / 30) step(S, 2, { ...demoAt(m, 150), bump: 0.01 });
+    const sit = () => S.crew.filter((c) => c.job == "jump").length, at = S.t; for (; S.t < at + 120 || (sit() < 4 && S.t < at + 700); m += 1 / 60) step(S, 1, { ...demoAt(m, 150), bump: 0.26, belts: true }); assert.ok(S.rough && sit() >= 3, `${sit()} sat down`);
+    const from = S.t; while (S.rough && S.t < from + 400) { m += 1 / 60; step(S, 1, { ...demoAt(m, 150), ...after }); } const up = S.t - from; for (let i = 0; i < 40; i++) { m += 1 / 60; step(S, 1, { ...demoAt(m, 150), ...after }); } assert.equal(sit(), 0); return up; };
+  const off = fly({ belts: false, bump: 0.22 }), smooth = fly({ belts: true, bump: 0.02 }); assert.ok(off < 20, `${off} s`); assert.ok(smooth > 60 && smooth < 110, `${smooth} s`);
+});
+
+test("it says once when it is good to go, and nothing goes into the hold once it moves", () => {
+  const env = (more) => ({ ...demoAt(0, 120), engines: false, ...more });
+  for (const layout of ["a320", "ba77w"]) {
+    const S = create({ seed: 8, pax: 120, layout, dep: "EGLL", cargo: 2500, real: true }, 0); press(S, "board"); let told = 0, i = 0;
+    for (; i < 9000 && !(S.go && S.t > S.go + 120); i++) { step(S, 1, env({})); for (const e of S.events.splice(0)) if (e.ready) { told++; assert.equal(S.stage, "ready"); assert.equal(S.hold.st, "stowed"); assert.equal(S.close.st, "done"); assert.ok(S.people.every((p) => ["seat", "gone", "lav"].includes(p.st) || p.hidden)); } }
+    assert.equal(told, 1, layout); assert.equal(S.log.filter((x) => /^Good to go/.test(x.text)).length, 1); const n = weights(S).n; for (let k = 0; k < 100; k++) step(S, 1, env({ push: true, gs: 2 })); assert.equal(weights(S).n, n); assert.ok(!S.hold.left && !S.log.some((x) => /left behind/.test(x.text)));
+    // pushed back too soon: what is in stays, and the rest is not put in, then or later
+    const T = create({ seed: 8, pax: 120, layout, dep: "EGLL", cargo: 2500, real: true }, 0); press(T, "board"); while (T.hold.items.filter((x) => x.st == "in").length < 4) step(T, 1, env({})); const all = T.hold.items.length;
+    step(T, 1, env({ push: true, gs: 2 })); const on = T.hold.items.length; assert.ok(on >= 4 && on < all); assert.equal(T.hold.left, all - on); for (let m = 1; m < 30; m += 1 / 30) { step(T, 2, demoAt(m, 120)); T.events.length = 0; } assert.equal(T.hold.items.length, on); assert.ok(!T.go && T.log.some((x) => x.text.includes(`${all - on} pieces were left behind`)) && !T.log.some((x) => /hurried into the hold/.test(x.text)));
+  }
+  // opened on the way to the runway, all of it is on board
+  const L = create({ seed: 3, pax: 100, layout: "a320", dep: "EGLL", cargo: 900, real: true }, 0); step(L, 1, demoAt(6, 120)); step(L, 1, demoAt(6.1, 120)); assert.equal(L.hold.st, "stowed"); assert.ok(L.hold.items.length && !L.hold.left);
 });
 
 test("long rough air makes a few ill and one or two of them sick, and they get over it; smooth air does not", () => {

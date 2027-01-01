@@ -1,5 +1,5 @@
 // What the app's JavaScript would otherwise have from a browser: a clock, waiting, and something to draw on. Loaded before anything else
-import { Canvas, Path2D, picture } from "./canvas.js";
+import { Canvas, Path2D, picture, scene } from "./canvas.js";
 const waits = []; let n = 0;
 globalThis.host = {
   time: 0,
@@ -13,7 +13,7 @@ globalThis.document = { createElement: () => new Canvas() };
 globalThis.Path2D = Path2D;
 // (the cabin is plain data)
 globalThis.structuredClone = (o) => JSON.parse(JSON.stringify(o));
-globalThis.native = { left: 30, picture };
+globalThis.native = { left: 30, picture, scene };
 // (the engine comes without the world's languages)
 Number.prototype.toLocaleString = function () { const [a, b] = String(+this).split("."); return a.replace(/\B(?=(\d{3})+$)/g, ",") + (b ? "." + b : ""); };
 String.prototype.localeCompare = function (o) { const a = this.split(/(\d+)/), b = String(o).split(/(\d+)/); for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] ?? "", y = b[i] ?? ""; if (x == y) continue; return i % 2 ? x - y : x.toLowerCase() < y.toLowerCase() ? -1 : 1; } return 0; };

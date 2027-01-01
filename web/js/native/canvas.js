@@ -4,7 +4,7 @@ export const buffer = new SharedArrayBuffer(4 * 1.5e6), out = new Float32Array(b
 // [0] how many numbers there are, [1] how many pieces of text go with them
 let n = 2, last = 0;
 export const strings = [];
-export const OP = { target: 1, make: 2, free: 3, picture: 4, matrix: 5, shape: 6, image: 7, clip: 8, unclip: 9, gradient: 10, path: 11, clear: 12, forget: 13 };
+export const OP = { target: 1, make: 2, free: 3, picture: 4, matrix: 5, shape: 6, image: 7, clip: 8, unclip: 9, gradient: 10, path: 11, clear: 12, forget: 13, scene: 14, play: 15, drop: 16 };
 const put = (...v) => { for (let i = 0; i < v.length; i++) out[n++] = v[i]; };
 export const begin = () => { n = 2; last = 0; strings.length = 0; now = [NaN]; };
 export const end = () => { out[0] = n; out[1] = strings.length; return n > 2; };
@@ -90,6 +90,8 @@ class Context {
   fillRect(x, y, w, h) { const l = new Line(); l.one = [0, x, y, w, h]; this.shape(l, this.fillStyle, 0); }
   clearRect(x, y, w, h) { this.here(); put(OP.clear, x, y, w, h); }
   clip() { const o = this.line.one; if (!o || o[0]) throw Error("only boxes can be clipped to"); this.here(); put(OP.clip, ...o.slice(1)); this.clips++; }
+  // a scene (below), of which only what is in this box is wanted
+  drawScene(x, a, b, e, f) { if (!x.id) return; this.here(); put(OP.play, x.id, a, b, e, f); }
   createLinearGradient(a, b, c, d) { return new Gradient(false, [a, b, c, d]); }
   createRadialGradient(a, b, r0, x, y, r) { return new Gradient(true, [x, y, r, r]); }
   drawImage(i, ...v) {
@@ -117,4 +119,7 @@ export function picture(svg, [x, y, w, h], px, big) {
   strings.push(typeof svg == "string" && svg ? svg : "<g></g>"); put(OP.picture, id, x, y, w, h, width, height, big ? 1 : 0);
   return { id, width, height, close() { if (!this.id) return; put(OP.free, this.id); this.id = this.width = this.height = 0; } };
 }
+// A drawing that is read once, and then drawn from at any size, as much of it as is asked for
+let scenes_ = 0;
+export function scene(svg) { const id = ++scenes_; strings.push(svg); put(OP.scene, id); return { id, close() { if (this.id) put(OP.drop, this.id); this.id = 0; } }; }
 export function lost() { shades.clear(); lines += 1000; now = [NaN]; }

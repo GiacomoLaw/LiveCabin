@@ -57,9 +57,11 @@ namespace LiveCabin
         // ---------- played ----------
         public void Say(string text, string[] parts, string voice, string plain)
         {
-            lock (line) { line.AddLast(new Said { Text = text, Parts = parts, Voice = voice, Plain = plain, At = DateTime.UtcNow }); while (line.Count > 2) line.RemoveFirst(); }
+            lock (line) { line.AddLast(new Said { Text = text, Parts = parts, Voice = voice, Plain = plain, At = DateTime.UtcNow }); while (line.Count > 3) line.RemoveFirst(); }
             if (reader == null) { reader = new Thread(Read) { IsBackground = true, Name = "Voice" }; reader.SetApartmentState(ApartmentState.STA); reader.Start(); } come.Set();
         }
+        // the chime by itself
+        public void Chime() => Say("", new string[0], "", "chime");
         public void Hush() { run++; lock (line) line.Clear(); }
         public void Dispose() { over = true; Hush(); come.Set(); again?.Dispose(); Stop(); }
         void Read()
@@ -71,7 +73,7 @@ namespace LiveCabin
                 // (one that has waited too long, as when time goes by faster, is left out)
                 if ((DateTime.UtcNow - s.At).TotalSeconds > 45) continue; int me = run;
                 try { var there = s.Parts.Select(p => Kokoro.Clip(s.Voice, p)).Where(File.Exists).ToList(); if (there.Count < s.Parts.Length && maker != null) there.Clear(); // (not half of it while the rest is being made)
-                    Play(Sound(there, s.Plain == "deck"), () => over || me != run); if (there.Count == 0 && !over && me == run) Windows(s, () => over || me != run); } catch (Exception e) { Program.Wrong(e); }
+                    Play(Sound(there, s.Plain == "deck"), () => over || me != run); if (there.Count == 0 && s.Plain != "chime" && !over && me == run) Windows(s, () => over || me != run); } catch (Exception e) { Program.Wrong(e); }
             }
         }
         const int Rate = 24000;

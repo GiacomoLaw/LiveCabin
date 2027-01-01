@@ -97,7 +97,7 @@ It follows the flight from there: boarding and loading, the safety demonstration
 - **More** has the rest: keeping the window above X-Plane, smoother drawing behind it, updates, and **Report a problem**, which copies what somebody needs to know to look into it (versions, what the app was doing and the last errors, without your name). The size and place of the window are remembered.
 - **Sound** reads the crew's announcements aloud. The slider beside it is how loud.
 
-Moving off before boarding or loading is done puts everyone and everything in place at once.
+When everyone is on board, the hold is closed and the doors are armed, it says **Good to go**, with a notification from Windows and a chime (**More** has a switch for it); until then it says what it is waiting for. Once the aircraft moves the hold is closed: what was not in yet is left behind. Anyone still on their way to a seat is put in it.
 
 ## Updates
 

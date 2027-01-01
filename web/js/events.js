@@ -1,6 +1,6 @@
 // What makes one flight different from the next: who turns up and who does not, the doors and the headcount, a long wait, the weather and the
 // warmth of the cabin, a go-around, and landing somewhere else. All of it plain data in S, moved on by eventStep (cabin.js).
-import { aboard, cheer, free, go, L_, nudge, pa, say, sweepOps, task, unsecure, wait } from "./cabin.js";
+import { READY, aboard, cheer, free, go, L_, nudge, pa, say, sweepOps, task, unsecure, wait } from "./cabin.js";
 import { offload } from "./hold.js";
 import { between, pick, rnd } from "./people.js";
 
@@ -121,6 +121,13 @@ const meant = (S) => S.cfg.meant || S.cfg.to;
 export const AWAY = (S, to = named(S)) => `Ladies and gentlemen, this is the flight deck. I am sorry to say that we are not able to land${meant(S) ? ` in ${meant(S)}` : " where we had planned"} today. We will be landing ${to ? `in ${to}` : "at another airport"} instead. There is nothing to worry about. The crew will tell you more as soon as we know it.`;
 export const AFTER_ALL = (S) => `Ladies and gentlemen, good news from the flight deck. We are able to go to ${meant(S) || "where we had planned"} after all.`;
 export const ELSEWHERE = (S, to = named(S)) => `Ladies and gentlemen, ${to ? `welcome to ${to}` : "we have arrived"}. We know that this is not where you wanted to be, and we are sorry. Our colleagues on the ground will tell you how you will get ${meant(S) ? `to ${meant(S)}` : "there"}.`;
+// everybody and everything on board, and all of it closed: said once
+export const waitsFor = (S) => [...(S.missing?.length ? ["passengers"] : []), ...(S.hold.off ? ["a bag that has to come off"] : S.hold.st != "stowed" ? ["the hold"] : []), ...(S.close?.st == "done" ? [] : ["the doors"])];
+function goodToGo(S) {
+  if (S.go || S.pushed || waitsFor(S).length) return;
+  S.go = S.t; say(S, "Good to go: everyone and everything is on board, and the doors are closed", "mark");
+  S.events.push({ title: "Good to go", text: READY, deck: false, ready: true });
+}
 export const armed = (S) => !S.close || S.close.st == "done";
 // moving off before that: it is done in a hurry
 export function closeNow(S) { giveUp(S); if (S.close && S.close.st != "done") say(S, "Doors armed and cross-checked in a hurry"); S.close = { st: "done" }; S.hold.off = null; }
@@ -282,7 +289,7 @@ export function thinks(S, p) {
 
 export function eventStep(S, dt, env) {
   S.running = Boolean(env.engines);
-  if (S.stage == "ready") closing(S, dt);
+  if (S.stage == "ready") { closing(S, dt); goodToGo(S); }
   S.eventful = (S.eventful || 0) + dt;
   if (S.eventful < 0.5) return;
   dt = S.eventful; S.eventful = 0;

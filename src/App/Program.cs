@@ -26,8 +26,15 @@ namespace LiveCabin
 
         // The flight under way, as it last was, for when the app is opened again
         public static readonly string Flight = Path.Combine(Folder, "flight.json");
-        public static void KeepFlight(string json)
+        // (written beside everything else, one after another, so that the cabin does not wait for the disk; but before it closes)
+        static readonly object writing = new object(); static string latest;
+        public static void KeepFlight(string json, bool now)
         {
+            latest = json; if (now) Write(json); else Task.Run(() => { lock (writing) if (ReferenceEquals(latest, json)) Write(json); });
+        }
+        static void Write(string json)
+        {
+            lock (writing)
             try
             {
                 if (json == "") { File.Delete(Flight); return; }

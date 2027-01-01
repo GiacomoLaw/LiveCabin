@@ -111,16 +111,19 @@ function pullOff(S, dt, say) {
   H.off = null; H.doors = {};
   say(x.uld ? "The bag is out, and the hold is closed again" : `${O.n == 1 ? "The bag is" : "The bags are"} off, and the hold is closed again`);
 }
+// The aircraft moves: the hold is closed, and nothing more goes in. What was not in yet is left behind. (Where loading never began, as when this was
+// opened on the way to the runway, all of it is on board)
+export function shut(S, say, all = S.hold.st == "wait") {
+  const H = S.hold; if (!["wait", "loading"].includes(H.st)) return;
+  const left = all ? [] : H.items.filter((x) => x.st == "wait" || (x.st == "go" && x.path.length > 1));
+  H.items = H.items.filter((x) => !left.includes(x)); for (const x of H.items) Object.assign(x, { st: "in", x: x.to.x, y: x.to.y, path: [] });
+  Object.assign(H, { st: "stowed", doors: {}, off: null, left: left.length });
+  if (left.length) say(`The hold is closed. ${left.length == 1 ? "One piece was" : `${left.length} pieces were`} left behind`, "mark");
+}
 // moves the loading on. say(text, kind) writes in the log; moving is whether the aircraft has left the gate
 export function stepHold(S, dt, say, { moving, parked }) {
   const H = S.hold;
-  if (moving && H.st != "stowed" && H.st != "off" && H.st != "unloading") {
-    const left = H.items.filter((x) => x.st != "in").length;
-    for (const x of H.items) Object.assign(x, { st: "in", x: x.to.x, y: x.to.y, path: [] });
-    H.st = "stowed"; H.doors = {};
-    if (left && H.items.length) say(`The last ${left} pieces were hurried into the hold`);
-    return;
-  }
+  if (moving && ["wait", "loading"].includes(H.st)) return shut(S, say);
   if (H.st == "stowed" && parked) {
     if ((H.wait = (H.wait || 0) + dt) < 45) return;
     H.st = "unloading"; H.next = {};

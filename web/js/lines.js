@@ -1,6 +1,6 @@
 // Who reads the announcements, and every one of them that can be said on a flight, a sentence at a time: the app makes the sound of all of them before
 // it leaves, so that nothing has to be made while it flies (src/App/Voice.cs)
-import { FORTY, GOODBYE, L_, PLAIN, ROUGH, SAFETY, SERVED, SOON, TEN, TWENTY, WELCOME, captain, period } from "./cabin.js";
+import { READY, FORTY, GOODBYE, L_, PLAIN, ROUGH, SAFETY, SERVED, SOON, TEN, TWENTY, WELCOME, captain, period } from "./cabin.js";
 import { AFTER_ALL, AROUND, AWAY, DOORS, ELSEWHERE, HEAT, WAITS } from "./events.js";
 import { DIMMED } from "./longhaul.js";
 import { FILMS, START } from "./reel.js";
@@ -21,7 +21,7 @@ export const sentences = (text) => spoken(text).split(/(?<=[.!?])\s+/).filter(Bo
 export function lines(S, mins = 0) {
   const out = new Map(), add = (deck, ...texts) => { for (const t of texts) for (const x of sentences(t)) out.set((deck ? "1" : "0") + x, [x, deck]); }, at = (hour) => ({ ...S, hour }), parts = ["morning", "afternoon", "evening"];
   for (const h of [8, 14, 20]) add(false, WELCOME(at(h)));
-  add(false, DOORS.arm, SAFETY); add(true, PLAIN.takeoff, ROUGH);
+  add(false, DOORS.arm, READY, SAFETY); add(true, PLAIN.takeoff, ROUGH);
   // (how high and how long still, as it may be by then)
   const long = mins || 300, up = long < 60 ? [10, 36] : long < 150 ? [20, 41] : [28, 43]; for (const p of parts) add(true, captain(S, p, 0, 0));
   for (let a = up[0]; a <= up[1]; a++) add(true, captain(S, "morning", a * 1000, 0));
