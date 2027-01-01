@@ -33,7 +33,7 @@ namespace LiveCabin
             js = new Engine(Program.EngineFile()); js.String(Program.Text("app.js") + ";0"); list = js.Buffer("app.buffer()", out _); painter = new Painter(scene.Handle, js.String("app.styles()"), js.String("app.defs()"));
             setup = new SetupPage(finds, Press, Set, k => Made.List(Json.Parse(js.String("app.found(" + Engine.Quote(k) + ")")))); next = new NextForm(finds, Press, Set, k => Made.List(Json.Parse(js.String("app.found(" + Engine.Quote(k) + ")"))));
             foreach (var c in new Control[] { finds, head, update, setup, reviewBar, review, next, act, scene, tools, facts, edge, edge2, unpick, who, log }) Controls.Add(c);
-            foreach (var b in new[] { head, update, act, tools, reviewBar }) b.Press = Press; who.Press = log.Press = Press; unpick.Click += (_, __) => Press("unpick");
+            foreach (var b in new[] { head, update, act, tools, reviewBar }) b.Press = Press; head.Slid = (k, n, end) => { voice.Loud = n / 100.0; if (end) Set(k, n.ToString(I)); }; voice.Word = s => { if (IsDisposed || Disposing) return; js.String($"app.voice({Engine.Quote(s)});''"); Take(); }; who.Press = log.Press = Press; unpick.Click += (_, __) => Press("unpick");
             reviewBar.Start().Say("How the flight went", Look.Fore, true, true, 15).Buttons(new List<object> { new List<object> { "reviewed", "Close", "p" } }).Done();
             Mouse(); scene.Uncovered = () => repaint = true;
             Restore(); string Read(string f) { try { return Engine.Quote(File.ReadAllText(f)); } catch (Exception) { return "null"; } }
@@ -74,10 +74,11 @@ namespace LiveCabin
         {
             switch (k)
             {
-                case "prefs": Write(prefs, v); break;
+                case "prefs": Write(prefs, v); if (Made.Of(Json.Parse(v), "volume") is double loud) voice.Loud = loud; break;
                 case "keep": Program.KeepFlight(v); break;
                 case "ontop": TopMost = v == "1"; break;
-                case "speak": { var p = v.Split(new[] { '\n' }, 3); voice.Say(p[2], p[1], double.Parse(p[0], I)); break; }
+                case "speak": { var p = Json.Parse(v); voice.Say(Made.Text(p, "text"), Made.List(Made.Of(p, "parts")).ConvertAll(Made.Str).ToArray(), Made.Text(p, "voice"), Made.Text(p, "plain")); break; }
+                case "voices": voice.Prepare(v); break;
                 case "hush": voice.Hush(); break;
                 case "check": _ = Check(true); break;
                 case "install": _ = Install(); break;
@@ -172,8 +173,10 @@ namespace LiveCabin
         }
         async Task Install()
         {
-            if (busy || found == null) return; busy = true; Told("installing");
-            try { await Updater.Install(updates, found); Close(); } catch (Exception e) { Told("failed", e.Message); } finally { busy = false; }
+            if (busy || found == null) return; busy = true; void Tell(double full, string words) { if (IsDisposed) return; update.Level = full; Told("installing", words); update.Update(); }
+            Tell(0, $"Downloading version {found.Version}…");
+            try { await Updater.Install(updates, found, Tell); Close(); }
+            catch (Exception e) { update.Level = -1; if (!IsDisposed) Told("failed", e is InvalidDataException ? e.Message.TrimEnd('.') : e is System.Net.Http.HttpRequestException || e is OperationCanceledException || e is IOException && e.InnerException is System.Net.WebException ? "The download stopped. Check the connection and try again" : e.Message.TrimEnd('.')); } finally { busy = false; }
         }
 
         void About()

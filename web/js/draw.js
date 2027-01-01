@@ -519,7 +519,7 @@ function looks(S, L, still, t, px, close, seen, s, picked) {
 // everything there was on the graphics card is gone: it is all made again
 // (what is on the window has been lost, and nothing else: it is put there again)
 export const again = () => { for (const s of shown) s.look = null; };
-export function forget() { kept.clear(); held = 0; stills = new WeakMap(); shown.clear(); for (const k in glows) delete glows[k]; for (const k in clouds) delete clouds[k]; for (const L of Object.values(layouts_)) { L.inside = L.outside = L.above = null; } }
+export function forget() { kept.clear(); held = 0; stills = new WeakMap(); shown.clear(); for (const c of [...lost_]) { under.delete(c); lost_.delete(c); } for (const k in glows) delete glows[k]; for (const k in clouds) delete clouds[k]; for (const L of Object.values(layouts_)) { L.inside = L.outside = L.above = null; } }
 const layouts_ = {};
 let stills = new WeakMap(); const AROUND = [64, 44, 66, 44], WIDE = [122, 84, 66, 84];
 // the dark in the cabin, which stops at its walls; warmer as it comes up in the morning. Gives how dark it is
@@ -544,41 +544,77 @@ function nightfall(c, S, L, g, lod, seen) {
   const [, , w2, w3, , far] = L.wing, tip = (w2 + w3) / 2, lamp = (x, y, f, r) => { const h = c.createRadialGradient(x, y, 1, x, y, r); h.addColorStop(0, `rgba(${f},${0.95 * g})`); h.addColorStop(0.25, `rgba(${f},${0.4 * g})`); h.addColorStop(1, `rgba(${f},0)`); c.fillStyle = h; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
   lamp(tip, L.W + 14 + far * 0.86, "255,70,60", 70); lamp(tip, -14 - far * 0.86, "80,255,130", 70); lamp(L.bounds.x1 - 30, L.W / 2, "255,250,235", 60);
 }
+// the whole aircraft, small, kept for when zooming out goes beyond what there is close up
+const under = new WeakMap(), lost_ = new Set();
+function small(still, canvas, name) {
+  const had = under.get(canvas); if (!still.all || had?.of == name && had.y1 - had.y0 > still.y1 - still.y0 + 20) return;
+  const k = Math.min(1, 0.4 / still.s), w = Math.ceil((still.x1 - still.x0) * still.s * k), h = Math.ceil(still.high * k); let u = under.get(canvas); if (!u) lost_.add(canvas), under.set(canvas, (u = { c: document.createElement("canvas").getContext("2d") }));
+  if (u.c.canvas.width != w || u.c.canvas.height != h || !u.c.canvas.id) { u.c.canvas.width = w; u.c.canvas.height = h; }
+  u.c.setTransform(1, 0, 0, 1, 0, 0); still.put(u.c, still.s * k, -still.x0 * still.s * k, -still.y0 * still.s * k, w); Object.assign(u, { of: name, x0: still.x0, x1: still.x1, y0: still.y0, y1: still.y1 });
+}
 const windowsOf = (L) => (L.windows ||= (L.built ? windowsBuilt : L.suites ? windows777 : !L.kin ? windows747 : windows320)(L));
-export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin", calm = false } = {}) {
+export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin", calm = false, zooming = false } = {}) {
   era = period(S);
   layouts_[S.cfg.layout + S.cfg.smoking] = L_(S);
-  const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), px = fine(view.k, dpr), s = view.k * dpr;
+  const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), s = view.k * dpr; let px = fine(view.k, dpr);
   tidy();
   let still = stills.get(canvas); if (!still) { stills.set(canvas, (still = new Still(lod ? "#0e141d" : "#19212e"))); shown.add(still); }
   const x0 = view.x - wide / 2 / s - 60, x1 = view.x + wide / 2 / s + 60, seen = (x) => x > x0 && x < x1;
   // the finest there is of the aircraft while a finer one is made
-  const big = !L.kin, { W, LEN, view: VIEW } = L, name = layer == "hold" ? `hold ${big ? L.id : L.aircraft}` : `${layer} ${L.id}${L.smoking ? " smoking" : ""}`, level = Math.min(L.finest, px),
+  const big = !L.kin, { W, LEN, view: VIEW } = L, name = layer == "hold" ? `hold ${big ? L.id : L.aircraft}` : `${layer} ${L.id}${L.smoking ? " smoking" : ""}`,
     draws = () => (layer == "hold" ? (L.built ? holdBuilt(L) : L.suites ? hold777(L) : big ? hold747(L) : holdScene(L)) : layer == "upper" ? upper747(L) : L.built ? deckBuilt(L) : L.suites ? deck777(L) : big ? deck747(L) : cabinScene(L));
-  // Close up only the part of the aircraft around the view is made, as the still picture has no more than that either
-  const hw = wide / 2 / s, tight = level >= 1.4 && LEN > 3 * hw && !whole(s, tall, L.bounds.x0 - 40, L.bounds.x1 + 40), cut = tight ? [Math.max(VIEW[0], Math.floor((view.x - hw * 2.1) / 400) * 400), Math.min(VIEW[0] + VIEW[2], Math.ceil((view.x + hw * 2.1) / 400) * 400)] : null, BOX = cut ? [cut[0], VIEW[1], cut[1] - cut[0], VIEW[3]] : VIEW, sceneOf = (x) => `scene ${name} ${x}${cut && x == level ? ` ${cut}` : ""}`;
-  still.now = px;
-  const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (waits() ? Math.floor(t / 400) : "") : "", keyOf = (at) => [name, at, S.turn && !lod ? S.turn.litter.length + (waits() ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
-  // The aircraft itself is only wanted while the still picture is made: once that has all of it, it is let go of
-  const key = keyOf(level), done = still.key == key && !still.stale(key, s, view, wide, tall, ...ends, t), edge = !still.all && (view.x - hw * 1.5 < still.x0 && still.x0 > ends[0] || view.x + hw * 1.5 > still.x1 && still.x1 < ends[1]);
-  let at = level, back = done && !edge ? null : picture(sceneOf(level), draws, BOX, level, true), from = BOX;
-  // (another one of it until that is there; and close up what there is already stays, rather than nothing)
-  if (!back && !done) for (const x of [2.6, 1.8, 1.4, 1.1, 0.8, 0.55]) { const k = kept.get(`scene ${name} ${x}`); if (k?.img) { back = k.img; from = k.box; at = x; break; } }
-  if (!back && !done && still.of == name) at = null;
-  const made = at == null ? false : still.fit(keyOf(back || done ? at : 0), s, view, wide, tall, ...ends, t, (c) => {
-      // the wings, fading away from the aircraft
-      const [w0, w1, w2, w3, w4, far] = L.wing;
-      if (layer != "upper") for (const up of [-1, 1]) {
-        const y = up < 0 ? -14 : W + 14, g = c.createLinearGradient(0, y, 0, y + up * far); g.addColorStop(0, "#8b95a5"); g.addColorStop(1, "#8b95a500");
-        c.fillStyle = g; c.beginPath(); c.moveTo(w0, y); c.quadraticCurveTo(w0 + (w1 - w0) * 0.74, y + up * 14, w1, y + up * 60); c.lineTo(w2, y + up * far); c.lineTo(w3, y + up * far); c.lineTo(w4, y); c.closePath(); c.fill();
-      }
-      if (back) put(c, back, from); else { c.fillStyle = "#eceef1"; rr(c, -60, -14, LEN + 100, W + 28, 60); c.fill(); }
-      if (layer == "hold") stowed(c, S, px, lod);
-      else if (S.turn && !lod && layer == "cabin") litter(c, S, L, px);
-    });
+  // The still picture, made ready to show this view; whether it is the finest there is of it
+  const prepare = (still, view, px, s) => {
+    // Close up only the part of the aircraft around the view is made, as the still picture has no more than that either
+    const level = Math.min(L.finest, px), hw = wide / 2 / s, tight = level >= 1.4 && LEN > 3 * hw && !whole(s, tall, L.bounds.x0 - 40, L.bounds.x1 + 40), cut = tight ? [Math.max(VIEW[0], Math.floor((view.x - hw * 2.1) / 400) * 400), Math.min(VIEW[0] + VIEW[2], Math.ceil((view.x + hw * 2.1) / 400) * 400)] : null, BOX = cut ? [cut[0], VIEW[1], cut[1] - cut[0], VIEW[3]] : VIEW, sceneOf = (x) => `scene ${name} ${x}${cut && x == level ? ` ${cut}` : ""}`;
+    still.now = px;
+    const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (waits() ? Math.floor(t / 400) : "") : "", keyOf = (at) => [name, at, S.turn && !lod ? S.turn.litter.length + (waits() ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
+    // The aircraft itself is only wanted while the still picture is made: once that has all of it, it is let go of
+    const key = keyOf(level), done = still.key == key && !still.stale(key, s, view, wide, tall, ...ends, t), edge = !still.all && (view.x - hw * 1.5 < still.x0 && still.x0 > ends[0] || view.x + hw * 1.5 > still.x1 && still.x1 < ends[1]);
+    let at = level, back = done && !edge ? null : picture(sceneOf(level), draws, BOX, level, true), from = BOX;
+    // (another one of it until that is there; and close up what there is already stays, rather than nothing)
+    if (!back && !done) for (const x of [2.6, 1.8, 1.4, 1.1, 0.8, 0.55]) { const k = kept.get(`scene ${name} ${x}`); if (k?.img) { back = k.img; from = k.box; at = x; break; } }
+    if (!back && !done && still.of == name) at = null;
+    const made = at == null ? false : still.fit(keyOf(back || done ? at : 0), s, view, wide, tall, ...ends, t, (c) => {
+        // the wings, fading away from the aircraft
+        const [w0, w1, w2, w3, w4, far] = L.wing;
+        if (layer != "upper") for (const up of [-1, 1]) {
+          const y = up < 0 ? -14 : W + 14, g = c.createLinearGradient(0, y, 0, y + up * far); g.addColorStop(0, "#8b95a5"); g.addColorStop(1, "#8b95a500");
+          c.fillStyle = g; c.beginPath(); c.moveTo(w0, y); c.quadraticCurveTo(w0 + (w1 - w0) * 0.74, y + up * 14, w1, y + up * 60); c.lineTo(w2, y + up * far); c.lineTo(w3, y + up * far); c.lineTo(w4, y); c.closePath(); c.fill();
+        }
+        if (back) put(c, back, from); else { c.fillStyle = "#eceef1"; rr(c, -60, -14, LEN + 100, W + 28, 60); c.fill(); }
+        if (layer == "hold") stowed(c, S, px, lod);
+        else if (S.turn && !lod && layer == "cabin") litter(c, S, L, px);
+      });
+    const close = view.k > 0.62;
+    if (made) { still.of = name; still.men = new Map(); still.px = px; still.close = close; }
+    return Boolean(back || done);
+  };
+  // Zooming only stretches what there is. Once it has come to rest the picture is made in the new size out of sight, a little with every frame, and
+  // takes the place of the other when it is complete. Where the one there is does not reach, a small one of the whole aircraft is under it
+  const calmly = globalThis.native && !lod && still.key && still.of == name;
+  if (calmly && zooming) {
+    if (still.next) { shown.delete(still.next); still.next.free(); still.next = null; }
+    if (!still.held) { still.held = true; small(still, canvas, name); }
+    px = still.px;
+  } else if (calmly && (still.next || still.s != s && still.stale(still.key, s, view, wide, tall, L.bounds.x0 - 40, L.bounds.x1 + 40, t))) {
+    still.held = false;
+    let next = still.next; if (next && (Math.abs(next.for.k - view.k) > view.k * 0.004 || next.of && next.of != name)) { shown.delete(next); next.free(); next = null; }
+    if (!next) { next = still.next = new Still(still.bg); next.for = { ...view }; next.px = px; shown.add(next); native.left = Math.min(native.left, 10); }
+    const v = next.for, fresh = fine(v.k, dpr), was = native.short, first = !next.strips.length; native.left = Math.min(native.left, 12); native.short = false; next.now = fresh;
+    // (everybody who will be in it)
+    const hw = wide / 2 / (v.k * dpr), near = (x) => Math.abs(x - v.x) < hw * 1.1 + 80;
+    if (!first && layer == "cabin") for (const p of [...S.people, ...S.crew]) if (!p.hidden && !["out", "gone"].includes(p.st) && near(p.x)) { face(p, t, fresh, v.k > 0.62); if (!native.left) break; }
+    const there = !first && !native.short;
+    if (first) prepare(next, v, fresh, v.k * dpr);
+    else if (there) {
+      prepare(next, v, fresh, v.k * dpr); if (layer == "cabin") seats(next, S, L, t, near, false);
+      if (!native.short) { still.next = null; shown.delete(still); next.gloom = still.gloom; next.gloomAt = still.gloomAt; still.free(); stills.set(canvas, (still = next)); }
+    }
+    native.short = native.short || was || Boolean(still.next); px = still.px;
+  } else { still.held = false; if (still.next) { shown.delete(still.next); still.next.free(); still.next = null; } prepare(still, view, px, s); }
   const close = view.k > 0.62;
-  if (made) { still.of = name; still.men = new Map(); still.px = px; still.close = close; }
-  if (!lod && layer == "cabin") seats(still, S, L, t, seen, calm);
+  if (!lod && layer == "cabin" && !zooming) seats(still, S, L, t, seen, calm);
 
   const shake = !lod && S.shake > 0.09 ? S.shake * 10 * s : 0, ox = Math.round(wide / 2 - view.x * s + Math.sin(t / 47) * shake), oy = Math.round(tall / 2 - view.y * s + Math.sin(t / 61) * shake);
   // (it gets dark over a few seconds, not at once)
@@ -593,7 +629,8 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   c.setTransform(1, 0, 0, 1, 0, 0);
   // (those who move are drawn quickly: at the size they are it cannot be told from the best)
   c.imageSmoothingQuality = "low";
-  if (ox + still.x0 * s > 0 || ox + still.x1 * s < wide || oy + still.y0 * s > 0 || oy + still.y1 * s < tall) { c.fillStyle = still.bg; c.fillRect(0, 0, wide, tall); }
+  if (!still.covers(s, ox, oy, wide, tall) && !lod && globalThis.native) { c.fillStyle = still.bg; c.fillRect(0, 0, wide, tall); const u = under.get(canvas); if (u?.of == name) c.drawImage(u.c.canvas, ox + u.x0 * s, oy + u.y0 * s, (u.x1 - u.x0) * s, (u.y1 - u.y0) * s); }
+  else if (ox + still.x0 * s > 0 || ox + still.x1 * s < wide || oy + still.y0 * s > 0 || oy + still.y1 * s < tall) { c.fillStyle = still.bg; c.fillRect(0, 0, wide, tall); }
   still.put(c, s, ox, oy, wide);
   c.setTransform(s, 0, 0, s, ox, oy);
   if (layer == "hold") { hold(c, S, { picked, t, seen, px, lod }); if (frame) outline(c, view, frame, L.W); return; }

@@ -64,13 +64,37 @@ namespace LiveCabin.Core
             }
         }
 
-        // Downloads it to path, and keeps it only if it is the file GitHub has on record
-        public async Task Download(Release u, string path)
+        // (as long as something keeps coming, a slow line may take its time over it)
+        public TimeSpan Patience = TimeSpan.FromSeconds(40);
+
+        // Downloads it to path, and keeps it only if it is the file GitHub has on record. Meanwhile it tells how much has come, and of how much (0: not known)
+        public async Task Download(Release u, string path, IProgress<(long Got, long All)> far = null)
         {
             using (var r = await Get(u.Url, "application/octet-stream").ConfigureAwait(false))
             {
                 if (!r.IsSuccessStatusCode) throw new InvalidDataException("GitHub answered " + (int)r.StatusCode);
-                var bytes = await r.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                long all = r.Content.Headers.ContentLength ?? 0;
+                byte[] bytes;
+                using (var from = await r.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                using (var to = new MemoryStream())
+                {
+                    var part = new byte[65536];
+                    far?.Report((0, all));
+                    while (true)
+                    {
+                        var read = from.ReadAsync(part, 0, part.Length);
+                        if (await Task.WhenAny(read, Task.Delay(Patience)).ConfigureAwait(false) != read)
+                        {
+                            _ = read.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                            throw new InvalidDataException("The download stopped halfway. Check the connection and try again");
+                        }
+                        int n = await read.ConfigureAwait(false);
+                        if (n == 0) break;
+                        to.Write(part, 0, n);
+                        far?.Report((to.Length, all));
+                    }
+                    bytes = to.ToArray();
+                }
                 string sha;
                 using (var h = SHA256.Create()) sha = string.Concat(h.ComputeHash(bytes).Select(b => b.ToString("x2")));
                 if (!string.Equals(sha, u.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The download was not the file GitHub has on record, so it was not used");

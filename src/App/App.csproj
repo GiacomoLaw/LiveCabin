@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>LiveCabin</AssemblyName>
     <RootNamespace>LiveCabin</RootNamespace>
-    <Version>2.0.1</Version>
+    <Version>2.0.2</Version>
     <Product>Live Cabin</Product>
     <Company>Deuterium</Company>
     <Description>Shows what the cabin of your airliner is doing in X-Plane 12</Description>
@@ -29,6 +29,6 @@
     <EmbeddedResource Include="livecabin.ico" LogicalName="livecabin.ico" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../../build/app.js;../../build/engine.bin;../../build/engine.txt;../../web/airports.json;../../web/third-party.txt;../../web/fonts/*.ttf" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../build/app.js;../../build/engine.bin;../../build/engine.txt;../../build/speech.bin;../../build/speech.txt;../../web/airports.json;../../web/third-party.txt;../../web/fonts/*.ttf" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

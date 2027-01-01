@@ -20,6 +20,13 @@ namespace LiveCabin
         [DllImport("gdi32.dll")]
         static extern int D3DKMTSetProcessSchedulingPriorityClass(IntPtr process, int priority);
 
+        // after everything else on the PC, for what has all the time there is
+        public static void Last(Process p)
+        {
+            try { p.PriorityClass = ProcessPriorityClass.Idle; } catch (Exception) { }
+            try { var eco = new PowerThrottling { Version = 1, ControlMask = 1, StateMask = 1 }; SetProcessInformation(p.Handle, 4, ref eco, (uint)Marshal.SizeOf(typeof(PowerThrottling))); } catch (Exception) { }
+        }
+
         static bool away, behind;
 
         // whether the window is out of sight

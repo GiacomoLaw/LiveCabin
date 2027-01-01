@@ -37,6 +37,27 @@ test("a flight under way carries on, with the settings, and nothing of it is los
   assert.equal(ui.page, "flight"); assert.equal(ui.head.name, "CX1, EGLL to RJTT"); assert.equal(a.S.people.length, S.people.length); assert.equal(JSON.stringify(a.S.people.map((p) => [p.name, p.seat, p.had])), JSON.stringify(S.people.map((p) => [p.name, p.seat, p.had]))); assert.ok(ui.log.length >= Math.min(120, S.log.length)); assert.equal(ui.head.buttons.find((b) => b[0] == "ontop")[2], "");
 });
 
+test("zooming glides, makes no pictures on the way, and is sharp soon after", async () => {
+  const { a, take, soon } = open(); await soon(); a.set("layout", "ba"); a.press(1000, "demo"); take(); await soon(); take(); let t = 1000; a.press(t, "rate30"); a.press(t, "finish"); a.front(true);
+  for (let i = 0; i < 4000 && a.S.stage != "cruise"; i++) { t += 60; a.frame(t, 1000, 300, 46, 1); if (i % 8 == 0) a.tick(t, false); } a.press(t, "rate1"); for (let i = 0; i < 200; i++) a.frame((t += 16), 1000, 300, 46, 1);
+  const f = new Float32Array(a.buffer()), svgs = () => (f[1] ? JSON.parse(a.strings()).filter((s) => s.includes("<")).length : 0); let most = 0, made = 0, big = 0;
+  for (let i = 0; i < 90; i++) { if (i % 6 == 0) a.zoom(t, 1.18, 500, 150); const w = a.frame((t += 16), 1000, 300, 46, 1); if (w > 0) most = Math.max(most, svgs()); } assert.ok(most <= 3, `${most} pictures in a frame while zooming`);
+  for (let i = 0; i < 90; i++) { const w = a.frame((t += 16), 1000, 300, 46, 1); if (w > 0) { const n = svgs(); made += n; big = Math.max(big, n); } } assert.ok(made > 10 && big <= 24, `${made} pictures, ${big} at once`);
+});
+
+test("the announcements are made ready once for a flight, and the volume is a slider", async () => {
+  const { a, ui, take, soon, sent } = open(); await soon(); a.press(1000, "sound"); a.press(1000, "demo"); take(); await soon(); take(); a.tick(1500, false); take(); a.tick(2000, false); take();
+  const asked = sent.filter(([k]) => k == "voices" ); assert.equal(asked.length, 1); assert.ok(asked[0][1].split("\n").length > 80 && asked[0][1].split("\n").every((l) => /^[ab][fm]_[a-z]+\t\S/.test(l)));
+  a.set("volume", "35"); take(); assert.deepEqual(ui.head.buttons.find((b) => b[0] == "~").slice(0, 3), ["~", "volume", "35"]); a.voice("Recording the crew, 3 of 90"); take(); assert.ok(ui.head.buttons.some((b) => b[0] == "#" && /3 of 90/.test(b[1])));
+  a.press(3000, "sound"); a.tick(3500, false); take(); assert.equal(sent.filter(([k]) => k == "voices").at(-1)[1], "");
+});
+
+test("while an update comes in, the bar says how far it is and has no buttons", async () => {
+  const { a, ui, take, soon } = open(); await soon(); const say = (state, words) => { a.update(JSON.stringify({ state, words, current: "2.0.2", version: "2.0.3" })); take(); return ui.update; };
+  assert.ok(say("found", "").buttons.some((b) => b[0] == "install")); const u = say("installing", "Downloading version 2.0.3: 4.1 of 12.3 MB, 33%");
+  assert.match(u.words, /4\.1 of 12\.3 MB, 33%/); assert.equal(u.buttons.length, 0); assert.ok(say("failed", "The download stopped").buttons.some((b) => b[0] == "check"));
+});
+
 test("airports are found as they are typed, and a SimBrief plan that cannot be had says so", async () => {
   const { a, ui, take, soon } = open(); await soon(); a.set("dep", "heathrow"); assert.ok(JSON.parse(a.found("dep")).some((x) => x[0] == "EGLL")); a.set("dep", "EGLL"); a.set("arr", "LIRF"); take(); assert.match(ui.setup.length, /nm, about/); assert.match(ui.setup.depHint, /Heathrow/);
   a.set("sb", "nobody"); a.press(1000, "sbgo"); take(); await soon(); take(); assert.match(ui.setup.length, /No plan could be fetched/); assert.equal(ui.setup.bad, 1); a.press(1000, "open"); take(); assert.equal(ui.page, "flight"); assert.equal(ui.head.stage.length > 3, true);

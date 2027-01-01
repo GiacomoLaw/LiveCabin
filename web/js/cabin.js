@@ -12,7 +12,7 @@ import { showing, watch as viewing } from "./reel.js";
 import { binTrip, BRIEF, ofThen, diaries, likes, moments, PASTIMES, personality, QUIET, refit, roams, words } from "./personality.js";
 import { ALCOHOL, dry, meatless, menuFrom, three } from "./menus.js";
 import { beginTurn, endTurn, turnDone, turnStep } from "./turnaround.js";
-import { armed, closeNow, disarm, eventStep, goneAround, holdBack, mayStand, missingStep, tieOf, whoElse } from "./events.js";
+import { armed, closeNow, disarm, DOORS, eventStep, goneAround, holdBack, mayStand, missingStep, tieOf, whoElse } from "./events.js";
 import { between, crewOf, passengers, pick, rnd } from "./people.js";
 import { isRowdy, police, poured, tipple, told, unwell, upsets } from "./upsets.js";
 
@@ -147,7 +147,7 @@ export function press(S, what) {
     say(S, `Boarding has started, ${S.people.length} passengers${S.cfg.both ? ", by both doors" : ""}`, "you");
     if (startLoading(S)) say(S, "The bags are being loaded");
   } else if (what == "load") { if (startLoading(S)) say(S, "Loading of the hold has started", "you"); }
-  else if (what == "seats" && !S.called) { S.called = S.t; pa(S, "Cabin crew, seats for takeoff", "Cabin crew, seats for takeoff."); }
+  else if (what == "seats" && !S.called) { S.called = S.t; pa(S, "Cabin crew, seats for takeoff", PLAIN.takeoff); }
   else if (what == "turn" && S.stage == "empty") beginTurn(S);
   else if (what == "release") release(S);
   else if (/^m\d+$/.test(what)) landingCall(S, +what.slice(1));
@@ -730,21 +730,21 @@ function release(S) {
   say(S, "The cabin crew are released", "mark");
 }
 // what is on the menu: by the time of day where the aircraft is, and by where it was catered (menus.js)
-// What is said, and what will be said next as far as can be known, so that the voice can have it ready: [text, whether from the flight deck]
-const to_ = (S, word) => (S.cfg.to ? ` ${word} ${S.cfg.to}` : "");
-const WELCOME = (S) => `${hello(S, airlineOf(S.cfg))}${to_(S, "to")}. My name is ${S.crew[0]?.name.split(" ")[0]}, and I am in charge of the cabin today. Please make sure that your bags are in the overhead bins or under the seat in front of you, and that your seatbelt is fastened.`;
-const GOODBYE = (S) => `Ladies and gentlemen, welcome${to_(S, "to")}. Please stay in your seats until the seatbelt sign is off. ${airlineOf(S.cfg).bye}.`;
-const SAFETY = "Ladies and gentlemen, please give the crew your full attention for this safety demonstration.", ROUGH = "Ladies and gentlemen, we are passing through some turbulence. Please return to your seats and fasten your seatbelts. Cabin crew, please be seated.", TEN = "Cabin crew, 10 minutes to landing. Please take your seats.";
-const FORTY = (S) => `Ladies and gentlemen, this is the flight deck. We expect to land${to_(S, "in")} in about 40 minutes. The cabin crew will be finishing their service, and the seatbelt sign will be switched on in about 20 minutes, so please use the toilet before then if you need to.`;
-const TWENTY = (S) => `Ladies and gentlemen, we expect to land${to_(S, "in")} in about 20 minutes, and the seatbelt sign is now on. Please return to your seat, fasten your seatbelt, put your seat upright and your table away, and open your window blind.`;
-export function soon(S) {
-  const manual = ["Cabin crew, doors to manual and cross-check.", false];
-  if (["waiting", "boarding"].includes(S.stage)) return [[WELCOME(S), false], ["Cabin crew, doors to automatic and cross-check.", false], [SAFETY, false], ["Cabin crew, seats for takeoff.", true]];
-  if (["ready", "taxi", "takeoff"].includes(S.stage)) return [...(S.greet ? [[WELCOME(S), false]] : []), ...(S.demo ? [] : [[SAFETY, false]]), ["Cabin crew, seats for takeoff.", true], [ROUGH, true]];
-  if (["climb", "cruise"].includes(S.stage)) return [[ROUGH, true], ...(S.toGo < 100 && !S.told[40] ? [[FORTY(S), true]] : []), ...(S.toGo < 75 && !S.told[20] ? [[TWENTY(S), false]] : []), ...(S.toGo < 60 ? [[TEN, true]] : [])];
-  if (["descent", "approach"].includes(S.stage)) return [...(S.told[20] ? [] : [[TWENTY(S), false]]), ...(S.told[10] ? [] : [[TEN, true]]), [GOODBYE(S), false], manual];
-  return S.stage == "taxiin" ? [[GOODBYE(S), false], manual] : [];
-}
+// What is said. All of it is in lines.js too, which has the voice make it before the flight
+// (after a diversion it is not named: what is said has been made ready before the flight, see lines.js)
+const to_ = (S, word) => (S.cfg.to && !S.diverted ? ` ${word} ${S.cfg.to}` : "");
+export const WELCOME = (S) => `${hello(S, airlineOf(S.cfg))}${to_(S, "to")}. My name is ${S.crew[0]?.name.split(" ")[0]}, and I am in charge of the cabin today. Please make sure that your bags are in the overhead bins or under the seat in front of you, and that your seatbelt is fastened.`;
+export const GOODBYE = (S) => `Ladies and gentlemen, welcome${to_(S, "to")}. Please stay in your seats until the seatbelt sign is off. ${airlineOf(S.cfg).bye}.`;
+export const SAFETY = "Ladies and gentlemen, please give the crew your full attention for this safety demonstration.", ROUGH = "Ladies and gentlemen, we are passing through some turbulence. Please return to your seats and fasten your seatbelts. Cabin crew, please be seated.", TEN = "Cabin crew, 10 minutes to landing. Please take your seats.";
+export const FORTY = (S) => `Ladies and gentlemen, this is the flight deck. We expect to land${to_(S, "in")} in about 40 minutes. The cabin crew will be finishing their service, and the seatbelt sign will be switched on in about 20 minutes, so please use the toilet before then if you need to.`;
+export const TWENTY = (S) => `Ladies and gentlemen, we expect to land${to_(S, "in")} in about 20 minutes, and the seatbelt sign is now on. Please return to your seat, fasten your seatbelt, put your seat upright and your table away, and open your window blind.`;
+export const SERVED = { drinks: "Ladies and gentlemen, we will shortly be coming through the cabin with a selection of drinks.", snack: "Ladies and gentlemen, we will shortly be coming through the cabin with drinks and snacks.", snack2: "Ladies and gentlemen, before we land we will be serving another snack.", meal: "Ladies and gentlemen, your meal is on its way.", meal2: "Ladies and gentlemen, before we land we will be serving another meal.", tea: "Ladies and gentlemen, we will now be serving tea and coffee.", shop: "Ladies and gentlemen, we will shortly be coming through the cabin with hot and cold food, snacks and drinks to buy. We take cards and contactless.", shop2: "Ladies and gentlemen, we are coming through the cabin once more with food and drinks to buy.", gifts: "Ladies and gentlemen, we are now coming through the cabin with gifts and scratch cards.", duty: "Ladies and gentlemen, our duty free selection is now on its way through the cabin." };
+export const PLAIN = { takeoff: "Cabin crew, seats for takeoff.", landing: "Ladies and gentlemen, we are preparing for landing. Please return to your seat, fasten your seatbelt, put your seat upright and your table away, and open your window blind." };
+export const SOON = "Ladies and gentlemen, the seatbelt sign will be switched on shortly. If you need to use the toilet, please do so now.";
+// how long there is still to go, as a captain says it
+const roughly = (m) => { const h = Math.round(m / 30) / 2; return m >= 55 && m < 65 ? "an hour" : m < 85 ? `${Math.round(m / 10) * 10} minutes` : h == 1.5 ? "an hour and a half" : h % 1 ? `${Math.floor(h)} and a half hours` : `${h} hours`; };
+// (all of it from the flight deck: that is in its first line)
+export const captain = (S, part, alt, left) => [`Good ${part} from the flight deck.`, alt ? `We are at ${alt.toLocaleString("en-GB")} feet.` : "", left ? `We expect to land${to_(S, "in")} in about ${roughly(left)}.` : "", "Sit back and enjoy the flight."].filter(Boolean).join(" ");
 export const stageName = (S) => (S.stage == "ready" && S.pushed ? (S.pushing ? "Pushing back" : "Pushed back") : STAGES[S.stage]);
 export const partOf = (h) => (h >= 4 && h < 10.5 ? "morning" : h >= 10.5 && h < 16.5 ? "midday" : h >= 16.5 && h < 22 ? "evening" : "night");
 const POURED = { morning: ["orange juice", "water", "apple juice", "coffee", "tea"], midday: ["water", "orange juice", "a cola", "sparkling water", "tomato juice", "a beer", "white wine"], evening: ["red wine", "white wine", "water", "a cola", "a gin and tonic", "a beer", "tomato juice"], night: ["water", "tea", "sparkling water", "red wine"] };
@@ -849,7 +849,7 @@ function services(S, dt, env) {
     v.st = "run";
     S.carts = rounds(S).map((c) => ({ ...c, x: c.home, k: v.k, i: 0, n: 0, left: 0 }));
     for (const c of S.carts) for (const id of c.crew) Object.assign(crew(S, id), { cart: c.id, ops: [], path: [] });
-    if (!v.k.startsWith("collect")) pa(S, SERVICES[v.k][0] + ": the trolleys are out", ({ drinks: "Ladies and gentlemen, we will shortly be coming through the cabin with a selection of drinks.", snack: "Ladies and gentlemen, we will shortly be coming through the cabin with drinks and snacks.", snack2: "Ladies and gentlemen, before we land we will be serving another snack.", meal: "Ladies and gentlemen, your meal is on its way.", meal2: "Ladies and gentlemen, before we land we will be serving another meal.", tea: "Ladies and gentlemen, we will now be serving tea and coffee.", shop: "Ladies and gentlemen, we will shortly be coming through the cabin with hot and cold food, snacks and drinks to buy. We take cards and contactless.", shop2: "Ladies and gentlemen, we are coming through the cabin once more with food and drinks to buy.", gifts: "Ladies and gentlemen, we are now coming through the cabin with gifts and scratch cards.", duty: "Ladies and gentlemen, our duty free selection is now on its way through the cabin." })[v.k]);
+    if (!v.k.startsWith("collect")) pa(S, SERVICES[v.k][0] + ": the trolleys are out", SERVED[v.k]);
     else say(S, "The crew come round for rubbish");
     if (["meal", "meal2", "snack", "snack2"].includes(v.k)) {
       loadMeals(S, v.k);
@@ -1063,7 +1063,7 @@ function landingCall(S, n, crewSay = false) {
   const to = S.cfg.to ? ` in ${S.cfg.to}` : "";
   if (n == 40) {
     backToWork(S);
-    if (crewSay) pa(S, "The crew say the seatbelt sign will be on soon", "Ladies and gentlemen, the seatbelt sign will be switched on shortly. If you need to use the toilet, please do so now.");
+    if (crewSay) pa(S, "The crew say the seatbelt sign will be on soon", SOON);
     else pa(S, "40 minutes to landing: the crew finish the service", FORTY(S));
     if (S.svc?.st == "prep" && S.svc.k != "collect") { S.svc = null; for (const c of S.crew) task(c, "", []); S.svcAt = S.t + 30; }
     // only those who would need it before they are off the aircraft, and not all at once
@@ -1086,7 +1086,7 @@ function prepare(S, text, title = "The crew prepare the cabin for landing") {
   backToWork(S); if (S.fine) S.fine.k = null;
   for (const c of S.crew) if (c.job == "hand") task(c, "", []);
   for (const n of [40, 20]) S.told[n] ||= S.t;
-  pa(S, title, text || "Ladies and gentlemen, we are preparing for landing. Please return to your seat, fasten your seatbelt, put your seat upright and your table away, and open your window blind.");
+  pa(S, title, text || PLAIN.landing);
   if (!S.carts.length) S.svc = null;
   // each in their own time, and whoever is asleep once the crew come by
   for (const p of S.people) { p.rush = p.fetch = 0; p.stow = S.t + (p.k == "sleep" ? between(S, 90, 170) : between(S, 5, 80)); if (p.st == "lav") p.left = Math.min(p.left, 75); }
@@ -1170,13 +1170,13 @@ function stageFrom(S, env) {
   if (to == "parked") {
     if (was != "taxiin") { settle(S); S.carts = []; S.svc = null; if (!S.sat) sitCrew(S); touchdown(S, env); }
     say(S, "Parked at the gate", "mark");
-    pa(S, "Cabin crew, disarm the doors and cross-check", "Cabin crew, doors to manual and cross-check.");
+    pa(S, "Cabin crew, disarm the doors and cross-check", DOORS.disarm);
     S.manual = S.t + 40;
   }
   // (once it has slowed down)
   if (to == "taxiin" && !S.diverted) S.greet = S.t + 25;
   if (to == "descent" && was != "approach") say(S, "On the way down", "mark");
-  if (to == "cruise" && !S.cruised) { S.cruised = true; say(S, "In the cruise", "mark"); if (env.toGo > 20) pa(S, "The captain says hello from the flight deck", `Good ${env.hour < 12 ? "morning" : env.hour < 18 ? "afternoon" : "evening"} from the flight deck. We are at ${(Math.round(env.alt / 1000) * 1000).toLocaleString("en-GB")} feet, and expect to land ${S.cfg.to ? `in ${S.cfg.to} ` : ""}in about ${env.toGo >= 90 ? `${Math.floor(env.toGo / 60)} hours and ${Math.round((env.toGo % 60) / 5) * 5} minutes` : `${Math.round(env.toGo / 5) * 5} minutes`}. Sit back and enjoy the flight.`); }
+  if (to == "cruise" && !S.cruised) { S.cruised = true; say(S, "In the cruise", "mark"); if (env.toGo > 20) pa(S, "The captain says hello from the flight deck", captain(S, env.hour < 12 ? "morning" : env.hour < 18 ? "afternoon" : "evening", Math.round(env.alt / 1000) * 1000, env.toGo)); }
 }
 // Pushed back from the gate: from here on they are on their way, and the crew begin the safety demonstration as it moves
 function pushBack(S, env, dt) {

@@ -6,8 +6,8 @@ import { between, pick, rnd } from "./people.js";
 
 const MIN = 60;
 export const showing = (S) => Boolean(S.reel && !S.reel.over);
-const FILMS = ["a western", "a comedy about a bank robbery", "a spy film", "a musical", "a detective film", "a film about a racing driver", "a romance set in Rome", "a disaster film, though not one with an aircraft in it"];
-const START = (what) => `Ladies and gentlemen, our film today is ${what}, and it is about to begin. Please lower your window blinds. The crew will come round with headsets, which plug into your armrest.`;
+export const FILMS = ["a western", "a comedy about a bank robbery", "a spy film", "a musical", "a detective film", "a film about a racing driver", "a romance set in Rome", "a disaster film, though not one with an aircraft in it"];
+export const START = (what) => `Ladies and gentlemen, our film today is ${what}. It is about to begin. Please lower your window blinds. The crew will come round with headsets, which plug into your armrest.`;
 // Where the screens hang: ahead of the first row of each part of the cabin that has rows of its own. [{ x, lamp, to }], lamp being where the projector is
 export function screensOf(L) {
   const rows = L.rows.filter((r) => r.x < 6500).map((r) => ({ x: r.x, cls: r.cls })).sort((a, b) => a.x - b.x), out = [];

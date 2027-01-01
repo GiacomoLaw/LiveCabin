@@ -156,6 +156,7 @@ export function bedDone(S, id) {
 
 // ---------- the night ----------
 const wakeAt = (env) => (env.total > 420 ? 172 : 126), HALF = 14 * MIN;
+export const DIMMED = "Ladies and gentlemen, we are dimming the cabin lights so that you can rest. Please close your window blinds. Drinks and snacks are in the galley if you would like anything.";
 export const asleepNow = (S) => Boolean(S.hush && !S.wake);
 export function nightStep(S, dt, env) {
   reelStep(S, dt, env, busy(S));
@@ -163,7 +164,7 @@ export function nightStep(S, dt, env) {
   // (by day only when it is long enough for people to want to sleep all the same)
   if (long && (env.total > 420 || (S.body ?? S.hour) >= 18 || (S.body ?? S.hour) < 9) && up && !S.hush && !showing(S) && !S.told[40] && !S.rough && !S.svc && S.done.includes("meal") && S.done.at(-1) != "meal" && !busy(S) && env.toGo > wakeAt(env) + 40 && !nextService(S, env)) {
     S.hush = S.t; S.rest = { from: env.toGo - 8, to: wakeAt(env) + 8, shift: -1 };
-    pa(S, "The lights are dimmed for everyone to rest", "Ladies and gentlemen, we are dimming the cabin lights so that you can rest. Please close your window blinds. Drinks and snacks are in the galley if you would like anything.");
+    pa(S, "The lights are dimmed for everyone to rest", DIMMED);
   }
   if (S.hush && !S.wake && (env.toGo < wakeAt(env) || !up || S.told[40])) {
     S.wake = S.t;

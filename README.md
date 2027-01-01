@@ -94,13 +94,13 @@ It follows the flight from there: boarding and loading, the safety demonstration
 - **Drag** to move, **scroll** to zoom, **click** anyone to follow them and see who they are, what they are up to and what is on their mind. **Follow** keeps what is going on in view.
 - **Seatbelts** follows the switch in the cockpit. Press it to switch it by hand, and **Automatic** to follow X-Plane again.
 - The blue button is what you can ask of the crew next. Left alone, they still do it in time; only boarding and disembarking wait for you.
-- **On top** keeps the window above X-Plane. Its size and place are remembered. **Sound** reads the crew's announcements aloud.
+- **On top** keeps the window above X-Plane. Its size and place are remembered. **Sound** reads the crew's announcements aloud. The slider beside it is how loud.
 
 Moving off before boarding or loading is done puts everyone and everything in place at once.
 
 ## Updates
 
-**Check for updates** is on the first screen, beside the version. The app also looks once as it opens and says so if there is a new one, but only installs it when you press **Update now**: it then downloads it from this repository's releases, checks it against the SHA-256 GitHub has for it, and opens again with your flight where it was. Keep `LiveCabin.exe` in a folder of your own (not Program Files), as it replaces itself.
+**Check for updates** is on the first screen, beside the version. The app also looks once as it opens and says so if there is a new one, but only installs it when you press **Update now**: it then shows how far it has got as it downloads it from this repository's releases, checks it against the SHA-256 GitHub has for it, and opens again with your flight where it was. Keep `LiveCabin.exe` in a folder of your own (not Program Files), as it replaces itself.
 
 To publish a version: raise `<Version>` in `src/App/App.csproj`, then on GitHub choose Actions, Release, Run workflow, and say what changed in a line, which is shown in the app. It tests, builds and opens the app on Windows first, and releases nothing if any of that fails. By hand instead: build, and make a release tagged `v<version>` with `LiveCabin.exe` attached.
 
@@ -122,11 +122,14 @@ It is made to leave X-Plane's frame rate alone:
 - It draws as smoothly as it can for a small share of one processor core, and leaves out every frame that would look the same as the one before. While X-Plane or anything else is in front it draws about 15 times a second (30 with **Smooth** on), at the lowest priority Windows has, and while minimised or fully covered not at all.
 - The fullest cabin, 514 seats, costs no more than the A320. Beside a program that works as hard as it can on the same two cores, as a simulator does, that program made as many frames with the window open as without it.
 - It asks X-Plane for a few numbers every two seconds, and for much less in the cruise or while parked. Nothing is loaded into X-Plane. What changes slowly is asked for every six seconds rather than every two: about 290 small requests a minute on the move, and 160 parked or in the cruise.
+- The voices for **Sound** are never made in flight. A program of its own (`LiveCabin.exe --voice`) makes everything that can be said on the flight as soon as it is set up, with one thread, below everything else on the PC, and is gone again with the memory it took. The first time it also fetches the voice (about 90 MB, from Hugging Face), and takes a few minutes; after that only what is new, such as where the flight goes. If Sound is switched on, or the flight opened, in the air, it is done then, once. What could not be made ready is read by Windows' own voice.
+- Zooming only stretches the picture there is. It is drawn sharp once the zoom has come to rest, out of sight and a little at a time.
 
 ## How it works
 
 - `web/js`: the cabin. `cabin.js` is everything that happens in it and `hold.js` in the hold, both plain data moved on by `step`; `layout.js` the seats, galleys and doors; `people.js` who is on board and `personality.js` what they are like, what they say they are doing and the small things that happen between them; `feed.js` the readings and the demo flight.
 - The drawing: `scene.js` is the aircraft itself and `draw.js` everyone and everything that moves, each made into a picture once and kept. `art.js` holds the figures and shading, taken from PilotCentre by `tools/build-art.mjs`.
+- The voices: `lines.js` is who says what, and everything that can be said on a flight; `src/App/Kokoro.cs` makes it into sound with Kokoro, a small neural voice, and `src/App/Voice.cs` plays it. The Voice workflow tries them out with speech recognition.
 - `web/js/native`: what joins that to the window. `app.js` is the window's logic, and describes each part of it in lines and buttons; `canvas.js` stands in for a browser's canvas, and writes what is drawn into one list of numbers; `host.js` is the little else that a browser would give.
 - `src/Native`: `Engine.cs` runs the cabin with V8, in the app's own process; `Painter.cs` draws the list with the graphics card; `Svg.cs` makes the pictures, which are SVG; `Direct2D.cs` is the little of Direct2D they use.
 - `src/Core`: reads X-Plane's Web API every two seconds (`XPlane.cs`, from Deuterium Sim Link), and works out the phase, the touchdown and the turbulence (`Tracker.cs`).

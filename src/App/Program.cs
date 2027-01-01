@@ -42,6 +42,8 @@ namespace LiveCabin
         static void Main(string[] args)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            // (making the voices: see Kokoro.cs)
+            if (args.Length > 1 && args[0] == "--voice") { Environment.ExitCode = Kokoro.Make(args[1], args.Length > 2 && int.TryParse(args[2], out var app) ? app : 0); return; }
             // started by the version before, which is closing: wait for it
             int from = Array.IndexOf(args, "--wait-pid");
             if (from >= 0 && from + 1 < args.Length && int.TryParse(args[from + 1], out var pid))

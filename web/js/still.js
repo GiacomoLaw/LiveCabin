@@ -43,6 +43,9 @@ export class Still {
     Object.assign(this, { all: a <= x0 + 1 && b >= x1 - 1, key, s, x0: a, x1: a + long / s, y0, y1: y0 + high / s, high });
     return true;
   }
+  free() { for (const x of this.strips) for (const k of ["bare", "full"]) if (x[k]) x[k].canvas.width = 0; this.strips.length = 0; this.key = null; }
+  // whether it has all that is in view
+  covers(s, ox, oy, w, h) { return ox + this.x0 * s <= 0.5 && ox + this.x1 * s >= w - 0.5 && oy + this.y0 * s <= 0.5 && oy + this.y1 * s >= h - 0.5; }
   // the part around [x0, y0, x1, y1] again: as it is with nobody there, and then what over(c) draws, which cannot go outside it
   redo([x0, y0, x1, y1], over) {
     const s = this.s, l = Math.floor((x0 - this.x0) * s), r = Math.ceil((x1 - this.x0) * s), top = Math.max(0, Math.floor((y0 - this.y0) * s)), low = Math.min(this.high, Math.ceil((y1 - this.y0) * s));

@@ -154,16 +154,19 @@ public class Tests
         Assert.True(t.Bump > 0.25);
     }
 
+    sealed class Far : IProgress<(long Got, long All)> { public readonly List<(long, long)> All = new List<(long, long)>(); public void Report((long Got, long All) p) => All.Add(p); }
+    sealed class Quiet : System.IO.MemoryStream { public override Task<int> ReadAsync(byte[] b, int at, int n, CancellationToken c) => new TaskCompletionSource<int>().Task; }
+
     // GitHub stood in for, with the file at another address
     sealed class FakeGitHub : HttpMessageHandler
     {
-        public bool None;
+        public bool None; public HttpContent File;
         public string Version = "1.2.0", Digest = "sha256:" + string.Concat(System.Security.Cryptography.SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes("new")).Select(b => b.ToString("x2")));
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken c)
         {
             var r = new HttpResponseMessage(HttpStatusCode.OK);
             if (q.RequestUri.Host != "api.github.com")
-                r.Content = new StringContent("new");
+                r.Content = File ?? new StringContent("new");
             else if (None) r.StatusCode = HttpStatusCode.NotFound;
             else if (q.RequestUri.AbsolutePath.EndsWith("/latest")) r.Content = new StringContent("{\"tag_name\":\"v" + Version + "\",\"body\":\"Better\",\"assets\":[{\"name\":\"LiveCabin.exe\",\"url\":\"https://api.github.com/a/1\",\"digest\":\"" + Digest + "\"}]}");
             else { r.StatusCode = HttpStatusCode.Redirect; r.Headers.Location = new Uri("https://files.example/x"); }
@@ -181,11 +184,17 @@ public class Tests
         Assert.Equal("1.2.0", n.Version);
         Assert.Null(await u.Newer("1.2.0"));
         Assert.Null(await u.Newer("1.10.0"));
-        await u.Download(n, path);
+        var far = new Far();
+        await u.Download(n, path, far);
+        Assert.True(far.All.Count >= 2 && far.All[0] == (0, 3) && far.All[far.All.Count - 1] == (3, 3));
         Assert.Equal("new", System.IO.File.ReadAllText(path));
         n.Sha256 = new string('0', 64);
         System.IO.File.Delete(path);
         bool kept = false;
+        try { await u.Download(n, path); kept = true; } catch (System.IO.InvalidDataException) { }
+        Assert.False(kept || System.IO.File.Exists(path));
+        // a line that goes quiet halfway is given up on, and nothing of it is kept
+        g.File = new StreamContent(new Quiet()); u.Patience = TimeSpan.FromMilliseconds(100);
         try { await u.Download(n, path); kept = true; } catch (System.IO.InvalidDataException) { }
         Assert.False(kept || System.IO.File.Exists(path));
         g.None = true;

@@ -8,6 +8,7 @@ import { about, mind } from "../../web/js/personality.js";
 import { against, review } from "../../web/js/review.js";
 import { airlineOf } from "../../web/js/airlines.js";
 import { ageWords, stage } from "../../web/js/children.js";
+import { cast, lines, sentences } from "../../web/js/lines.js";
 import { layout, choices, LAYOUTS } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
 import { demoAt, distance, fromSim, sunHeight } from "../../web/js/feed.js";
@@ -416,6 +417,22 @@ test("over four hours about as many people get up, and from the seats they do, a
   assert.ok(pct(...by.window) + 8 < pct(...by.aisle));
   // those who watch something stay with it
   assert.ok(film.sort((a, b) => a - b)[film.length >> 1] > 30, film[film.length >> 1]);
+});
+
+test("everything that is said on a flight is among what was recorded before it", () => {
+  for (const [cfg, total, what] of [[{ layout: "rp747", smoking: true, service: "full", dep: "KJFK" }, 420, ""], [{ layout: "eco", service: "budget", dep: "EGLL" }, 130, "around"], [{ layout: "ba", service: "full", dep: "EGLL" }, 95, "away"], [{ layout: "ana77w", service: "full", dep: "RJTT" }, 200, "back"]]) {
+    if (!LAYOUTS[cfg.layout]) cfg.layout = "ba77w";
+    const S = create({ seed: 11, pax: 120, to: "Rome", from: "London", cargo: 0, ...cfg }, 0), ready = new Set(lines(S, total).map(([t, deck]) => `${deck} ${t}`)), missed = new Set(); let m = 0, heard = 0, did = 0;
+    const hear = () => { for (const e of S.events.splice(0)) for (const x of sentences(e.text)) { heard++; if (!ready.has(`${Boolean(e.deck)} ${x}`)) missed.add(`${e.deck} ${x}`); } };
+    press(S, "board"); while (S.stage != "ready" && S.t < 9000) { step(S, 2, demoAt(0, total)); hear(); }
+    for (; S.stage != "empty" && m < total + 90; m += 1 / 30) {
+      const e = demoAt(m, total); if (what == "around" && S.stage == "approach" && did < 1) { did = 1; S.word = S.t + 30; }
+      if ((what == "away" || what == "back") && m > total * 0.6 && !did) { did = 1; divert(S, "Milan"); } if (what == "back" && did == 1 && m > total * 0.7) { did = 2; divert(S, "Rome"); }
+      step(S, 2, e); hear(); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]);
+    }
+    assert.ok(heard > 15, `${cfg.layout} ${heard}`); assert.deepEqual([...missed], [], cfg.layout);
+  }
+  for (let seed = 0; seed < 40; seed++) for (const him of [true, false]) assert.notEqual(cast({ deck: true, him, seed }), cast({ him, seed }));
 });
 
 test("once the cabin is secure for landing, nobody of the crew is left standing in the aisle", () => {

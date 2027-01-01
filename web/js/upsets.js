@@ -108,11 +108,12 @@ function rowdy(S, dt) {
   // (called away on the way there)
   if (R.coming && S.t - R.coming > 240) { R.coming = 0; R.next2 = S.t + 30; }
 }
+export const KEEP_SEATED = "Ladies and gentlemen, please stay in your seats for a few minutes more, and keep the aisles clear. Thank you.";
 // at the gate the police come first, if they were asked for. Gives whether everyone waits for that
 export function police(S, dt) {
   const R = S.rowdy; if (!R?.met || R.gone) return false;
   const p = S.people[+R.id.slice(1)];
-  if (!R.at) { R.at = S.t; pa(S, `The police come on board for ${p.seat}`, "Ladies and gentlemen, please stay in your seats for a few minutes more, and keep the aisles clear. Thank you."); act(p, "rest", "Waiting for the police, arms folded", 400); }
+  if (!R.at) { R.at = S.t; pa(S, `The police come on board for ${p.seat}`, KEEP_SEATED); act(p, "rest", "Waiting for the police, arms folded", 400); }
   if (S.t - R.at > 45 && p.act.startsWith("Waiting")) act(p, "talk", "Talking to two police officers", 400);
   if (S.t - R.at < 150) return true;
   R.gone = true; p.st = "gone"; p.act = "Led off the aircraft by the police"; say(S, `${p.name} leaves with the police, and everyone else may go`);

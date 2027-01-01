@@ -5,6 +5,7 @@ import { Canvas, begin, buffer, end, lost, strings } from "./canvas.js";
 import { against, review } from "../review.js";
 import { ageWords } from "../children.js";
 import { divert, tieOf, wet } from "../events.js";
+import { cast, lines, sentences } from "../lines.js";
 import { ABOVE, above, choices, layout, LAYOUTS, smokable } from "../layout.js";
 import { about, mind } from "../personality.js";
 import { stageName, waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, step, summary, switchBelts, say } from "../cabin.js";
@@ -118,7 +119,14 @@ function pause() {
 
 // ---------- sound ----------
 // (whoever is in charge of the cabin speaks for the crew, and the captain for the flight deck)
-function speak(e) { if (prefs.sound && S) tell("speak", [String(prefs.volume ?? 0.8), e.deck ? "deck" : HIM.has(S.crew[0]?.name.split(" ")[0]) ? "him" : "her", e.text].join("\n")); }
+const voiceOf = (deck) => { const him = HIM.has(S.crew[0]?.name.split(" ")[0]); return [cast({ deck, him, us: S.cfg.layout == "rp747", seed: S.luck }), deck ? "deck" : him ? "him" : "her"]; };
+function speak(e) { if (prefs.sound && S) { const [voice, plain] = voiceOf(e.deck); tell("speak", JSON.stringify({ voice, plain, text: e.text, parts: sentences(e.text) })); } }
+// everything that can be said on this flight is made into sound before it leaves, and again only when it is another one (src/App/Voice.cs)
+let voiced = "", making = "";
+function ready() {
+  const key = prefs.sound && S && S.stage != "empty" ? [S.luck, S.cfg.layout, S.cfg.service, S.cfg.meant || S.cfg.to, S.crew[0]?.name, S.cfg.smoking].join("|") : "";
+  if (key == voiced) return; voiced = key; tell("voices", key ? lines(S, flight.mins || (flight.dep && flight.arr ? flightTime(distance(flight.dep, flight.arr)) : 0)).map(([t, deck]) => voiceOf(deck)[0] + "\t" + t).join("\n") : "");
+}
 
 // ---------- the drawing ----------
 const who = (id) => id && (S.crew.find((c) => c.id == id) || S.turn?.staff.find((c) => c.id == id) || S.people.find((p) => p.id == id));
@@ -156,7 +164,7 @@ function interest() {
 }
 function paint(t) {
   // (the same pace of following however often it is drawn)
-  const ease = 1 - Math.exp(-Math.min(400, t - shown) / 1100), was = [view.x, view.y, view.k];
+  const past = Math.min(400, t - shown), ease = 1 - Math.exp(-past / 1100), was = [view.x, view.y, view.k];
   shown = t;
   const c = view$, s = strip$;
   let same;
@@ -164,14 +172,22 @@ function paint(t) {
   if (view.follow && !view.own && layer == "hold") view.k += (c.clientHeight / (Object.values(S.hold.doors).some(Boolean) ? tall() + 230 : tall()) - view.k) * Math.min(1, ease * 1.7);
   if (view.follow && !view.own && layer == "cabin" && (S.turn || view.wide)) { const to = c.clientHeight / (S.turn?.truck ? tall() + 330 : tall()); view.k += (to - view.k) * ease; view.wide = Boolean(S.turn) || Math.abs(to - view.k) > 0.01; }
   if (view.follow) { const to = interest(); if (to) { view.x += (to[0] - view.x) * ease; view.y += (to[1] - view.y) * ease; } }
-  if (c.clientWidth) { hold(); same = draw(c, S, view, { t, picked, layer, calm: behind() }); }
+  glide(Math.min(past, 60));
+  if (c.clientWidth) { hold(); if (Math.abs(view.k - was[2]) > view.k * 0.002) zoomed = t; same = draw(c, S, view, { t, picked, layer, calm: behind(), zooming: t - zoomed < 170 }); }
   view.settling = Math.abs(view.x - was[0]) + Math.abs(view.y - was[1]) + Math.abs(view.k - was[2]) * 100 > 0.6;
   if (s.clientWidth && t - stripAt > (t - touched < 1500 ? 90 : behind() ? 1000 : 300)) { stripAt = t; stripNew = true; const k = Math.min(s.clientWidth / (bounds().x1 - bounds().x0 + 40), s.clientHeight / tall()), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (bounds().x0 + bounds().x1) / 2, y: middle(), k }, { lod: true, layer, t, frame: { x0: Math.max(bounds().x0, view.x - h), x1: Math.min(bounds().x1, view.x + h) } }); }
   return same;
 }
 const setFollow = (on) => { view.follow = on; if (on) view.own = false; };
 const at = (px, py) => [view.x + (px - view$.clientWidth / 2) / view.k, view.y + (py - view$.clientHeight / 2) / view.k];
-function zoom(by, px = view$.clientWidth / 2, py = view$.clientHeight / 2) { view.own = true; const [x, y] = at(px, py); view.k = Math.min(3.2, Math.max(least(), view.k * by)); view.x = x - (px - view$.clientWidth / 2) / view.k; view.y = y - (py - view$.clientHeight / 2) / view.k; }
+// (it glides to where it is going, and what was under the pointer stays there)
+function zoom(by, px = view$.clientWidth / 2, py = view$.clientHeight / 2) { view.own = true; const k = Math.min(3.2, Math.max(least(), (view.goal?.k || view.k) * by)); view.goal = { k, px, py, at: at(px, py) }; }
+function glide(past) {
+  const g = view.goal; if (!g) return; g.k = Math.max(least(), g.k); view.k *= (g.k / view.k) ** (1 - Math.exp(-past / 60)); if (Math.abs(g.k / view.k - 1) < 0.004) { view.k = g.k; view.goal = null; }
+  if (g.at) { view.x = g.at[0] - (g.px - view$.clientWidth / 2) / view.k; view.y = g.at[1] - (g.py - view$.clientHeight / 2) / view.k; }
+  zoomed = shown;
+}
+let zoomed = -1e9;
 function pickAt(px, py) {
   const [x, y] = at(px, py); let best = null, d = Math.max(30, 15 / view.k);
   if (layer == "hold") {
@@ -183,7 +199,7 @@ function pickAt(px, py) {
   picked = best == picked ? null : best;
   if (picked) { const own = view.own; setFollow(true); view.own = own; }
 }
-function look(l) { layer = l; picked = null; view.y = middle(); view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, view$.clientHeight / tall()); setFollow(true); }
+function look(l) { layer = l; picked = null; view.goal = null; view.y = middle(); view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, view$.clientHeight / tall()); setFollow(true); }
 
 // ---------- the words ----------
 // Each part of the window in lines and buttons. A button is [do, words, look, hint], where look is any of p (the main one), o (on), b (the belt sign), x (not now)
@@ -194,7 +210,7 @@ function header() {
   const l = demo ? ["wait", "Demo flight"] : fresh() ? ["on", `X-Plane${sim.paused ? ", paused" : ""}`] : ["wait", link == "loading" ? "X-Plane: load a flight" : "Waiting for X-Plane"];
   return { name: S ? title() || L_(S).name : "Live Cabin", stage: S ? stageName(S) : "", link: l, buttons: [
     ...(demo ? [1, 10, 30].map((r) => ["rate" + r, r + "×", demo.rate == r ? "o" : ""]) : []),
-    ["sound", "Sound", prefs.sound ? "o" : "", "Read the announcements aloud"], ...(prefs.sound ? [["quieter", "Quieter", (prefs.volume ?? 0.8) <= 0.1 ? "x" : ""], ["louder", "Louder", (prefs.volume ?? 0.8) >= 1 ? "x" : ""]] : []),
+    ...(prefs.sound && making ? [["#", making]] : []), ["sound", "Sound", prefs.sound ? "o" : "", "Read the announcements aloud"], ...(prefs.sound ? [["~", "volume", String(Math.round((prefs.volume ?? 0.8) * 100)), "How loud"]] : []),
     ...(S ? [["smooth", "Smooth", prefs.smooth ? "o" : "", "30 pictures a second behind X-Plane, and not 15"]] : []),
     ["ontop", "On top", prefs.ontop ? "o" : "", "Keep this window above the others"], ["updates", "Updates", ""],
     ...(S ? [["new", Date.now() - sure < 4000 ? "Press again to end it" : "New flight", ""]] : [])] };
@@ -272,7 +288,7 @@ function start(f, asDemo = false, kept = null) {
   flight = f; demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null; strays = diverting = editing = looking = false; layer = "cabin";
   S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && smokable(f.layout), number: f.number || "", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
   env = null; picked = null; last = now(); airports = []; view.x = 520;
-  view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, view$.clientHeight / tall()); setFollow(true);
+  view.goal = null; view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, view$.clientHeight / tall()); setFollow(true);
 }
 // A small plan of a cabin, to choose it by: the outline and every seat, in a colour for its class
 const KIND = { first: "First", biz: "Business", club: "Club", plus: "Premium Economy", eco: "Economy" };
@@ -300,7 +316,8 @@ const length = () => { const nm = form.dep && form.arr ? distance(form.dep, form
 const hint = (k) => (form[k] ? nameOf(form[k]) : typed[k].length >= 4 && airports.length ? "Not found: it still works without it" : "");
 // what has been typed or chosen
 function set(k, v) {
-  const whole = (most) => Math.max(0, Math.min(most, Math.round(+v) || 0)); formNote = null;
+  const whole = (most) => Math.max(0, Math.min(most, Math.round(+v) || 0)); if (k == "volume") return void keepPrefs({ volume: whole(100) / 100 });
+  formNote = null;
   if (k == "dep" || k == "arr") { typed[k] = v.trim(); form.mins = null; form[k] = typed[k].length >= 3 ? find(typed[k].toUpperCase()) : null; }
   else if (k == "craft") { Object.assign(form, { layout: choices(v)[0], pax: AIRCRAFT[v].pax, both: Boolean(AIRCRAFT[v].wide), cargo: AIRCRAFT[v].cargo }); filled++; }
   // (with as many on board as before, for its size)
@@ -368,14 +385,13 @@ function next() {
 // (during a flight the bar only shows when asked for, or when there is a new version)
 function updates() {
   const u = update; if (!u || (S && !asked && !["found", "installing", "failed"].includes(u.state))) return null;
-  const words = { idle: "", checking: "Looking for a new version…", newest: "You have the newest version.", found: `Version ${u.version} is ready.${u.words ? ` ${u.words}` : ""}${S ? " Your flight carries on where it is." : ""}`, installing: "Updating. Live Cabin closes and opens again by itself…", failed: `${u.words}.` }[u.state] || "";
+  const words = { idle: "", checking: "Looking for a new version…", newest: "You have the newest version.", found: `Version ${u.version} is ready.${u.words ? ` ${u.words}` : ""}${S ? " Your flight carries on where it is." : ""}`, installing: u.words, failed: `${u.words}.` }[u.state] || "";
   return { words: `Live Cabin ${u.current}   ${words}`, buttons: [...(u.state == "found" ? [["install", "Update now", "p"], ["later", "Later", ""]] : []), ...(["idle", "newest", "failed"].includes(u.state) ? [["check", "Check for updates", ""], ...(S && asked ? [["later", "Close", ""]] : [])] : [])] };
 }
 
 // ---------- what is pressed ----------
 function pressed(k) {
   if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) tell("hush"); }
-  else if (k == "quieter" || k == "louder") keepPrefs({ volume: Math.max(0.1, Math.min(1, Math.round(((prefs.volume ?? 0.8) + (k == "louder" ? 0.15 : -0.15)) * 100) / 100)) });
   else if (k == "smooth") keepPrefs({ smooth: !prefs.smooth });
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell("ontop", prefs.ontop ? "1" : ""); }
   else if (k == "check" || k == "install") { if (k == "install") keep(true); tell(k); }
@@ -392,7 +408,7 @@ function pressed(k) {
   else if (k == "confirm") { sbNote = null; confirmNext(); }
   else if (k == "divert") { diverting = true; form.arr = null; typed.arr = ""; formNote = null; filled++; loadAirports(); } else if (k == "stay") diverting = false;
   else if (k == "tell") { if (form.arr) divertTo(form.arr); else formNote = { text: "Pick an airport from the list first" }; }
-  else if (k == "finish") finish(); else if (/^fast\d/.test(k)) fast = +k.slice(4); else if (/^rate\d/.test(k)) demo.rate = +k.slice(4);
+  else if (k == "finish") finish(); else if (/^fast\d/.test(k)) fast = +k.slice(4); else if (/^rate\d/.test(k) && demo) demo.rate = +k.slice(4);
   else if (k == "open") { keepForm(); start({ ...form, mins: airTime() }); keep(); }
   else if (k == "demo") { keepForm(); loadAirports().then(() => { start({ ...form, number: "DEMO", dep: find("EGKK"), arr: find("LFMN"), mins: 95 }, true); press(S, "board"); }); }
   else if (k == "sbgo") {
@@ -429,15 +445,15 @@ globalThis.app = {
     return same && !stripNew && !any ? -pause() : pause();
   },
   // twice a second. hidden: nothing is being drawn
-  tick(t, hidden) { host.time = t; host.turn(); if (S) { if (hidden) { begin(); advance(); } if (renewing || Date.now() - keptAt > 10e3) keep(); } finished(); },
+  tick(t, hidden) { host.time = t; host.turn(); if (S) { if (hidden) { begin(); advance(); } if (renewing || Date.now() - keptAt > 10e3) keep(); } ready(); finished(); }, voice(words) { making = words; },
   lost(t) { host.time = t; lost(); forget(); view$.lost(); strip$.lost(); },
   again() { again(); stripAt = -1e9; }, front(on) { front = on; }, touch(t) { host.time = t; touched = t; },
   state(t, json) { host.time = t; const v = JSON.parse(json); link = v.link; if (v.reading) { sim = v.reading; simAt = Date.now() - (v.age || 0) * 1000; if (!S) nearest(); } },
   update(json) { update = JSON.parse(json); if (update.state == "failed" && renewing) { renewing = false; if (demo) putBy(null); } },
   press(t, k) { host.time = touched = t; pressed(k); }, set(k, v) { set(k, v); }, found: (k) => JSON.stringify(found(k)),
   answer(id, text) { const f = asking.get(id); asking.delete(id); f?.(text); },
-  drag(t, dx, dy) { host.time = touched = t; if (S) { view.x -= dx / view.k; view.y -= dy / view.k; setFollow(false); } }, zoom(t, by, x, y) { host.time = touched = t; if (S) zoom(by, x, y); }, pick(t, x, y) { host.time = touched = t; if (S) pickAt(x, y); },
-  strip(t, x) { host.time = touched = t; if (S) { const k = Math.min(strip$.clientWidth / (bounds().x1 - bounds().x0 + 40), strip$.clientHeight / tall()); view.x = (bounds().x0 + bounds().x1) / 2 + (x - strip$.clientWidth / 2) / k; picked = null; setFollow(false); } },
+  drag(t, dx, dy) { host.time = touched = t; if (S) { if (view.goal) view.goal.at = null; view.x -= dx / view.k; view.y -= dy / view.k; setFollow(false); } }, zoom(t, by, x, y) { host.time = touched = t; if (S) zoom(by, x, y); }, pick(t, x, y) { host.time = touched = t; if (S) pickAt(x, y); },
+  strip(t, x) { host.time = touched = t; if (S) { const k = Math.min(strip$.clientWidth / (bounds().x1 - bounds().x0 + 40), strip$.clientHeight / tall()); view.x = (bounds().x0 + bounds().x1) / 2 + (x - strip$.clientWidth / 2) / k; if (view.goal) view.goal.at = null; picked = null; setFollow(false); } },
   // what has changed since the last time, part by part; null for one that is not shown
   take() {
     const ui = {}, part = (k, v) => { const s = JSON.stringify(v ?? null); if (was[k] !== s) { was[k] = s; ui[k] = v ?? null; } };

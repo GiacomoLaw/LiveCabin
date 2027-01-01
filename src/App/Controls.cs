@@ -103,7 +103,8 @@ namespace LiveCabin
         }
         bool Big => Kind.Contains("p") || Kind.Contains("b");
         public Size Fit() => new Size(Look.Wide(Text, Look.Text(13, Big)) + Look.S(22), Look.S(28));
-        protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
+        // (one at a time: Windows does not always say that the pointer has left)
+        static Btn under; protected override void OnMouseEnter(EventArgs e) { if (under != null && under != this) { under.over = under.down = false; under.Invalidate(); } under = this; over = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { over = down = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
@@ -119,27 +120,57 @@ namespace LiveCabin
         }
     }
 
+    // how much of something, 0 to 100: dragged, clicked, turned with the wheel or moved with the arrows
+    sealed class Slide : Sheet
+    {
+        public string Do = ""; int value = -1; bool held, over; public Action<string, int, bool> Slid;
+        public Slide() { SetStyle(ControlStyles.Selectable, true); TabStop = true; AccessibleRole = AccessibleRole.Slider; Cursor = Cursors.Hand; }
+        public void Set(string act, int to, string hint) { Do = act; AccessibleName = hint; if (held) return; if (value != to) { value = to; Invalidate(); } Btn.Hints.SetToolTip(this, $"{hint}: {value}%"); }
+        public Size Fit() => new Size(Look.S(96), Look.S(28));
+        int Edge => Look.S(9);
+        void To(int v, bool end) { v = Math.Max(0, Math.Min(100, v)); if (v == value && !end) return; value = v; Invalidate(); Update(); Slid?.Invoke(Do, v, end); }
+        int At(int x) => (int)Math.Round(100.0 * (x - Edge) / Math.Max(1, Width - 2 * Edge));
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Focus(); held = true; To(At(e.X), false); } base.OnMouseDown(e); }
+        protected override void OnMouseMove(MouseEventArgs e) { if (held) To(At(e.X), false); base.OnMouseMove(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { if (held) { held = false; To(At(e.X), true); } base.OnMouseUp(e); }
+        protected override void OnMouseWheel(MouseEventArgs e) { To(value + Math.Sign(e.Delta) * 5, true); base.OnMouseWheel(e); }
+        protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); } protected override void OnMouseLeave(EventArgs e) { over = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); } protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+        protected override bool IsInputKey(Keys k) => k == Keys.Left || k == Keys.Right || base.IsInputKey(k);
+        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Right) { To(value + (e.KeyCode == Keys.Right ? 5 : -5), true); e.Handled = true; } base.OnKeyDown(e); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; g.Clear(Parent?.BackColor ?? Look.Back); g.SmoothingMode = SmoothingMode.AntiAlias; int h = Look.S(5), y = (Height - h) / 2, x = Edge + (Width - 2 * Edge) * Math.Max(0, value) / 100, q = Look.S(over || held ? 7 : 6);
+            using (var p = Look.Round(new Rectangle(Edge, y, Width - 2 * Edge, h), h / 2)) using (var b = new SolidBrush(Look.Line)) g.FillPath(b, p); if (x - Edge > h) using (var p = Look.Round(new Rectangle(Edge, y, x - Edge, h), h / 2)) using (var b = new SolidBrush(Look.Amber)) g.FillPath(b, p);
+            using (var b = new SolidBrush(Look.Fore)) g.FillEllipse(b, x - q, Height / 2 - q, 2 * q, 2 * q); if (Focused && ShowFocusCues) using (var p = new Pen(Look.Amber, 2)) g.DrawEllipse(p, x - q - 2, Height / 2 - q - 2, 2 * q + 4, 2 * q + 4);
+        }
+    }
+
     // Words and buttons in a row, or in more than one where there is no room
     sealed class Bar : Sheet
     {
         public Action<string> Press; sealed class Word { public string S; public Color C; public bool Bold, Fills, Dot; public Rectangle At; public double Size = 13; public Font F => Size > 14 ? Look.Head(Size) : Look.Text(Size, Bold); } readonly List<object> items = new List<object>(); readonly List<Btn> spare = new List<Btn>(); const int pad = 7;
         public Bar(Color? back = null) { if (back.HasValue) BackColor = back.Value; }
         readonly List<object> next = new List<object>(); int used;
-        public Bar Start() { next.Clear(); used = 0; return this; }
+        public Bar Start() { next.Clear(); used = 0; sliding = false; return this; }
         public Bar Say(string s, Color? c = null, bool bold = false, bool fills = false, double size = 13) { if (s != "" || fills) next.Add(new Word { S = s, C = c ?? Look.Fore, Bold = bold, Fills = fills, Size = size }); return this; }
         public Bar Dot(Color c) { next.Add(new Word { S = "", C = c, Dot = true }); return this; }
-        // ("#" is a word between the buttons)
+        // ("#" is a word between the buttons, and "~" something that slides)
+        Slide slide; bool sliding; public Action<string, int, bool> Slid;
         public Bar Buttons(object list)
         {
             foreach (var b in Made.List(list))
             {
                 string act = Made.At(b, 0), words = Made.At(b, 1); if (act == "#") { if (words == "") Say("", null, false, true); else Say(words, Look.Mute); continue; }
+                if (act == "~") { if (slide == null) { slide = new Slide { Slid = (k_, v, end) => Slid?.Invoke(k_, v, end) }; Controls.Add(slide); } slide.Set(words, int.Parse(Made.At(b, 2)), Made.At(b, 3)); sliding = true; next.Add(slide); continue; }
                 if (used == spare.Count) { var n = new Btn(); n.Click += (s, _) => Press?.Invoke(((Btn)s).Do); spare.Add(n); Controls.Add(n); }
                 var k = spare[used++]; k.Set(act, words, Made.At(b, 2), Made.At(b, 3)); next.Add(k);
             }
             return this;
         }
-        public void Done() { items.Clear(); items.AddRange(next); for (int i = 0; i < spare.Count; i++) spare[i].Visible = i < used; Place(Width, true); Invalidate(); }
+        public void Done() { items.Clear(); items.AddRange(next); for (int i = 0; i < spare.Count; i++) spare[i].Visible = i < used; if (slide != null) slide.Visible = sliding; Place(Width, true); Invalidate(); }
+        // how far something has got, 0 to 1, as a bar along the bottom; below 0 there is none
+        double level = -1; public double Level { get => level; set { if (level == value) return; bool was = level >= 0; level = value; if (was != value >= 0) Place(Width, true); Invalidate(); } }
         // puts everything in its place, and says how high that is
         public int Place(int width, bool really = false)
         {
@@ -153,18 +184,21 @@ namespace LiveCabin
                 for (int k = from; k < i; k++)
                 {
                     int w = WideOf(items[k], true); if (items[k] is Word q && q.Fills && fills > 0) { w += left; left = 0; fills = 0; }
-                    if (really) { if (items[k] is Btn b) b.SetBounds(x, y, w, h); else ((Word)items[k]).At = new Rectangle(x, y, w, h); } x += w + gap;
+                    if (really) { if (items[k] is Control b) b.SetBounds(x, y, w, h); else ((Word)items[k]).At = new Rectangle(x, y, w, h); } x += w + gap;
                 }
                 y += h + gap;
             }
-            return y - gap + p;
+            return y - gap + p + (level >= 0 ? Look.S(13) : 0);
         }
-        static int WideOf(object o, bool least) => o is Btn b ? b.Fit().Width : o is Word w ? w.Dot ? Look.S(9) : w.Fills && least ? Math.Min(Look.S(170), Look.Wide(w.S, w.F)) : Look.Wide(w.S, w.F) : 0;
+        static int WideOf(object o, bool least) => o is Btn b ? b.Fit().Width : o is Slide s ? s.Fit().Width : o is Word w ? w.Dot ? Look.S(9) : w.Fills && least ? Math.Min(Look.S(170), Look.Wide(w.S, w.F)) : Look.Wide(w.S, w.F) : 0;
         protected override void OnResize(EventArgs e) { Place(Width, true); base.OnResize(e); }
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.Clear(BackColor); e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             foreach (var o in items) if (o is Word w) { if (w.Dot) { using (var b = new SolidBrush(w.C)) e.Graphics.FillEllipse(b, w.At.X, w.At.Y + w.At.Height / 2 - Look.S(4), Look.S(8), Look.S(8)); } else TextRenderer.DrawText(e.Graphics, w.S, w.F, w.At, w.C, Look.One | TextFormatFlags.EndEllipsis); }
+            if (level < 0) return; int h = Look.S(7), wide = Width - Look.S(20); var r = new Rectangle(Look.S(10), Height - h - Look.S(10), wide, h); if (wide < h * 2) return;
+            using (var p = Look.Round(r, h / 2)) using (var b = new SolidBrush(Look.Line)) e.Graphics.FillPath(b, p);
+            r.Width = (int)(wide * Math.Min(1, level)); if (r.Width >= h) using (var p = Look.Round(r, h / 2)) using (var b = new SolidBrush(Look.Blue)) e.Graphics.FillPath(b, p);
         }
     }
 
