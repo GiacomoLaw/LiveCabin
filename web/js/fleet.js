@@ -16,6 +16,8 @@ export const FRAMES = {
   e190: { name: "Embraer 190", W: 274, LEN: 2770, start: 300, nose: 500, tail: [440, 42], wing: [1080, 1200, 1400, 1680, 1720, 500], holds: [["fwd", "Forward hold", "1", 470, 1050, 720, 110], ["aft", "Aft hold", "2", 1760, 2440, 2230, 110]], gear: 1640, finest: 2.6 },
   e195: { name: "Embraer 195", W: 274, LEN: 3011, start: 300, nose: 500, tail: [440, 42], wing: [1200, 1320, 1520, 1800, 1840, 500], holds: [["fwd", "Forward hold", "1", 470, 1170, 780, 110], ["aft", "Aft hold", "2", 1880, 2680, 2440, 110]], gear: 1760, finest: 2.6 },
   b763: { name: "Boeing 767-300", W: 472, LEN: 4560, start: 420, nose: 700, tail: [760, 84], wing: [1720, 1900, 2350, 2760, 2900, 600], can: [160, 186, 176, "DPE"], holds: [["fwd", "Forward hold", "1 and 2", 860, 1660, 1040, 178], ["aft", "Aft hold", "3 and 4", 2960, 3780, 3620, 178], ["bulk", "Bulk hold", "5", 3810, 4120, 3980, 100]], gear: 2690, finest: 1.8 },
+  // (the 300 with 6.43 m less of it: 3.07 ahead of the wing and the rest behind)
+  b762: { name: "Boeing 767-200", W: 472, LEN: 3917, start: 420, nose: 700, tail: [760, 84], wing: [1413, 1593, 2043, 2453, 2593, 600], can: [160, 186, 176, "DPE"], holds: [["fwd", "Forward hold", "1 and 2", 860, 1400, 1040, 178], ["aft", "Aft hold", "3 and 4", 2640, 3160, 3000, 178], ["bulk", "Bulk hold", "5", 3190, 3480, 3340, 100]], gear: 2383, finest: 1.8 },
   a346: { name: "Airbus A340-600", W: 528, LEN: 6420, start: 430, nose: 760, tail: [900, 96], wing: [2560, 2740, 3300, 3780, 3940, 640], can: [160, 210, 202, "AKE"], holds: [["fwd", "Forward hold", "1 and 2", 900, 2500, 1080, 270], ["aft", "Aft hold", "3 and 4", 4020, 5360, 5200, 270], ["bulk", "Bulk hold", "5", 5400, 5800, 5560, 112]], gear: 3680, finest: 1.8 },
   b772: { name: "Boeing 777-200", W: 590, LEN: 5300, start: 440, nose: 800, tail: [900, 102], wing: [2060, 2240, 2800, 3260, 3430, 640], can: [160, 246, 236, "AKE"], finest: 1.8 },
   b77w: { name: "Boeing 777-300", W: 590, LEN: 6300, start: 440, nose: 800, tail: [900, 102], wing: [2500, 2680, 3280, 3760, 3975, 640], can: [160, 246, 236, "AKE"], finest: 1.8 },
@@ -41,6 +43,12 @@ export const CABINS = {
     aircraft: "b763", name: "Standard", names: BUSINESS, cloth: { biz: "slate", eco: "ink" }, crew: 10, bunk: true, welcome: true,
     parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 5], cls: "biz", p: 150, s: "AC-DG-HK", sp: 62 }, { m: { L: ["lav:100"], C: ["gal:100"], R: ["lav:100"] } }, { d: 2 }, { r: [15, 28], cls: "eco", p: 81, s: "AC-DEG-HK" }, { m: { L: ["lav:100"], C: ["clo:60"], R: ["lav:100"] } }, { r: [30, 45], cls: "eco", p: 81, s: "AC-DEG-HK", at: { 45: "-DEG-" } }, { d: 3 }, { m: { L: ["lav:100"], C: ["gal:150"], R: ["lav:100"] } }],
     runs: [["biz", 1, 5, 1, "hand"], ["mid", 15, 28, 3], ["aft", 30, 45, 3]],
+  },
+  // Boeing's own two classes: 18 at the front, six across, and 198 behind them
+  b762: {
+    aircraft: "b762", name: "Standard", names: BUSINESS, cloth: { biz: "slate", eco: "ink" }, crew: 8, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 3], cls: "biz", p: 97, s: "AC-DG-HK", sp: 62 }, { w: 1 }, { r: [10, 23], cls: "eco", p: 81, s: "AC-DEG-HK", exit: [20] }, { m: { L: ["lav:100"], C: ["lav2:100"], R: ["lav:100"] } }, { r: [25, 39], cls: "eco", p: 81, s: "AC-DEG-HK", at: { 39: "-DG-" } }, { d: 2 }, { m: { L: ["gal:100"], C: ["gal:150"], R: ["gal:100"] } }],
+    runs: [["biz", 1, 3, 1, "hand"], ["mid", 10, 23, 2], ["aft", 25, 39, 2]],
   },
   // 42 in Business and 275 in Economy, as South African Airways had it
   a346: {
@@ -219,10 +227,13 @@ export function build(id) {
       v += w;
     }
   }
-  const bankIds = [...new Set(lavs.map((l) => l.z))], banks = {}; bankIds.forEach((z, i) => {
-    const id = "b" + i, mine = lavs.filter((l) => l.z == z), ahead = z.x < doors[0].x, tail = z.x > doors.at(-1).x || i == bankIds.length - 1, x0 = Math.min(...mine.map((l) => l.x)), x1 = Math.max(...mine.map((l) => l.x + l.w));
-    mine.forEach((l, j) => Object.assign(l, { id: `${id}${"abcdef"[j]}`, bank: id, name: `${ahead ? "forward" : tail ? "aft" : "centre"}${mine.length > 1 ? (l.y + l.h / 2 > MID ? " left" : " right") : ""}` }));
-    const back = tail && !ahead; banks[id] = { x: (x0 + x1) / 2, spot: (n) => { const v = back ? x0 - 24 - n * 46 : x1 + 26 + n * 46; return [v, ay(0, v)]; }, rot: back ? 0 : 180, ahead };
+  const bankIds = [...new Set(lavs.map((l) => l.z))], banks = {};
+  // (where there is no way across beside them, each aisle has its own and its own line)
+  const apart = (z) => twin && lavs.some((l) => l.z == z && l.a) && lavs.some((l) => l.z == z && !l.a) && !doors.some((d) => d.x > z.x - 230 && d.x < z.x + z.w + 230);
+  bankIds.flatMap((z, i) => (apart(z) ? [[z, i, 0], [z, i, 1]] : [[z, i, null]])).forEach(([z, i, lane]) => {
+    const id = "b" + i + (lane == null ? "" : lane ? "r" : "l"), mine = lavs.filter((l) => l.z == z && (lane == null || l.a == lane)), ahead = z.x < doors[0].x, tail = z.x > doors.at(-1).x || i == bankIds.length - 1, x0 = Math.min(...mine.map((l) => l.x)), x1 = Math.max(...mine.map((l) => l.x + l.w));
+    mine.forEach((l, j) => Object.assign(l, { id: `b${i}${"abcdef"[lavs.filter((q) => q.z == z).indexOf(l)]}`, bank: id, name: `${ahead ? "forward" : tail ? "aft" : "centre"}${mine.length > 1 ? (l.y + l.h / 2 > MID ? " left" : " right") : ""}` }));
+    const back = tail && !ahead; banks[id] = { x: (x0 + x1) / 2, spot: (n) => { const v = back ? x0 - 24 - n * 46 : x1 + 26 + n * 46; return [v, ay(lane || 0, v)]; }, rot: back ? 0 : 180, ahead, lane };
   });
   for (const l of lavs) delete l.z;
 
@@ -250,14 +261,14 @@ export function build(id) {
   const side = (v) => skin(v) - 17, solids = [...lavs.map((l) => [l.x, l.y, l.x + l.w, l.y + l.h, twin && l.y > ay(1, l.x) && l.y + l.h < ay(0, l.x)]), ...boxes.filter((b) => b[0] == "clo").map(([, v, y, w, h]) => [v, y, v + w, y + h, twin && y > ay(1, v) && y + h < ay(0, v)]),
     ...walls.flatMap((v) => { const g = (twin ? [ay(1, v), ay(0, v)] : [ay(0, v)]), h = side(v); return [[v - 5, MID - h, v + 5, g[0] - 27], ...(twin ? [[v - 5, g[0] + 27, v + 5, g[1] - 27, true]] : []), [v - 5, g.at(-1) + 27, v + 5, MID + h]]; })];
   const { jumps, bulk } = crewSeats(solids, D, sat, { mid: MID, edge: (v, left) => MID + (left ? 1 : -1) * side(v), at: (v, y) => Math.abs(y - MID) < side(v) - 15 && !(twin ? [0, 1] : [0]).some((q) => Math.abs(y - ay(q, v)) < 40) && !seats.some((q) => Math.abs(q.x - v) < 58 && Math.abs(q.y - y) < 40) && !boxes.some((b) => v + 14 > b[1] && v - 14 < b[1] + b[3] && y + 16 > b[2] && y - 16 < b[2] + b[4]) });
-  stations(posts, boxes.filter((b) => b[0] == "gal").map((b) => (b.at = b.slice(1))), D);
+  stations(posts, boxes.filter((b) => b[0] == "gal").map((b) => (b.at = b.slice(1))), [...D, ...zones.filter((z) => z.m.behind).map((z) => z.x + long(z.m.C) + 30)]);
   const two = twin ? D[1] : D.at(-1), half = rows[Math.floor(rows.length / 2)].x, board = doors.length > 1 ? ["1L", (twin ? 2 : doors.length) + "L"] : ["1L"];
   const span = (T) => { const same = team.filter((q) => q.a == T.a), i = same.findIndex((q) => q.r0 == T.r0), lo = i ? X(T.r0) - 60 : -1e9, after = same.find((q) => q.r0 > T.r1); return [lo, after ? X(after.r0) - 60 : 1e9]; };
   const L = {
     id, aircraft: C.aircraft, name: F.name, built: true, names: C.names || {}, cloth: C.cloth, frame: F, W, LEN, lane: 22, aisles: twin ? 2 : 1, ay: (a, v) => ay(twin ? a : 0, v), turns: path.filter((p, i) => i && Math.abs(p[1][0] - path[i - 1][1][0]) > 2).flatMap((p) => { const i = path.indexOf(p); return [path[i - 1][0], p[0]]; }).filter((v, i, l) => l.indexOf(v) == i).sort((a, b) => a - b), cross: twin ? D : [], bounds: { x0: -30, x1: LEN + (twin ? 640 : 330), y0: -34, y1: W + 34 }, smoking: false, view: [-60, -34, LEN + (twin ? 740 : 420), W + 68], wing: F.wing, finest: F.finest, suites: false, beds: Boolean(C.beds),
     pilots: twin ? [[285, MID + Math.min(57, W * 0.11)], [285, MID - Math.min(57, W * 0.11)]] : [[F.start - 108, MID + Math.min(46, W * 0.2)], [F.start - 108, MID - Math.min(46, W * 0.2)]], end: Math.max(end - 60, rows.at(-1).x + 42), rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: Math.max(0, ...rows.filter((r) => ["first", "biz"].includes(r.cls)).map((r) => r.n)), front: 1, lavs, boxes, walls, floor,
     doors: doors.flatMap(({ n, x: v }) => { const k2 = taper(v); return [{ id: n + "L", x: v, y: W - k2, w: twin ? 107 : 78, in: k2 }, { id: n + "R", x: v, y: 0, w: twin ? 107 : 78, in: k2 }]; }), posts, jumps, bulk, firstX: rows[0].x, lastX: rows.at(-1).x, board, second: (v) => v > (twin ? two : half), banks,
-    bankOf: (s) => { const ids = Object.keys(banks).sort((p, q) => Math.abs(banks[p].x - s.x) - Math.abs(banks[q].x - s.x)), ahead = ids.find((b) => banks[b].ahead), only = twin && ahead && ids.length > 2; if (only && s.cls == "first") return [ahead]; const open = only && s.cls != "biz" ? ids.filter((b) => b != ahead) : ids; return open.slice(0, 2); },
+    bankOf: (s) => { const ids = Object.keys(banks).filter((b) => banks[b].lane == null || banks[b].lane == s.a).sort((p, q) => Math.abs(banks[p].x - s.x) - Math.abs(banks[q].x - s.x)), ahead = ids.find((b) => banks[b].ahead), only = twin && ahead && ids.length > 2; if (only && s.cls == "first") return [ahead]; const open = only && s.cls != "biz" ? ids.filter((b) => b != ahead) : ids; return open.slice(0, twin ? 3 : 2); },
     team: team.map((T, i) => {
       const c = "cc" + (i + 1), at = [posts[c].x, posts[c].y], hello = i == 0 ? top : twin && i == 2 ? two : 0, low = X(T.r0), high = X(T.r1), mid = X(Math.round((T.r0 + T.r1) / 2)), greet = (both) => hello && (i == 0 || both), door = [hello, W - (twin ? 74 : 62)], aft = !twin && T.door == doors.length && doors.length > 1 && !T.spare;
       return { id: c, role: i ? "Cabin crew" : twin ? "Cabin manager" : "Purser", zone: names[i] + (T.door == doors.length && doors.length > 1 && names[i] == "Economy" ? ", aft" : ""), a: T.a, start: [mid, ay(T.a, mid)], area: [low, high], calls: span(T), lav: i < lavs.length ? lavs[lavs.length - 1 - i].id : null, lavRot: 270, demo: [mid, null], announce: null,

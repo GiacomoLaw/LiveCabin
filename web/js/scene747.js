@@ -2,7 +2,7 @@
 import { ABOVE } from "./layout.js";
 import { COMPS747 } from "./hold.js";
 import { GALLEY } from "./art.js";
-import { basin, box, fill, lavBox, line, loo, round, stowed, under, word } from "./scene.js";
+import { basin, box, divided, fill, lavBox, line, loo, round, stowed, under, word } from "./scene.js";
 
 const W = 610, MID = 305;
 // half as wide as the aircraft is at x, from the middle to its skin
@@ -48,21 +48,19 @@ export const galley = (x, y, w, h, flip) => {
 };
 export const closet = (x, y, w, h) => `${under(x, y, w, h, 3)}${box(x, y, w, h, 3, "cv-cut")}${Array.from({ length: Math.floor(h / 40) }, (_, i) => box(x + 4, y + 4 + i * 40, w - 8, 34, 2, "cv-cut2")).join("")}`;
 export const lavatory = (l) => `${lavBox(l)}${l.up ? `<g transform="translate(0 ${2 * l.y + l.h}) scale(1 -1)">` : "<g>"}${loo(l.x + l.w - 29, l.y + l.h - 5, false)}<g transform="translate(0 ${2 * (l.y + l.h) - 10}) scale(1 -1)">${basin(l.x + 21, l.y + l.h - 5)}</g></g>`;
-export const screen = (x, y) => `${fill(x - 3, y - 48, 6, 96, 1.5, "#f4f1ea", ' stroke="#0007"')}`;
-const plate = (x, y, t) => `${fill(x - 46, y - 9, 92, 18, 3, "#12161d", ' stroke="#f0a65a" stroke-width="1"')}<text x="${x}" y="${y + 1}" style="font:700 11px Archivo,system-ui,sans-serif;fill:#f0a65a;text-anchor:middle;dominant-baseline:middle">${t}</text>`;
 
 // (galleys, lavatories, closets and the stairs as the map has them; X is where the crew rest, by the duty free)
 const royalFit = (L) => {
   const rest = [[4130, 138], [4130, 90], [4130, 42], [4214, 138], [4214, 90], [4214, 42]].map(([x, y]) => `<g transform="translate(${x} ${y}) rotate(180)" opacity=".75">${shape(false, CLOTH.brown)}${back(false, CLOTH.brown)}</g>${line(`M${x - 22} ${y - 15}L${x + 22} ${y + 15}M${x + 22} ${y - 15}L${x - 22} ${y + 15}`, "#e8e2b0", 2.4)}`).join("");
   // (without the lounge there is a row of seats more on the right, where those for the crew and the duty free are)
-  if (L.id == "jal747") return `${closet(214, 266, 26, 78)}${spiral(846, MID, 44)}${galley(984, 215, 112, 180)}${closet(1100, 215, 60, 180)}${closet(1158, 492, 76, 104)}${galley(984, 16, 82, 104)}${closet(1158, 16, 76, 104)}${screen(1238, MID)}
-    ${galley(1622, 210, 92, 190)}${wall(1722, 30, 128)}${wall(1722, 196, 412)}${wall(1722, 482, W - 30)}${galley(1836, 200, 100, 212)}${wall(1950, 24, 134)}${wall(1950, 200, 408)}${wall(1950, 476, W - 24)}${wall(3036, 24, 126)}${wall(3036, 482, W - 24)}${screen(3238, MID)}
+  if (L.id == "jal747") return `${closet(214, 266, 26, 78)}${spiral(846, MID, 44)}${galley(984, 215, 112, 180)}${closet(1100, 215, 60, 180)}${closet(1158, 492, 76, 104)}${galley(984, 16, 82, 104)}${closet(1158, 16, 76, 104)}
+    ${galley(1622, 210, 92, 190)}${wall(1722, 30, 128)}${wall(1722, 196, 412)}${wall(1722, 482, W - 30)}${galley(1836, 200, 100, 212)}${wall(1950, 24, 134)}${wall(1950, 200, 408)}${wall(1950, 476, W - 24)}${wall(3036, 24, 126)}${wall(3036, 482, W - 24)}
     ${galley(3905, 212, 76, 186, true)}${wall(3988, 24, 134)}${wall(3988, 476, W - 24)}${galley(4096, 212, 210, 186)}${closet(5512, 424, 56, 62)}${closet(5512, 124, 56, 62)}${closet(5712, 240, 26, 130)}`;
-  if (L.id == "b747") return `${closet(214, 266, 26, 78)}${screen(250, MID)}${spiral(846, MID, 44)}${galley(984, 215, 112, 180)}${closet(1100, 215, 60, 180)}${closet(1158, 492, 76, 104)}${galley(984, 16, 82, 104)}${closet(1158, 16, 76, 104)}${wall(1246, 24, 134)}${wall(1246, 196, 414)}${wall(1246, 476, W - 24)}
+  if (L.id == "b747") return `${closet(214, 266, 26, 78)}${spiral(846, MID, 44)}${galley(984, 215, 112, 180)}${closet(1100, 215, 60, 180)}${closet(1158, 492, 76, 104)}${galley(984, 16, 82, 104)}${closet(1158, 16, 76, 104)}${wall(1246, 24, 134)}${wall(1246, 196, 414)}${wall(1246, 476, W - 24)}
     ${galley(1622, 210, 92, 190)}${wall(1722, 30, 128)}${wall(1722, 196, 412)}${wall(1722, 482, W - 30)}${galley(1836, 200, 124, 212)}${wall(2540, 24, 134)}${wall(2540, 200, 408)}${wall(2540, 476, W - 24)}${wall(3036, 24, 126)}${wall(3036, 482, W - 24)}
     ${galley(3905, 212, 76, 186, true)}${galley(4096, 212, 210, 186)}${closet(5512, 424, 56, 62)}${closet(5512, 124, 56, 62)}${closet(5712, 240, 26, 130)}`;
-  return `${closet(214, 266, 26, 78)}${screen(250, MID)}${spiral(846, MID, 44)}${galley(984, 215, 112, 180)}${closet(1100, 215, 60, 180)}${closet(1158, 492, 76, 104)}${galley(984, 16, 82, 104)}${closet(1158, 16, 76, 104)}${screen(1238, MID)}
-    ${galley(1622, 210, 92, 190)}${wall(1722, 30, 128)}${wall(1722, 196, 412)}${wall(1722, 482, W - 30)}${galley(1836, 200, 124, 212)}${screen(2020, MID)}${wall(3036, 24, 126)}${wall(3036, 482, W - 24)}${screen(3300, MID)}
+  return `${closet(214, 266, 26, 78)}${spiral(846, MID, 44)}${galley(984, 215, 112, 180)}${closet(1100, 215, 60, 180)}${closet(1158, 492, 76, 104)}${galley(984, 16, 82, 104)}${closet(1158, 16, 76, 104)}
+    ${galley(1622, 210, 92, 190)}${wall(1722, 30, 128)}${wall(1722, 196, 412)}${wall(1722, 482, W - 30)}${galley(1836, 200, 124, 212)}${wall(3036, 24, 126)}${wall(3036, 482, W - 24)}
     ${galley(3905, 212, 76, 186, true)}${galley(4096, 212, 210, 186)}${closet(4312, 212, 110, 186)}${rest}${under(4262, 14, 160, 148, 4)}${box(4262, 14, 160, 148, 4, "cv-wood")}${Array.from({ length: 8 }, (_, i) => fill(4272 + (i % 4) * 37, 24 + Math.floor(i / 4) * 66, 30, 54, 2, ["#6b3f46", "#3b4a63", "#7a6a52", "#4d5b4a"][(i * 3) % 4], ' stroke="#0006"')).join("")}${word(4342, 178, "Duty free", "dim")}
     ${closet(5512, 424, 56, 62)}${closet(5512, 124, 56, 62)}${closet(5712, 240, 26, 130)}`;
 };
@@ -88,7 +86,7 @@ export function deck747(L) {
     ${L.seats.map((s) => under(s.x - 18, s.y - 22, 52, 44, 8)).join("")}<g transform="rotate(180)">${seats}</g>
     ${L.rows.map((r) => [0, 1].filter((a) => L.seats.some((s) => s.row == r.n && s.a == a)).map((a) => `<text x="${r.x + 2}" y="${(L.ay(a, r.x) + 1).toFixed(0)}" style="font:600 13px Archivo,system-ui,sans-serif;fill:#ffffff5c;text-anchor:middle;dominant-baseline:middle">${r.n}</text>`).join("")).join("")}
     ${L.bulk.map(([x, y]) => wall(x, y - 19, y + 19)).join("")}${royalFit(L)}${L.lavs.map(lavatory).join("")}${Object.values(L.jumps).map(crewSeat).join("")}
-    ${L.smoking ? ["first", "biz", "eco"].flatMap((cls) => { const list = L.seats.filter((s) => s.cls == cls && s.smoke); if (!list.length) return []; const x = Math.min(...list.map((s) => s.x)) - 53, h = half(x) - 22; return [`${line(`M${x} ${MID - h}V${MID + h}`, "#f0a65a", 1.6)}${[0, 1].map((a) => plate(x - 52, L.ay(a, x - 52), "No smoking") + plate(x + 52, L.ay(a, x + 52), "Smoking")).join("")}`]; }).join("") : ""}`;
+    ${divided(L, half, MID)}`;
 }
 
 // upstairs, with the outline of the deck below: the flight deck for three, the stairs, and the lounge

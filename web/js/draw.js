@@ -3,11 +3,12 @@
 import { ABOVE, above } from "./layout.js";
 import { babySeat, grow, heldChild, heldLook, lapBaby, lapLook, lookOf, stage, topOf } from "./children.js";
 import { FIGURES } from "./art.js";
-import { L_ } from "./cabin.js";
+import { L_, period } from "./cabin.js";
 import { compsOf, DOLLY, sides } from "./hold.js";
 import { clothOf, crewPan, deck747, hold747, inside747, insideUpper, seatBack747, upper747, windows747 } from "./scene747.js";
 import { BED, bed, cloth777, deck777, duvet, hold777, inside777, seatBack777, windows777 } from "./scene777.js";
 import { blinds } from "./longhaul.js";
+import { showing } from "./reel.js";
 import { backBuilt, deckBuilt, holdBuilt, insideBuilt, windowsBuilt } from "./scenefleet.js";
 import { Still, whole } from "./still.js";
 import { dye, cabinScene, holdScene, windows320, wrap, seatBack } from "./scene.js";
@@ -89,6 +90,8 @@ const put = (c, img, [x, y, w, h]) => img.width && c.drawImage(img, x, y, w, h);
 const fine = (k, dpr) => { const want = k * dpr; return want <= 0.55 ? 0.55 : want <= 0.8 ? 0.8 : want <= 1.1 ? 1.1 : want <= 1.4 ? 1.4 : want <= 1.8 ? 1.8 : 2.6; };
 
 // ---------- people ----------
+// (no screens in the seats or in anybody's hands on a flight of that time)
+let era = false;
 const PLACE = [-46, -46, 112, 92], SEATED = { read: "book", phone: "scroll", film: "handfilm", music: "music", window: "window", sleep: "sleep", talk: "talk", mag: "magazine", laptop: "laptop", puzzle: "crossword", rest: "rest", eat: "eat", drink: "drink", scared: "grip", cry: "grip", smoke: "yawn",
   podcast: "podcast", pictures: "pictures", game: "mobile", sudoku: "sudoku", journal: "journal", study: "notes", plan: "tablet", papers: "papers", ownfood: "lunchbox", shoes: "shoes", cream: "cream", stretch: "stretch", watch: "watch", rummage: "rummage", brushhair: "brushhair", makeup: "makeup", ears: "ears", wipe: "crumbs", yawn: "yawn", readaloud: "readaloud", toycar: "toycar", stickers: "stickers", giggle: "giggle", bed: "crumbs", queasy: "rest", sick: "rest" },
   CREW = { serve: "offer", galley: "prepare", demo: "demo" };
@@ -134,7 +137,7 @@ function pose(p) {
   if (p.k == "drink" && p.have?.k == "tea") return ["seat", "sip"];
   if (p.k == "phone" && p.sleepy > 0.5) return ["seat", "message"];
   if (p.k == "window") return ["seat", "window", p.side > 0 ? -1 : 1];
-  return ["seat", SEATED[p.k] || "belted"];
+  return ["seat", era && p.k == "film" ? "music" : SEATED[p.k] || "belted"];
 }
 const TABLED = ["laptop", "crossword", "sudoku", "journal", "papers", "stickers", "draw", "eat", "eatgreens", "snack"];
 const TABLE = '<rect x="20" y="-21.500" width="27" height="43" rx="4" class="cv-under"/><rect x="22" y="-20" width="23" height="40" rx="3" class="cv-table"/><path class="cv-joint" d="M24 0H43"/>',
@@ -408,7 +411,9 @@ function haze(c, id, x0, x1, y0, y1, much, t) {
   if (much < 0.03) return;
   const m = (clouds[id] ||= { at: -1e9, c: document.createElement("canvas").getContext("2d") }), w = x1 - x0, h = y1 - y0, k = 1 / 12;
   if (Math.abs(t - m.at) > 220) {
-    m.at = t; m.c.canvas.width = Math.ceil(w * k); m.c.canvas.height = Math.ceil(h * k);
+    m.at = t; const W_ = Math.ceil(w * k), H_ = Math.ceil(h * k); m.c.setTransform(1, 0, 0, 1, 0, 0);
+    // (cleared, and not made anew each time)
+    if (m.c.canvas.width != W_ || m.c.canvas.height != H_) { m.c.canvas.width = W_; m.c.canvas.height = H_; } else m.c.clearRect(0, 0, W_, H_);
     const g = glow("rgba(214,217,222,.5)"), n = Math.max(3, Math.round(w / 170));
     m.c.scale(k, k);
     for (let i = 0; i < n; i++) for (const q of [0, 1]) { const r = 330 + ((i * 53) % 90), x = ((i + 0.5) / n) * w + Math.sin(t / 9000 + i * 2 + q) * 34, y = (q ? 0.7 : 0.3) * h + Math.cos(t / 11000 + i + q * 3) * 26; m.c.drawImage(g, x - r / 2, y - r / 2, r, r); }
@@ -455,7 +460,7 @@ function worktops(c, S, L, px, seen) {
 function pushed(c, L, k, px) { const kind = k.k.startsWith("collect") ? "collect" : ["tea", "duty", "meal"].includes(k.k) ? k.k : "drinks", img = picture(`cart ${kind}|${px}`, () => trolley(kind), CART, px); c.save(); c.translate(k.x, L.ay(k.a, k.x)); if (img) put(c, img, CART); c.restore(); }
 // what shows over somebody in the dark, or when they want something: a screen or a lamp, a call bell, and crying
 function signs(c, p, t, night) {
-  if (night && p.st == "seat" && GLOWS[p.k]) put(c, glow(GLOWS[p.k]), [p.x - 66, p.y - 44, 88, 88]);
+  if (night && p.st == "seat" && GLOWS[p.k] && !(era && p.k == "film")) put(c, glow(GLOWS[p.k]), [p.x - 66, p.y - 44, 88, 88]);
   if (p.call) { const g = c.createRadialGradient(p.x + 26, p.y, 1, p.x + 26, p.y, 17); g.addColorStop(0, "rgba(255,190,90,.9)"); g.addColorStop(1, "rgba(255,190,90,0)"); c.fillStyle = g; c.beginPath(); c.arc(p.x + 26, p.y, 17, 0, TAU); c.fill(); c.fillStyle = "#ffd48a"; c.beginPath(); c.arc(p.x + 26, p.y, 4.5 + Math.sin(t / 250), 0, TAU); c.fill(); }
   if (p.cry > 0) { c.strokeStyle = "#fff"; c.lineWidth = 2; const a = (t / 700) % 1; c.globalAlpha = 1 - a; c.beginPath(); c.arc(p.x, p.y, 16 + a * 18, 0, TAU); c.stroke(); c.globalAlpha = 1; }
 }
@@ -465,7 +470,7 @@ function upstairs(c, S, L, { t, px, close, picked, lod }) {
   if (lod) { for (const p of up) { c.fillStyle = p.crew ? "#e2574c" : "#ece7dc"; c.beginPath(); c.arc(above(p.x) ? p.x - ABOVE : p.x, p.y, 20, 0, TAU); c.fill(); } return; }
   for (const [i, [x, y, rot]] of [[514, 243, 180], [514, 367, 180], [640, 210, 270]].entries()) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot, x, y, path: [], top: "#e9ecf2", hair: ["#3a2a20", "#4a3324", "#8b8782"][i], skin: ["#e2b48f", "#c98f66", "#e2b48f"][i] }, t, px, close);
   if (near && up.includes(near)) at(near, () => chosen(c, near.x, near.y, t));
-  for (const l of L.lavs) if (above(l.x)) at(l, () => { c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = S.lavs[l.id] ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, 4, 0, TAU); c.fill(); });
+  for (const l of L.lavs) if (above(l.x)) at(l, () => { if (within(S, S.lavs[l.id])) inUse(c, l); c.fillStyle = S.lavs[l.id] ? "#d9574c" : "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = S.lavs[l.id] ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, 4, 0, TAU); c.fill(); });
   for (const k of S.carts) if (above(k.x) && k.x != k.home) at(k, () => pushed(c, L, k, px));
   for (const p of [...up].sort((a, b) => (b.st == "seat") - (a.st == "seat") || b.x - a.x)) at(p, () => {
     const o = !p.crew && p.st == "seat" && p.tilt > 0 && L.byId[p.seat], img = o && picture(`back ${L.id} ${o.cls}|${px}`, () => seatBack747(true, clothOf(o)), BACK, px);
@@ -486,11 +491,11 @@ const nameOf = (img) => { if (!img) return 0; let n = names.get(img); if (!n) na
 function looks(S, L, still, t, px, close, seen, s, picked) {
   // (to half a pixel, and two degrees)
   const at = (v) => Math.round(v * s * 2), out = [still.n, arrived];
-  let runs = S.shake > 0.09 || Boolean(L.smoking);
+  let runs = S.shake > 0.09 || Boolean(L.smoking) || showing(S);
   const one = (p) => { const f = face(p, t, px, close); out.push(nameOf(f.img), at(p.x), at(p.y), Math.round((p.crew && !p.name ? p.rot : facing(p, t).rot) / 2), p.path.length ? 1 : 0); };
   for (const d of L.doors) out.push(S.door[d.id] ? 1 : 0);
-  for (const l of L.lavs) out.push(S.lavs[l.id] ? 1 : 0);
-  out.push(S.dark ? 1 : 0, S.hush ? Math.round(blinds(S) * 200) : -1, Math.round((S.dim || 0) * 250), S.wake ? 1 : 0, S.lights);
+  for (const l of L.lavs) out.push(!S.lavs[l.id] ? 0 : within(S, S.lavs[l.id]) ? 2 : 1);
+  out.push(S.dark ? 1 : 0, S.hush || S.reel ? Math.round(blinds(S) * 200) : -1, Math.round((S.dim || 0) * 250), S.wake ? 1 : 0, S.lights);
   for (const k of S.carts) if (k.x != k.home && seen(k.x)) out.push(k.k, at(k.x), k.a);
   for (const p of S.people) {
     if (p.st == "out" || p.st == "gone" || p.hidden || p.deck || !seen(p.x)) continue;
@@ -530,6 +535,7 @@ function nightfall(c, S, L, g, lod, seen) {
 }
 const windowsOf = (L) => (L.windows ||= (L.built ? windowsBuilt : L.suites ? windows777 : !L.kin ? windows747 : windows320)(L));
 export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin", calm = false } = {}) {
+  era = period(S);
   const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), px = fine(view.k, dpr), s = view.k * dpr;
   tidy();
   let still = stills.get(canvas); if (!still) { stills.set(canvas, (still = new Still(lod ? "#0e141d" : "#19212e"))); shown.add(still); }
@@ -589,11 +595,12 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
     if (!S.door[d.id]) { c.fillStyle = "#0004"; c.fillRect(d.x - d.w / 2, y + 1, 2, 12); c.fillRect(d.x + d.w / 2 - 2, y + 1, 2, 12); }
   }
   // the windows: dark outside, or with the blind down
-  if (!lod && (S.dark || S.hush)) {
+  if (!lod && (S.dark || S.hush || S.reel)) {
     const down = blinds(S), list = windowsOf(L), w2 = big ? 12 : 13.5;
     for (let i = 0; i < list.length; i++) { const w = list[i], shut = ((i * 61) % 97) / 97 < down * 0.94; if ((!shut && !S.dark) || !seen(w.x)) continue; c.save(); c.translate(w.x, w.y); c.rotate((w.tilt * Math.PI) / 180); c.fillStyle = shut ? "#e6e3dc" : "#141d2e"; rr(c, -w2, -3.7, 2 * w2, 7.4, 3); c.fill(); if (shut) { c.strokeStyle = "#0005"; c.lineWidth = 1; c.stroke(); } c.restore(); }
   }
-  for (const l of L.lavs) { const busy = S.lavs[l.id]; c.fillStyle = "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }
+  // (somebody is in there: the light is off over what one sees of it, the door is shut, and its edge is red)
+  for (const l of L.lavs) { const busy = S.lavs[l.id]; if (busy && !above(l.x) && within(S, busy)) inUse(c, l); c.fillStyle = busy ? "#d9574c" : "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = busy ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, lod ? 10 : 4, 0, TAU); c.fill(); }
   if (S.turn && !lod) truckAt(c, S, L, px, seen);
   if (S.pushed && S.stage == "ready") tugAt(c, S, L, px, seen);
   const people = S.people.filter((p) => !["out", "gone"].includes(p.st) && !p.hidden && !p.deck && !above(p.x) && seen(p.x));
@@ -625,8 +632,38 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   // the dark, and the light of whoever is reading or looking at a screen
   const night = dark(c, S, L);
   nightfall(c, S, L, gloom, false, seen);
+  if (L.screens?.length && era) pictures(c, S, L, t, seen);
   for (const p of people) {
     signs(c, p, t, night);
   }
+}
+// The film: a screen at the front of each part of the cabin, rolled up when there is none, and the light of the projector in the ceiling going to it over
+// everybody's heads. What is on it changes from shot to shot, and flickers as it did
+const SHOTS = [[255, 236, 200], [150, 190, 255], [255, 190, 120], [210, 225, 235], [120, 160, 210], [255, 214, 160], [190, 220, 180], [235, 235, 235]];
+function pictures(c, S, L, t, seen) {
+  const on = showing(S), stuck = S.reel?.stuck, m = L.W / 2, shot = Math.floor(t / 2600 + Math.sin(t / 9100) * 0.8), h = ((shot * 2654435761) >>> 0) / 2 ** 32;
+  const lit = stuck ? 0 : (0.55 + 0.45 * h) * (0.94 + 0.06 * Math.sin(t / 21)), [r, g, b] = SHOTS[Math.floor(h * 97) % SHOTS.length];
+  for (const q of L.screens) {
+    if (!seen(q.x) && !seen(q.lamp)) continue;
+    const half = Math.min(54, L.W * 0.1);
+    c.fillStyle = "#14181f"; c.fillRect(q.x - 5, m - half - 3, 7, 2 * half + 6);
+    // (the projector, in the ceiling)
+    c.globalAlpha = on ? 0.85 : 0.4; c.fillStyle = "#1b2029"; rr(c, q.lamp - 4, m - 13, 34, 26, 4); c.fill(); c.strokeStyle = "#59616e"; c.lineWidth = 1.5; c.stroke(); c.fillStyle = on && lit ? "#fff6dd" : "#59616e"; c.beginPath(); c.arc(q.lamp - 4, m, 4.5, 0, TAU); c.fill(); c.globalAlpha = 1;
+    if (!on) continue;
+    c.fillStyle = lit ? `rgb(${r * lit | 0},${g * lit | 0},${b * lit | 0})` : "#8f959c"; c.fillRect(q.x - 2, m - half, 6, 2 * half);
+    if (!lit) continue;
+    c.save(); c.globalCompositeOperation = "lighter";
+    const beam = c.createLinearGradient(q.lamp, 0, q.x, 0), a = lit * (L.smoking ? 0.2 : 0.12); beam.addColorStop(0, `rgba(${r},${g},${b},${a * 1.5})`); beam.addColorStop(0.25, `rgba(${r},${g},${b},${a * 0.7})`); beam.addColorStop(1, `rgba(${r},${g},${b},${a * 0.8})`);
+    c.fillStyle = beam; c.beginPath(); c.moveTo(q.lamp - 6, m - 3); c.lineTo(q.x + 4, m - half); c.lineTo(q.x + 4, m + half); c.lineTo(q.lamp - 6, m + 3); c.closePath(); c.fill();
+    const glow_ = c.createRadialGradient(q.x + 4, m, 8, q.x + 4, m, 180); glow_.addColorStop(0, `rgba(${r},${g},${b},${lit * 0.34})`); glow_.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    c.fillStyle = glow_; c.beginPath(); c.arc(q.x + 4, m, 180, -Math.PI / 2, Math.PI / 2); c.fill();
+    c.restore();
+  }
+}
+const within = (S, id) => Boolean(id && S.people[+id.slice(1)]?.hidden);
+function inUse(c, l) {
+  c.fillStyle = "rgba(22,28,40,.6)"; rr(c, l.x + 3, l.y + 3, l.w - 6, l.h - 6, 3); c.fill();
+  const x = l.x + l.w / 2, y = l.y + l.h / 2; c.fillStyle = "#d9574c"; c.beginPath(); c.arc(x, y, 15, 0, TAU); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y - 5, 3.6, 0, TAU); c.fill(); rr(c, x - 5, y - 0.5, 10, 9, 3.5); c.fill();
 }
 const who = (S, id) => id && (S.crew.find((p) => p.id == id) || S.people.find((p) => p.id == id));

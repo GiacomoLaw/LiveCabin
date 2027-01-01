@@ -23,6 +23,7 @@ Every aircraft has a layout called **Standard**, which is what it opens with. Th
 <tr><td rowspan="3" valign="top"><b>Boeing 747-200</b></td><td>Standard</td><td>369</td><td>Close to Boeing's typical three classes (366), 16 of them upstairs; the rows are worked out</td></tr>
 <tr><td>Japan Airlines, Executive Express</td><td>286</td><td>The real number in each class (44, 128 and 114), with Economy behind the fourth doors; the rows are worked out, and so is how many of Business are upstairs, here 16</td></tr>
 <tr><td>Retro with lounge</td><td>327</td><td>United's seat map of its Royal Pacific Service, with a lounge and bar upstairs instead of 20 Business seats</td></tr>
+<tr><td rowspan="1" valign="top"><b>Boeing 767-200</b></td><td>Standard</td><td>216</td><td>Boeing's typical two classes; the rows are worked out</td></tr>
 <tr><td rowspan="1" valign="top"><b>Boeing 767-300</b></td><td>Standard</td><td>236</td><td>Typical</td></tr>
 <tr><td rowspan="2" valign="top"><b>Boeing 777-200</b></td><td>Standard</td><td>305</td><td>Boeing's own number in each class; the rows are worked out</td></tr>
 <tr><td>British Airways</td><td>237</td><td>British Airways' seat map</td></tr>
@@ -44,13 +45,23 @@ Every aircraft has a layout called **Standard**, which is what it opens with. Th
 <tr><td rowspan="1" valign="top"><b>Embraer 195</b></td><td>Standard</td><td>116</td><td>Embraer's standard cabin</td></tr>
 </table>
 
+Who people are goes by where they sit: only the rich are in First, those in Business do well or have a firm that pays, and now and then somebody there has saved up for it.
+
 How many sleep goes by the time where the flight set off, kept by X-Plane's clock: a few in a hundred by day, more on a flight that left at dawn, and most of them overnight. Beds are only made up at night or once the lights are down. Children under six are carried or led by the hand, on and off the aircraft and to the toilet.
 
 Each airline has its own crew: what they wear, their names and how they welcome everyone, and food of its own beside what is from the airport it leaves from. In a Standard or full economy cabin the flight number says whose it is (BAW, SAA, IBE, CPA, SIA, ANA, JAL and LNK, or BA, SA, IB, CX, SQ, NH, JL and 4Z). The colours of Singapore Airlines, Cathay Pacific, Japan Airlines and Iberia are as they are described; the others, and the food, are close to theirs or a guess. They are in `airlines.js`.
 
 On most of these where each toilet, galley and cupboard is, and what the holds are like, is partly estimated.
 
-On the 747 **smoking permitted** can be ticked. About three in ten of the grown-ups smoke, and nearly all sit in the rows the map gives them: 6 and 7 in First, 23 to 25 in Business, 47 to 53 in Economy. They smoke in their seats or in the lounge only, never with the no smoking sign on, and nobody on board has a phone or a laptop.
+On the 747-200, the 767-200 and the A320 **smoking permitted** can be ticked. About three in ten of the grown-ups smoke, and nearly all sit in the rows for it, at the back of each class. They smoke in their seats or in the 747's lounge only, never with the no smoking sign on, and nobody on board has a phone.
+
+| | Smoking rows | From |
+| --- | --- | --- |
+| 747-200, Retro with lounge | First 6 and 7, Business 23 to 25, Economy 47 to 53 | United's map |
+| 767-200 | Business 3, Economy 28 to 39 | TWA's map of its 767-200: one row of three in First, and the last 40% of Coach |
+| A320 | The last third of each class | Estimated. British Airways' A320 map of March 1992 gives no rows, only that it was at the rear of each cabin |
+
+**The film.** In the 747-200, and in the 767-200 with smoking, there are no screens in the seats. On flights of about three hours or more one film is shown to everybody once the meal is cleared: blinds down, lights low, a projector in the ceiling for each part of the cabin and a screen on the wall ahead of it, the sound through tubes from the armrest. Now and then the film snaps.
  The airline can be full service, with food and drinks included, or budget, where they are for sale and most people go without or bring their own. What is served depends on the airport it leaves from and the time of day. Each meal has three to choose from, one of them without meat, and the favourite can run out.
 
 **Speed** makes boarding, disembarking and the bags go 5 or 20 times faster, and **Finish boarding** does it all at once. The rest of the flight keeps to X-Plane's time.

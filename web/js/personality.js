@@ -1,6 +1,6 @@
 // Who the people are, beyond a name and a seat: what they do, why they are on this flight, what they are like, what they say they are
 // doing, and the small things that happen between them. Meant to be what you would really see on an ordinary flight.
-import { L_ } from "./cabin.js";
+import { L_, period } from "./cabin.js";
 import { kidMind, kidWords, likeOf } from "./children.js";
 import { thinks } from "./events.js";
 import { between, pick, rnd } from "./people.js";
@@ -15,6 +15,55 @@ const TRIPS = {
   family: ["on a first family holiday abroad", "visiting the grandparents", "going to a cousin's wedding", "off for a week by the sea", "going home after a visit"],
   friends: ["on a birthday weekend", "going to a football match", "on a cycling trip", "at a reunion this weekend", "on a trip planned for two years"],
 };
+// Those further forward have the work, the reasons and the money for it. First is for the rich and for nobody else; in Business it is mostly the
+// firm that pays, or somebody who does well, and now and then somebody who has saved up for it, and says so; those in Premium Economy pay a little more for the room
+const FORWARD = {
+  first: {
+    work: [["Chief executive", "about to close a takeover", 42, 68], ["Investment banker", "flying in for a signing", 36, 60], ["Film producer", "between two premieres", 36, 70], ["Hotel owner", "opening another one", 40, 74], ["Fund manager", "seeing three investors in a day", 34, 62], ["Senior partner in a law firm", "with a merger to get signed", 45, 68], ["Fashion designer", "showing a new collection", 32, 70], ["Concert pianist", "playing to a full house tomorrow", 30, 74], ["Property developer", "thinking of buying half a street", 38, 70], ["Shipping owner", "naming a new ship", 46, 76], ["Head of a family bank", "on the way to a board meeting", 44, 74]],
+    alone: [["Retired chief executive", "meeting a new grandchild", 62, 80], ["Art collector", "off to an auction", 42, 78], ["Bestselling novelist", "late with the next one", 38, 76], ["Heir to a biscuit fortune", "with no particular plan", 32, 64], ["Vineyard owner", "going home for the harvest", 44, 78], ["Racehorse owner", "going to see one run", 44, 78], ["Retired racing driver", "opening a restaurant", 62, 74], ["Philanthropist", "opening a hospital wing with their name on it", 52, 80], ["Retired banker", "going to the opera", 62, 80], ["Software founder", "having sold the company, and a little bored", 36, 54], ["Opera singer", "resting their voice, and writing notes instead", 34, 66]],
+    jobs: ["Company chairman", "Property developer", "Investment banker", "Hotel owner", "Art dealer", "Film producer", "Vineyard owner", "Fund manager", "Jeweller to the rich", "Shipping owner", "Racehorse owner", "Newspaper owner"],
+    couple: ["on the way to their villa", "celebrating an anniversary in style", "joining friends on a yacht", "going to the opera", "on the first stop of a trip around the world", "going to look at a house by the sea, their third"], family: ["on the way to the family's house by the sea", "off on safari with the children", "spending the school holidays abroad", "going home after a month away", "going to a wedding with its own fireworks"], friends: ["on a golf trip", "going to the races", "off to a wine auction", "at a wedding on a yacht this weekend", "going to sail somebody's new boat"],
+  },
+  biz: {
+    work: [["Sales director", "with the biggest client of the year to see", 34, 62], ["Management consultant", "in a different city every week", 28, 56], ["Finance director", "taking the accounts to head office", 38, 64], ["Heart surgeon", "giving a talk at a congress", 38, 66], ["Solicitor", "a partner in the firm, with a contract to get signed", 36, 64], ["Engineering director", "going to open a bridge", 40, 65], ["Architect", "presenting a concert hall", 36, 68], ["Television producer", "looking for somewhere to film", 32, 60], ["Wine importer", "tasting for next year's list", 34, 66], ["Diplomat", "going back to the embassy", 34, 64], ["Professor", "invited to give a lecture", 42, 68], ["Head of marketing", "launching something nobody may talk about yet", 32, 56], ["Orchestra conductor", "with a rehearsal in the morning", 38, 74]],
+    alone: [["Retired surgeon", "visiting a daughter", 62, 78], ["Dentist", "on a first proper holiday in three years", 34, 62], ["Restaurant owner", "eating somebody else's cooking for a week", 34, 66], ["Barrister", "glad that the trial is over", 34, 66], ["Retired airline captain", "listening to the engines", 62, 78], ["Software company owner", "going to see an old friend", 30, 58], ["Retired headteacher", "spending some of the savings on one good trip", 62, 76], ["Vet with three practices", "going to a cousin's wedding", 36, 64], ["Estate agency owner", "looking at a place in the sun", 36, 68], ["Crime writer", "going somewhere quiet to finish a book", 36, 72]],
+    jobs: ["Surgeon", "Dentist", "Barrister", "Finance director", "Business owner", "Architect", "Family doctor", "Management consultant", "Airline captain", "Restaurant owner", "Software company owner", "Professor", "Estate agency owner", "Investment adviser"],
+    couple: ["celebrating an anniversary", "on a long-promised trip", "off to a hotel with a view", "visiting friends who moved to {to}", "on a tour of the vineyards", "away without the children for once"], family: ["spending the school holidays abroad", "visiting the grandparents", "going to a cousin's wedding", "off for a fortnight by the sea", "going home after two years working abroad"], friends: ["on a golf trip", "going to a big match, with good seats", "at a reunion this weekend", "on a trip planned for two years", "going to taste a good deal of wine"],
+  },
+  plus: {
+    work: WORK,
+    alone: [["Retired teacher", "visiting a sister, with a little more room this time", 62, 78], ["Accountant", "using up last year's leave", 30, 62], ["Physiotherapist", "off to hear a concert", 28, 62], ["Chef", "on a first holiday in two years", 28, 55], ["Shop owner", "going to see an old friend", 32, 68], ["Retired engineer", "going to ride some famous railways", 62, 78], ["Pharmacist", "going to a cousin's wedding", 28, 62], ["Librarian", "going to see some famous libraries", 34, 64]],
+    jobs: ["Teacher", "Accountant", "Dentist", "Shop owner", "Physiotherapist", "Graphic designer", "Civil servant", "Vet", "Pharmacist", "Estate agent", "Engineer", "Office manager"],
+  },
+};
+// what those in First and Business are like, where it shows
+const SERVED = { frequent: ["Always asks for this same seat", "Has crossed more oceans than they can count", "Is known to the crew by name"], quiet: ["Has asked not to be woken for anything", "Polite, and happiest left alone"], organised: ["Has somebody at the office who packed for them", "Has a car booked at the other end, and a second one in case"], restless: ["Finds it hard to sit still", "Has read the menu three times"], kind: ["Always thanks the crew by name", "Writes to the airline when the crew do well"], chatty: ["Will talk to anyone", "Has a story about every famous person you can name"] };
+// (and as it would have been when people smoked on board)
+const THENS = { "Software developer": ["Computer operator", "looking after a machine the size of a room"], "Software founder": ["Record company owner", "having sold the company, and a little bored"], "Software company owner": ["Department store owner", "going to see an old friend"], "Graphic designer": ["Draughtsman"], "Lab technician": ["Typewriter salesman"], "Fund manager": ["Stockbroker", "seeing three investors in a day"], Barista: ["Waiter", "travelling with one small bag and no plan"], Paramedic: ["Ambulance driver", "catching up on sleep somewhere warm"] };
+export const classOf = (S, p) => { const c = L_(S).byId[p.seat]?.cls; return c == "club" ? "biz" : c || "eco"; };
+export const forward = (S, p) => ["first", "biz"].includes(classOf(S, p));
+// (nobody who flies, or used to, is afraid of it)
+const can = (p, list) => (p.nervous ? list.filter((x) => !/airline captain/i.test(x[1].length > 1 ? x[0] : x)) : list);
+// A story for everyone in a group, by where they sit. keep: their ages stay as they are, for a flight that is already on its way
+function stories(S, list, keep) {
+  const { kind } = list[0], F = FORWARD[classOf(S, list[0])] || {}, trips = TRIPS[kind] && (F[kind] || TRIPS[kind]), trip = trips && pick(S, trips), jobs = F.jobs || JOBS, front = forward(S, list[0]), old = (job, why) => { const t = period(S) && THENS[job]; return t ? [t[0], t[1] || why] : [job, why]; };
+  for (const p of list) {
+    if (p.child) { p.job = ""; p.trip = trip; continue; }
+    if (trip) {
+      if (front && p.age < 30 && !keep) p.age = Math.round(between(S, 31, 62));
+      p.job = p.age > 67 ? "Retired " + old(pick(S, can(p, jobs)))[0].replace(/^./, (c) => c.toLowerCase()) : p.age < 22 && !front ? "Student" : old(pick(S, can(p, jobs)))[0]; p.trip = trip;
+    } else {
+      const all = can(p, F[kind == "work" ? "work" : "alone"] || (kind == "work" ? WORK : ALONE)), near = keep ? all.filter((w) => p.age >= w[2] && p.age <= w[3]) : all, who = pick(S, near.length ? near : all.filter((w) => !/^Retired/.test(w[0])));
+      [p.job, p.trip] = old(who[0], who[1]); if (!keep) p.age = Math.round(between(S, who[2], who[3]));
+    }
+  }
+}
+// a flight from before the stories went by class: those in front are given one that fits
+export function refit(S) {
+  const groups = new Map();
+  for (const p of S.people) if (classOf(S, p) != "eco") groups.set(p.group + classOf(S, p), [...(groups.get(p.group + classOf(S, p)) || []), p]);
+  for (const list of groups.values()) { stories(S, list, true); for (const p of list) if (!p.child && SERVED[p.trait]) p.like = pick(S, SERVED[p.trait]); }
+}
 const TRAITS = {
   chatty: ["Will talk to anyone", "Knows the crew's names already", "Has a story for every occasion"], quiet: ["Keeps to themselves", "Headphones on before the doors close", "Polite, and happiest left alone"],
   sleeper: ["Can sleep anywhere", "Brought their own pillow", "Never sees the drinks trolley"], restless: ["Finds it hard to sit still", "Has read the safety card twice", "Always wants the aisle"],
@@ -31,20 +80,19 @@ export function personality(S) {
   const groups = new Map();
   for (const p of S.people) groups.set(p.group, [...(groups.get(p.group) || []), p]);
   for (const list of groups.values()) {
-    const { kind } = list[0], trip = TRIPS[kind] && pick(S, TRIPS[kind]);
+    const { kind } = list[0], front = forward(S, list[0]);
+    stories(S, list);
     for (const p of list) {
       p.book = pick(S, BOOKS).replace("{to}", S.cfg.to || "the city"); p.show = pick(S, SHOWS); p.toy = pick(S, TOYS); p.diary = [];
-      if (p.child) { p.trait = pick(S, p.age < 4 ? ["excited", "shy", "dreamer"] : ["excited", "shy", "chatterbox", "dreamer"]); p.job = ""; p.trip = trip; continue; }
-      if (trip) { p.job = p.age > 67 ? "Retired " + pick(S, JOBS).toLowerCase() : p.age < 22 ? "Student" : pick(S, JOBS); p.trip = trip; }
-      else { const fits = (kind == "work" ? WORK : ALONE), who = pick(S, fits); p.job = who[0]; p.trip = who[1]; p.age = Math.round(between(S, who[2], who[3])); }
+      if (p.child) { p.trait = pick(S, p.age < 4 ? ["excited", "shy", "dreamer"] : ["excited", "shy", "chatterbox", "dreamer"]); continue; }
       // (the same age, the same hair as before unless it has turned)
       if (p.age > 64 && rnd(S) < 0.8) p.hair = pick(S, ["#8b8782", "#d8d2c6"]);
       const r = rnd(S);
-      p.trait = p.nervous ? "nervous" : kind == "work" && r < 0.4 ? "frequent" : r < 0.03 ? "first" : pick(S, ["chatty", "quiet", "sleeper", "restless", "curious", "organised", "kind", "joker", "quiet"]);
+      p.trait = p.nervous ? "nervous" : (kind == "work" && r < 0.4) || (front && r < 0.25) ? "frequent" : r < 0.03 && !front ? "first" : pick(S, ["chatty", "quiet", "sleeper", "restless", "curious", "organised", "kind", "joker", "quiet"]);
       if (p.trait == "restless") p.need += 20;
     }
   }
-  for (const p of S.people) p.like = p.child ? likeOf(S, p) : pick(S, TRAITS[p.trait]);
+  for (const p of S.people) p.like = p.child ? likeOf(S, p) : pick(S, (forward(S, p) && SERVED[p.trait]) || TRAITS[p.trait]);
   S.crew.forEach((c, i) => { c.years = Math.round(i ? between(S, 1, 16) : between(S, 9, 27)); c.trait = CREW[(Math.floor(rnd(S) * 2) + i * 2) % CREW.length]; });
   // a handful of the small things that can happen, so that no two flights have the same
   const all = Object.keys(MOMENTS).map((k) => [rnd(S), k]).sort((a, b) => a[0] - b[0]);
@@ -66,7 +114,7 @@ const flying = (S) => ["climb", "cruise", "descent", "approach"].includes(S.stag
 export const PASTIMES = [
   ["read", 0.3], ["phone", 0.75], ["film", 0.19], ["music", 0.2], ["window", 0.5], ["sleep", 0.95], ["talk", 0.7], ["mag", 0.25], ["laptop", 0.13], ["puzzle", 0.1], ["rest", 0.9],
   ["podcast", 0.12, adult], ["pictures", 0.14, adult], ["game", 0.25, (p) => p.age > 5 && p.age < 60], ["sudoku", 0.07, adult], ["journal", 0.07, adult], ["study", 0.6, (p) => p.job == "Student" || p.job == "Postgraduate"], ["plan", 0.14, (p) => adult(p) && p.kind != "work"], ["papers", 0.35, (p) => p.kind == "work"],
-  ["ownfood", 0.16, (p, S) => calm(p, S) && !p.have && (p.had.length == 0 || p.child)],
+  ["ownfood", 0.16, (p, S) => calm(p, S) && !(forward(S, p) && !p.child) && !p.have && (p.had.length == 0 || p.child)],
   ["readaloud", 0.8, (p, S) => adult(p) && p.kind == "family" && S.people.some((q) => q.group == p.group && q.child && q.age < 8 && q.k != "sleep")], ["toycar", 1.2, (p) => p.child && p.age > 1 && p.age < 8], ["stickers", 0.9, (p) => p.child && p.age > 2 && p.age < 9],
   ["shoes", 0.5, (p, S) => adult(p) && calm(p, S) && !p.times?.shoes], ["cream", 0.4, (p, S) => adult(p) && calm(p, S) && !(p.times?.cream > 1)], ["stretch", 0.9, (p, S) => adult(p) && calm(p, S)], ["watch", 0.8, adult], ["rummage", 0.9, (p, S) => calm(p, S) && p.age > 5],
   ["brushhair", 0.7, (p, S) => adult(p) && p.long && S.stage == "descent" && !p.times?.brushhair], ["makeup", 0.5, (p, S) => adult(p) && p.long && S.stage == "descent" && !p.times?.makeup], ["ears", 1.6, (p, S) => ["climb", "descent", "approach"].includes(S.stage)], ["wipe", 0.6, (p, S) => adult(p) && p.trait == "organised" && !flying(S) && !p.times?.wipe], ["yawn", 0.6], ["giggle", 1.5, (p) => p.child && p.age > 3],
@@ -76,7 +124,7 @@ export const BRIEF = { shoes: [25, 60], cream: [30, 70], stretch: [20, 50], watc
 // what can be done with the belts on and the tables stowed
 export const QUIET = ["film", "read", "phone", "music", "window", "sleep", "talk", "mag", "rest", "podcast", "pictures", "game", "watch", "ears", "wipe", "yawn", "readaloud", "giggle", "brushhair", "makeup"];
 // why somebody would leave their seat now, and where to: { going, there, secs, to, face }, or nothing
-export const binTrip = (S, s) => ({ going: "Getting up", there: `Getting ${pick(S, S.cfg.smoking ? ["a cardigan", "a paperback", "a bag of sweets", "a coat", "a camera", "a hat"] : ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat", "a laptop", "a neck pillow"])} out of the overhead bin`, secs: between(S, 18, 50), face: s.side > 0 ? 90 : 270 });
+export const binTrip = (S, s) => ({ going: "Getting up", there: `Getting ${pick(S, period(S) ? ["a cardigan", "a paperback", "a bag of sweets", "a coat", "a camera", "a hat"] : ["a jumper", "a charger", "a book", "a bag of sweets", "some headphones", "a coat", "a laptop", "a neck pillow"])} out of the overhead bin`, secs: between(S, 18, 50), face: s.side > 0 ? 90 : 270 });
 export function roams(S, p, s, by) {
   if (rnd(S) > ({ restless: 0.13, sleeper: 0.004, nervous: 0.005 }[p.trait] ?? 0.014) * by) return null;
   const friend = S.people.find((q) => q.group == p.group && q.st == "seat" && q.k != "sleep" && Math.abs(q.x - p.x) > 60), r = rnd(S);
@@ -91,6 +139,14 @@ export function words(S, p, k, near) {
   const say = (...list) => pick(S, list), to = S.cfg.to || "the city", ground = !["climb", "cruise", "descent", "approach"].includes(S.stage), mate = near.find((q) => q.group == p.group), other = near.find((q) => q.group != p.group);
   p.times = { ...p.times, [k]: (p.times?.[k] || 0) + 1 };
   const kid = p.child && kidWords(S, p, k, ground, mate); if (kid) return kid;
+  if (forward(S, p)) switch (k) {
+    case "plan": return say(`Deciding where to have dinner in ${to}`, "Reading the hotel's wine list", `Reading up on ${to}`, "Going through the week with a pen");
+    case "papers": return say("Going through a contract", "Reading the papers for the board", "Crossing out most of a report", "Reading the small print");
+    case "laptop": if (p.kind == "work") return say("Changing one number in a very large spreadsheet", "Finishing a speech", "Clearing a week of emails", "Turning down a meeting"); break;
+    case "talk": if (!p.friend && mate && p.kind == "friends" && p.trait != "joker") return say("Laughing about last time", "Arguing over who gets the bill", "Talking over the plans"); break;
+    case "phone": if (!ground && rnd(S) < 0.4) return say("Checking that the car is booked", "Looking at pictures of houses"); break;
+    case "cream": return "Trying the hand cream out of the amenity kit";
+  }
   switch (k) {
     case "podcast": return say("Listening to a podcast about history", "Listening to a podcast, smiling now and then", "Learning a few phrases before landing", "Listening to an audiobook");
     case "pictures": return say("Scrolling through holiday photos", "Deleting blurry photos", `Making an album of ${p.age > 60 ? "the grandchildren" : "last summer"}`);
@@ -145,11 +201,11 @@ export function mind(S, p) {
   if (p.call) return S.t - p.call > 300 ? "Wondering whether anyone saw the light." : "";
   const now = thinks(S, p); if (now) return now;
   if (p.need > 95 && p.st == "seat") return S.belts ? "Really needs that seatbelt sign to go off." : "Weighing up the queue for the toilet.";
-  if (["parked", "leaving"].includes(S.stage)) return p.kind == "work" ? "Already thinking about the taxi queue." : p.trait == "frequent" ? "Has never understood why everyone stands up at once." : "Checking the seat pocket one last time.";
+  if (["parked", "leaving"].includes(S.stage)) return p.kind == "work" ? (forward(S, p) ? "The driver should be outside by now." : "Already thinking about the taxi queue.") : p.trait == "frequent" ? "Has never understood why everyone stands up at once." : "Checking the seat pocket one last time.";
   if (S.stage == "descent" || S.stage == "approach") return p.trait == "nervous" ? "Nearly there. Nearly there." : `Looking forward to ${S.cfg.to || "getting there"}.`;
   if (p.trait == "first") return S.stage == "cruise" ? "Cannot believe it is this smooth." : "Trying to look as if they do this all the time.";
   if (p.trait == "nervous") return "Listening to every noise the engines make.";
-  if (S.stage == "boarding") return p.trait == "organised" ? "Passport, phone, charger. All there." : p.bag ? "Glad there was still room in the overhead bin." : "Hoping the seat next to them stays empty.";
+  if (S.stage == "boarding") return p.trait == "organised" ? "Passport, phone, charger. All there." : forward(S, p) ? "Shoes off, feet up." : p.bag ? "Glad there was still room in the overhead bin." : "Hoping the seat next to them stays empty.";
   if (p.mood < 50) return "Will be glad when this one is over.";
   return "";
 }
@@ -166,7 +222,7 @@ export const MOMENTS = {
   lift: { in: ["boarding"], do(S) { const p = some(S, (p) => p.st == "stow" && p.bag && p.age > 58), q = p && some(S, (q) => wakes(q) && !q.child && q.age < 55 && Math.abs(q.x - p.x) < 170); if (!q) return; p.left = Math.min(p.left, 5); p.mood += 4; q.mood += 3; p.why = "Someone helped with a heavy bag"; busy(q, `Helping ${first(p)} with a heavy bag`, 0.4); return `${q.name} in ${q.seat} helps ${p.name} lift a heavy bag`; } },
   strangers: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && !p.child && ["alone", "work"].includes(p.kind) && beside(S, p).some((q) => wakes(q) && !q.child && q.group != p.group && ["alone", "work"].includes(q.kind))); if (!p) return; const q = beside(S, p).find((q) => wakes(q) && !q.child && q.group != p.group && ["alone", "work"].includes(q.kind)); p.friend = q.seat; q.friend = p.seat; for (const [a, b] of [[p, q], [q, p]]) { busy(a, `Swapping travel stories with ${b.seat}`, between(S, 8, 20), "talk"); a.mood += 5; a.why = `Got talking to ${first(b)}`; } return `${first(p)} in ${p.seat} and ${first(q)} in ${q.seat} have got talking`; } },
   peekaboo: { in: ["cruise"], do(S) { const p = some(S, (p) => p.child && p.age < 6 && wakes(p) && S.people.some((q) => wakes(q) && !q.child && q.group != p.group && q.x - p.x > 50 && q.x - p.x < 95 && Math.abs(q.y - p.y) < 30)); if (!p) return; const q = S.people.find((q) => wakes(q) && !q.child && q.group != p.group && q.x - p.x > 50 && q.x - p.x < 95 && Math.abs(q.y - p.y) < 30); busy(p, `Playing peekaboo with ${q.seat}`, 3, "talk"); busy(q, `Pulling faces at the child in ${p.seat}`, 3, "talk"); q.mood += 3; q.why = "Made a small friend in the row ahead"; return `The child in ${p.seat} is playing peekaboo with ${q.name} behind`; } },
-  phone: { in: ["cruise"], do(S) { if (S.cfg.smoking) return; const p = some(S, (p) => wakes(p) && !p.child && !p.call); if (!p) return; busy(p, "Feeling down the side of the seat for a phone", 4); p.call = S.t; p.ask = "help with a phone that slid down the seat"; S.calls.push(p.id); return `${p.name} in ${p.seat} has lost a phone down the side of the seat`; } },
+  phone: { in: ["cruise"], do(S) { if (period(S)) return; const p = some(S, (p) => wakes(p) && !p.child && !p.call); if (!p) return; busy(p, "Feeling down the side of the seat for a phone", 4); p.call = S.t; p.ask = "help with a phone that slid down the seat"; S.calls.push(p.id); return `${p.name} in ${p.seat} has lost a phone down the side of the seat`; } },
   birthday: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && ["family", "friends", "couple"].includes(p.kind)); if (!p || !S.free) return; p.mood += 12; p.why = "The crew remembered the birthday"; busy(p, "Blushing at a birthday card signed by the crew", 4, "talk"); for (const q of S.people) if (q.group == p.group && q != p && wakes(q)) { q.mood += 4; busy(q, `Singing quietly to ${first(p)}`, 1, "talk"); } return `It is ${first(p)}'s birthday in ${p.seat}: the crew have signed a card`; } },
   snore: { in: ["cruise"], do(S) { const p = some(S, (p) => sits(p) && p.k == "sleep" && !p.child && beside(S, p).some(wakes)); if (!p) return; const q = beside(S, p).find(wakes); p.act = "Asleep, and snoring"; busy(q, q.group == p.group ? `Nudging ${first(p)}, who is snoring` : `Turning the music up, ${p.seat} is snoring`, 5, q.group == p.group ? "rest" : "music"); if (q.group != p.group) { q.mood -= 3; q.why = "The person beside them snored"; } return `Somebody in ${p.seat} is snoring`; } },
   spill: { in: ["cruise"], do(S) { const p = some(S, (p) => wakes(p) && p.have && !p.have.trash && !p.call); if (!p) return; busy(p, "Mopping up a spilt drink", 3); p.call = S.t; p.ask = "some napkins"; S.calls.push(p.id); p.mood -= 3; p.why = "Spilt a drink"; return `A drink has gone over in ${p.seat}`; } },
@@ -202,7 +258,7 @@ export function diaries(S) {
 }
 
 // The same in the years when people smoked on board: anything of today's put as it would have been then
-const NOW = /phone|laptop|charger|tablet|podcast|\bapp\b|filming|headphone|e-?mail|online|download|photo|slides|spreadsheet|audiobook|neck pillow|hotel booking|the map on|screen/i;
+const NOW = /wifi|phone|laptop|charger|tablet|podcast|\bapp\b|filming|headphone|e-?mail|online|download|photo|slides|spreadsheet|audiobook|neck pillow|hotel booking|the map on|screen/i;
 const THEN = {
   music: ["Listening to channel five on the headset", "Listening to the jazz channel through the plastic headset", "Listening to the comedy channel, laughing a second late"], film: ["Watching the film on the big screen", "Watching the film without the headset", "Craning to see the film over a tall hairdo"],
   talk: ["Talking across the row", "Telling a long story about a fishing trip"], window: ["Looking out at the engines", "Looking down at the clouds"], rest: ["Resting", "Thinking it over"], read: ["Reading a paperback", "Reading the evening paper"], journal: ["Writing a letter on the airline's paper", "Writing postcards"], rummage: ["Looking for a pen", "Looking for a boarding card"],

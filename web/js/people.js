@@ -30,18 +30,19 @@ export function passengers(S, L, count) {
   const people = [];
   let left = Math.min(count, L.seats.length), group = 0;
   while (left > 0) {
-    let g = Math.min(left, size(S));
+    // (all of them in the one class: first whose it is, by how many seats it has left, and no more of them than it has)
+    const spare = free.flat(), cls = pick(S, spare).cls, mine = free.filter((b) => b[0]?.cls == cls), g = Math.min(left, size(S), spare.filter((s) => s.cls == cls).length);
     group++;
     const surname = pick(S, LAST),
       family = g >= 3 && rnd(S) < 0.75,
       kind = g == 1 ? (rnd(S) < 0.4 ? "work" : "alone") : family ? "family" : g == 2 ? "couple" : "friends",
       // (those who asked for a smoking seat mostly booked while there were any)
-      smokes = smoky && kind != "family" && rnd(S) < 0.46 && (free.reduce((n, b) => n + (b[0]?.smoke ? b.length : 0), 0) >= g || rnd(S) < 0.25),
+      smokes = smoky && kind != "family" && rnd(S) < 0.46 && (mine.reduce((n, b) => n + (b[0]?.smoke ? b.length : 0), 0) >= g || rnd(S) < 0.25),
       seats = [];
     while (seats.length < g) {
       const want = g - seats.length,
         near = seats[0],
-        right = smoky ? free.filter((b) => b.length && Boolean(b[0].smoke) == smokes) : free, rows = right.some((b) => b.length) ? right : free,
+        right = smoky ? mine.filter((b) => b.length && Boolean(b[0].smoke) == smokes) : mine, rows = right.some((b) => b.length) ? right : mine,
         fits = rows.filter((b) => b.length && (!near || Math.abs(b[0].row - near.row) <= 1)),
         pool = fits.length ? fits : rows.filter((b) => b.length),
         best = pool.filter((b) => b.length >= want);

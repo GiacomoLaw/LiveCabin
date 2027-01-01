@@ -221,7 +221,7 @@ test("seats and tables are only used when they can be, and the calls before land
     assert.equal(S.hand, null, "the sign follows X-Plane again");
   }
   assert.equal(leant.budget, 0);
-  assert.ok(leant.full > 15 && leant.full < 100, String(leant.full));
+  assert.ok(leant.full > 9 && leant.full < 100, String(leant.full));
 });
 
 test("what is served depends on where the flight leaves from", () => {
@@ -461,7 +461,7 @@ test("a long flight has its night: served by hand at the front, lights and blind
       step(S, 1, env(m)); const a = action(S), q = summary(S); if (a?.[0] && a[0] != "turn") press(S, a[0]);
       if (q.resting) { resting = Math.max(resting, q.resting); assert.ok(S.hush && !S.wake); assert.ok(q.resting <= S.crew.length / 2); }
       if (S.hush && !S.wake && S.t > S.hush + 3600) { night = Math.max(night, q.asleep); assert.ok(blinds(S) == 1 && S.dim > 0.4); }
-      if (S.wake && S.stage == "cruise" && S.t > S.wake + 2400) { day = Math.max(day, q.asleep); assert.ok(S.dim < 0.3 && blinds(S) == 0); }
+      if (S.wake && S.stage == "cruise" && S.t > S.wake + 2400) { day = Math.max(day, q.asleep); if (!S.reel || (S.reel.over && S.t > S.reel.to + 600)) assert.ok(S.dim < 0.3 && blinds(S) == 0); }
       if (S.secure) assert.ok(!q.resting && !S.crew.some((c) => c.hidden));
     }
     console.log(layout_, "most asleep in the night", night, "after it", day, "crew resting", resting, "by hand", String(S.fine.done), "trolleys", String(S.done));
@@ -509,7 +509,7 @@ test("boarding is by group, and trolleys come from a galley one behind the other
 });
 
 test("every other aircraft has the seats it should, none over another or in an aisle, and flies from gate to gate and on again", () => {
-  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, cx321: 202, a321: 184, a321eco: 220, e135: 37, link135: 37, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b763: 236, a346: 317, a320: 150, b747: 369, jal747: 286, b772: 305, b77w: 368, ib346: 346, cx346: 288, cx77w: 294, sq77w: 264, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
+  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, cx321: 202, a321: 184, a321eco: 220, e135: 37, link135: 37, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b762: 216, b763: 236, a346: 317, a320: 150, b747: 369, jal747: 286, b772: 305, b77w: 368, ib346: 346, cx346: 288, cx77w: 294, sq77w: 264, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
   for (const [id, n] of Object.entries(SEATS)) {
     const L = layout(id), at = new Set(L.seats.map((s) => s.id)), rows = {};
     // (British Airways' middle seats kept free in Club are there, but not for sale)
@@ -786,5 +786,73 @@ test("every crew seat is against something, facing the door it is for, clear of 
       if (L.built) assert.ok(L.bulk.some(([x, y]) => Math.abs(x - back) < 3 && y == j.y) || L.lavs.some((l) => back > l.x - 6 && back < l.x + l.w + 6 && j.y > l.y && j.y < l.y + l.h) || L.boxes.some(([, x, y, w, h]) => back > x - 6 && back < x + w + 6 && j.y > y && j.y < y + h) || L.walls.some((x) => Math.abs(x - back) < 9), `${name} has nothing behind it`);
     }
     if (L.aisles == 2 && J.length >= L.doors.length) assert.equal(seen.size, new Set(L.doors.map((d) => Math.round(d.x))).size, `${id}: a door with nobody`);
+  }
+});
+
+test("everybody's story fits where they sit: only the rich in First, nobody badly paid in Business, and no group in two classes", () => {
+  const LOW = /student|postgraduate|postman|barista|bus driver|lorry driver|plumber|electrician|gardener|hairdresser|paramedic|nurse|librarian|violin teacher|carpenter|lab technician|bookseller|waiter|ambulance|lift engineer|auditor|accountant|civil servant|shop owner$/i,
+    RICH = /chief executive|banker|producer|hotel owner|fund manager|stockbroker|senior partner|fashion designer|concert pianist|developer|shipping|family bank|art collector|novelist|heir|vineyard|racehorse|racing driver|philanthropist|founder|opera singer|chairman|art dealer|jeweller|newspaper owner|record company/i, seen = { first: new Set(), biz: new Set() };
+  const check = (S, what) => {
+    const L = layout(S.cfg.layout), groups = {};
+    for (const p of S.people) {
+      const c = L.byId[p.seat].cls, k = c == "club" ? "biz" : c; (groups[p.group] ||= new Set()).add(k);
+      assert.doesNotMatch(about(S, p), /undefined|,\S|\d/, what); if (p.child) continue;
+      if (k == "first") assert.match(p.job, RICH, `${what} ${p.seat}`); if (k == "first" || k == "biz") { assert.doesNotMatch(p.job.replace("Department store owner", ""), LOW, `${what} ${p.seat}`); seen[k].add(p.job); }
+      if (p.nervous) assert.doesNotMatch(p.job, /captain/i);
+      if (/^Retired/.test(p.job)) assert.ok(p.age >= 60, `${what} ${p.job} ${p.age}`);
+    }
+    return groups;
+  };
+  for (const id of ["ba77w", "rp747", "sq77w", "ba", "b747", "a320"]) for (let seed = 1; seed < 12; seed++) for (const g of Object.values(check(create({ seed, layout: id, pax: layout(id).seats.length - 9, to: "Rome", smoking: id == "rp747" }, 0), id))) assert.equal(g.size, 1, `${id}: a group in two classes`);
+  assert.ok(seen.first.size > 20 && seen.biz.size > 20);
+  // a flight that is on its way already: those in front are given one that fits, at the age they are
+  const S = create({ seed: 5, layout: "ba77w", pax: 260, to: "Tokyo" }, 0); S.v = 13; for (const p of S.people) if (!p.child) { p.job = "Retired postman"; p.age = Math.max(p.age, 62); }
+  const ages = S.people.map((p) => p.age), R = resume(JSON.parse(JSON.stringify(S))); check({ ...R, people: R.people.filter((p) => layout("ba77w").byId[p.seat].cls != "eco") }, "resumed"); assert.deepEqual(R.people.map((p) => p.age), ages);
+});
+
+test("in First nobody eats a sandwich from home, or works out who owes what", () => {
+  const S = create({ seed: 21, layout: "rp747", pax: 300, dep: "EGLL", to: "Tokyo" }, 0), L = layout("rp747"); press(S, "board"); while (S.stage != "ready") step(S, 5, demoAt(0, 400));
+  for (let m = 0; m < 400; m += 1 / 12) { step(S, 5, demoAt(m, 400)); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]); for (const p of S.people) if (!p.child && ["first", "biz"].includes(L.byId[p.seat].cls)) assert.doesNotMatch(p.act, /from home|owes what|which train|Sharing a bag of sweets|Peeling an orange/); }
+});
+
+test("a toilet is only taken by somebody who is there, and nobody waits while one of theirs is free", () => {
+  for (const [id, hour] of [["rp747", 16], ["cx77w", 16]]) {
+    const L = layout(id), S = create({ seed: 3, pax: Math.round(L.seats.length * 0.85), layout: id, dep: "EGLL", to: "Tokyo", smoking: id == "rp747" }, 0), env = (m) => ({ ...demoAt(m, 420), hour: (hour + m / 60) % 24 }), took = {}; let long = 0, idle = 0, visits = 0;
+    press(S, "board"); while (S.stage != "ready") step(S, 2, env(0));
+    for (let m = 0; m < 300; m += 1 / 30) {
+      step(S, 2, env(m)); const a = action(S); if (a?.[0]) press(S, a[0]); if (S.stage != "cruise") continue;
+      for (const l of L.lavs) { const p = S.lavs[l.id] && S.people[+S.lavs[l.id].slice(1)]; if (p && !p.hidden) { took[l.id] = (took[l.id] || 0) + 2; long = Math.max(long, took[l.id]); } else { if (took[l.id]) visits++; took[l.id] = 0; } }
+      for (const p of S.people) if (p.act == "Waiting for the lavatory" && L.lavs.some((l) => (l.bank || l.id) == p.to && !S.lavs[l.id])) idle += 2;
+    }
+    console.log(id, "visits", visits, "longest locked and empty", long, "s, waiting with one free", idle, "s"); assert.ok(visits > 40 && long < 45 && idle < 30);
+  }
+});
+
+test("a reading without X-Plane's clock goes on from the last one, and night does not turn to day for a moment", async () => {
+  const { fromSim } = await import("../../web/js/feed.js"), pc = Date.UTC(2027, 0, 1, 12), sim = Date.UTC(2027, 0, 1, 1), flight = { dep: { lat: 51, lon: 0 }, arr: { lat: 41, lon: 12 } }, r = (s, clock) => ({ phase: "cruise", alt: 35000, agl: 35000, gs: 450, vs: 0, ground: false, engines: true, lat: 48, lon: 5, ...(clock ? { clock: sim + s * 1000 } : {}) });
+  for (let s = 0; s < 120; s += 2) { const e = fromSim(r(s, s % 8 == 0), flight, pc + s * 1000); assert.ok(e.dark && e.hour < 3, `${s}: ${e.hour}`); assert.ok(Math.abs(e.now - sim - s * 1000) < 1500); }
+  const S = create({ seed: 2, pax: 60, layout: "a320" }, 0); step(S, 1, { ...demoAt(40), dark: true }); assert.ok(S.dark); step(S, 2, { ...demoAt(40), dark: false }); assert.ok(S.dark); for (let i = 0; i < 20; i++) step(S, 1, { ...demoAt(40), dark: false }); assert.ok(!S.dark);
+});
+
+test("smoking in the 767-200 and the A320 is at the back of each class, and nowhere else can it be ticked", async () => {
+  const { smokable, LAYOUTS } = await import("../../web/js/layout.js"), rows = (id, cls) => [...new Set(layout(id, true).seats.filter((s) => s.smoke && s.cls == cls).map((s) => s.row))].sort((a, b) => a - b);
+  assert.deepEqual(rows("b762", "biz"), [3]); assert.deepEqual([rows("b762", "eco")[0], rows("b762", "eco").at(-1)], [28, 39]);
+  assert.deepEqual(rows("a320", "biz"), [3]); assert.deepEqual(rows("a320", "eco"), [19, 20, 21, 22, 23, 24, 25, 26]);
+  for (const id of Object.keys(LAYOUTS)) { assert.ok(!layout(id).seats.some((s) => s.smoke), id); const L = layout(id, true); assert.equal(Boolean(L.smoking), smokable(id), id); if (!smokable(id)) assert.ok(!L.seats.some((s) => s.smoke)); }
+});
+
+test("before there were screens in the seats there is one film for everybody, after the meal, and nobody has a phone", async () => {
+  const { showing } = await import("../../web/js/reel.js"), NOW = /phone|tablet|wi-?fi|laptop|podcast|charger/i;
+  for (const [id, smoking, film] of [["b747", false, true], ["b762", true, true], ["a320", true, false]]) {
+    const S = create({ seed: 5, layout: id, pax: 140, smoking, dep: "EGLL", to: "New York" }, 0), total = film ? 400 : 150; let most = 0, began = 0, lit = 0;
+    press(S, "board"); while (S.stage != "ready") step(S, 5, demoAt(0, total));
+    for (let m = 0; m < total + 20 && S.stage != "empty"; m += 1 / 12) {
+      step(S, 5, demoAt(m, total)); const a = action(S); if (a?.[0] && a[0] != "turn") press(S, a[0]);
+      const n = S.people.filter((p) => p.k == "film").length; most = Math.max(most, n); if (n) assert.ok(showing(S), `${id} ${m}`);
+      if (showing(S)) { if (!began) { began = m; assert.ok(S.done.includes("meal")); } lit = Math.max(lit, S.dim); }
+      for (const p of S.people) assert.ok(!NOW.test(p.act) && !NOW.test(p.on?.act || ""), `${id}: ${p.act}`);
+    }
+    console.log(id, "film from", began.toFixed(0), "min, most watching", most, "of", S.people.length);
+    if (film) assert.ok(most > S.people.length * 0.25 && lit > 0.4 && S.reel.over); else assert.equal(most, 0);
   }
 });

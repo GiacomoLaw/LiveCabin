@@ -219,6 +219,8 @@ namespace LiveCabin.Core
                 // X-Plane has no year, so it is this one
                 if (secs >= 0 && secs <= 86400 && days >= 0 && days <= 366)
                     s.Clock = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(Math.Floor(days.Value)).AddSeconds(Math.Floor(secs.Value));
+                // (missed this time: it goes on from the last one. The PC's own clock may well say that it is day in the middle of X-Plane's night)
+                else if (before != null && before.Clock.HasValue) s.Clock = before.At(now).Clock;
                 before = s;
                 }
                 s.Belts = await Belts(s.AltFt, now).ConfigureAwait(false);

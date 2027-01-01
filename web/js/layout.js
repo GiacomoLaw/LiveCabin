@@ -3,6 +3,7 @@
 // Every layout has a toilet and a galley ahead of the forward doors with a cupboard and a second galley behind them. At the back there are
 // two kinds: "flex", with the toilets and the galley all behind the aft doors, and "classic", with a toilet on each side ahead of them and a
 // galley right across behind.
+import { screensOf } from "./reel.js";
 import { build, CABINS, ease, stations } from "./fleet.js";
 import { b777 } from "./layout777.js";
 export const LEN = 2751, W = 370, AISLE = 185;
@@ -195,7 +196,7 @@ function b747(id, smoking) {
   const D = [925, 1760, 3082, 4035, 5400], sideLav = (id, bank, name, x, y, up) => ({ id, bank, name, x, y, w: 84, h: 104, up, way: [[x + 42, up ? ay(1, x + 42) : ay(0, x + 42)], [x + 42, y + 52]], gap: [x + 18, up ? y + 101.5 : y - 2.5, 48, 5], mark: [x + 74, up ? y + 104 : y] }),
     mid = (id, bank, name, x, left) => ({ id, bank, name, x, y: left ? 306 : 212, w: 92, h: 92, up: left, way: [[x + 46, ay(left ? 0 : 1, x + 46)], [x + 46, left ? 352 : 258]], gap: [x + 22, left ? 395.5 : 209.5, 48, 5], mark: [x + 82, left ? 398 : 212] });
   const lavs = [sideLav("fwdL", "fwd", "forward left", 982, 490, false), sideLav("fwdM", "fwd", "forward left", 1070, 490, false), sideLav("fwdR", "fwd", "forward right", 1070, 16, true), mid("midA", "mid", "centre left", 2936, true), mid("midB", "mid", "centre right", 2936, false), mid("midC", "mid", "centre left", 3136, true), mid("midD", "mid", "centre right", 3136, false),
-    mid("aftA", "aft", "aft left", 5520, true), mid("aftB", "aft", "aft right", 5520, false), mid("aftC", "aft", "aft left", 5616, true), mid("aftD", "aft", "aft right", 5616, false)];
+    mid("aftA", "afl", "aft left", 5520, true), mid("aftB", "aft", "aft right", 5520, false), mid("aftC", "afl", "aft left", 5616, true), mid("aftD", "aft", "aft right", 5616, false)];
   if (plain) lavs.push({ id: "upA", bank: "up", name: "upstairs", x: ABOVE + 794, y: 352, w: 88, h: 98, up: false, way: [[ABOVE + 910, 396], [ABOVE + 846, 402]], gap: [ABOVE + 879.5, 372, 5, 48], mark: [ABOVE + 882, 430] });
   const posts = {}, jumps = {}, put = (o, k, x, y, rot) => (o[k] = { x, y, rot });
   [[948, 340, 0], [948, 270, 0], [1752, 330, 180], [1752, 280, 180], [1790, 305, 0], [3060, 305, 180], [4058, 330, 0], [4058, 280, 0], [4030, 360, 0], [4030, 250, 0], [1752, 230, 180], [948, 305, 0]].forEach((p, i) => put(posts, "cc" + (i + 1), ...p));
@@ -213,8 +214,8 @@ function b747(id, smoking) {
     end: 5500, rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: jal ? 23 : std ? 16 : 7, front: jal ? 8 : 7, lavs,
     doors: D.flatMap((x, i) => [{ id: i + 1 + "L", x, y: W, w: 107 }, { id: i + 1 + "R", x, y: 0, w: 107 }]), posts, galleys, jumps, bulk, firstX: rows[0].x, lastX,
     board: ["1L", "2L"], second: (x) => x > 1720 && !above(x),
-    banks: { fwd: { x: 1024, spot: (i) => [1190 + i * 46, 445], rot: 180 }, mid: { x: 2982, spot: (i) => [2900 - i * 46, 447], rot: 0 }, aft: { x: 5566, spot: (i) => [5484 - i * 46, 185], rot: 0 }, ...(plain ? { up: { x: ABOVE + 840, spot: (i) => [ABOVE + 936 + i * 46, 305], rot: 180 } } : {}) },
-    bankOf: (s) => (above(s.x) ? ["up"] : s.x < 1700 ? ["fwd"] : s.cls == "biz" || s.x < 4000 ? ["mid"] : ["aft", "mid"]),
+    banks: { fwd: { x: 1024, spot: (i) => [1190 + i * 46, 445], rot: 180 }, mid: { x: 2982, spot: (i) => [2900 - i * 46, 447], rot: 0 }, aft: { x: 5566, spot: (i) => [5484 - i * 46, 185], rot: 0 }, afl: { x: 5566, spot: (i) => [5484 - i * 46, 424], rot: 0 }, ...(plain ? { up: { x: ABOVE + 840, spot: (i) => [ABOVE + 936 + i * 46, 305], rot: 180 } } : {}) },
+    bankOf: (s) => (above(s.x) ? ["up"] : s.x < 1700 ? ["fwd"] : s.cls == "biz" || s.x < 3600 ? ["mid"] : [s.a ? "aft" : "afl", "mid"]),
     team: who.map(([role, zone, a, r0, r1, rd], i) => {
       const c = "cc" + (i + 1), at = [posts[c].x, posts[c].y], door = [[925, W - 76], [925, 90], [1760, W - 70], [1760, 90]][i];
       return { id: c, role, zone, a, start: [X(r0), ay(a, X(r0))], area: [X(r0), X(r1)], calls: r0 > 80 ? [6500, 1e9] : r1 <= 8 ? [-1e9, jal ? 1940 : 1720] : r1 <= (jal ? 18 : std ? 16 : 25) ? [1720, 3082] : [3082, 6500], lav: { 0: "fwdL", 4: "midA", 8: "aftA" }[i], lavRot: i ? 270 : 90, demo: [X(rd), null], announce: null,
@@ -271,9 +272,19 @@ function ways(L) {
   L.home = (p, s) => { const a0 = L.near(p.x, p.y); return [...(L.inAisle(p) ? [] : [[p.x, ay(a0, p.x)]]), ...L.go(a0, p.x, s.a, s.x - 29), [s.x - 29, s.y], [s.x, s.y]]; };
   return L;
 }
+// The aircraft people smoked on, and how much of each class at the back of it. In the 767-200 it is what TWA printed on its seat map: one row of three in
+// First, 11 to 14 of the nine numbers in Ambassador Class, and 30 to 37 of the twenty in Coach. For the A320 British Airways' map of March 1992 only says
+// that it "will generally be permitted in seat rows at the rear of each cabin": here the last third
+const SMOKED = { b747: () => 0, b762: (cls, n) => (cls == "eco" ? 0.4 : n < 4 ? 0.34 : 0.45), a320: () => 0.34 };
+export const smokable = (id) => (LAYOUTS[id]?.aircraft || "a320") in SMOKED;
 export function layout(id = FIRST, smoking = false) {
   if (!LAYOUTS[id]) id = FIRST;
-  if (LAYOUTS[id].built) return ways(build(id));
-  const kind = LAYOUTS[id].aircraft || "a320";
-  return kind == "b747" ? b747(id, smoking) : FAMILY[kind] ? a320(id) : ways(b777(id, kind));
+  const kind = LAYOUTS[id].aircraft || "a320", L = LAYOUTS[id].built ? ways(build(id)) : kind == "b747" ? b747(id, smoking) : FAMILY[kind] ? a320(id) : ways(b777(id, kind));
+  if (smoking && smokable(id) && kind != "b747") {
+    L.smoking = true;
+    for (const cls of new Set(L.rows.map((r) => r.cls))) { const rows = L.rows.filter((r) => r.cls == cls), last = new Set(rows.slice(-Math.max(1, Math.round(rows.length * SMOKED[kind](cls, rows.length)))).map((r) => r.n)); for (const s of L.seats) if (last.has(s.row)) s.smoke = true; }
+  }
+  // (and a film for everybody, where there was one)
+  L.screens = kind == "b747" || (kind == "b762" && smoking) ? screensOf(L) : [];
+  return L;
 }

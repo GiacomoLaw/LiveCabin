@@ -2,7 +2,7 @@
 import { against, review } from "./review.js";
 import { ageWords } from "./children.js";
 import { divert, tieOf, wet } from "./events.js";
-import { ABOVE, above, choices, layout, LAYOUTS } from "./layout.js";
+import { ABOVE, above, choices, layout, LAYOUTS, smokable } from "./layout.js";
 import { about, mind } from "./personality.js";
 import { stageName, soon, waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, STAGES, step, summary, switchBelts, say } from "./cabin.js";
 import * as voice from "./voice.js";
@@ -29,6 +29,7 @@ const AIRCRAFT = {
   e175: { name: "Embraer 175", most: [120, 1500], pax: 67, cargo: 200, icao: /^E175$|^E75/, loose: true },
   e190: { name: "Embraer 190", most: [150, 2000], pax: 84, cargo: 300, icao: /^E190$|^E290$/, loose: true },
   e195: { name: "Embraer 195", most: [180, 2200], pax: 100, cargo: 300, icao: /^E195$|^E295$/, loose: true },
+  b762: { name: "Boeing 767-200", most: [330, 11000], pax: 185, cargo: 3500, icao: /^B762/, wide: true },
   b763: { name: "Boeing 767-300", most: [420, 14000], pax: 205, cargo: 5000, icao: /^B76/, wide: true },
   a346: { name: "Airbus A340-600", most: [560, 24000], pax: 275, cargo: 9000, icao: /^A34/, wide: true },
   b747: { name: "Boeing 747-200", most: [560, 20000], pax: 300, cargo: 6000, icao: /^B74/, wide: true },
@@ -410,7 +411,7 @@ function start(f, asDemo = false, kept = null) {
   flight = f;
   demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null;
   strays = false; diverting = false;
-  S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && layout(f.layout).aircraft == "b747", number: f.number || "", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
+  S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && smokable(f.layout), number: f.number || "", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
   env = null; picked = null; last = performance.now();
   view.x = 520; view.k = 0;
   airports = [];
@@ -576,7 +577,7 @@ function setup() {
     <label>Checked bags<input id="bags" type="number" min="0" max="${AIRCRAFT[craft()].most[0]}" value="${form.bags ?? ""}" placeholder="Worked out for you" /></label>
     <label>Cargo, kg<input id="cargo" type="number" min="0" max="${AIRCRAFT[craft()].most[1]}" value="${form.cargo}" /></label>
     <label class="all"${AIRCRAFT[LAYOUTS[form.layout]?.aircraft || "a320"].wide || AIRCRAFT[LAYOUTS[form.layout]?.aircraft || "a320"].loose ? " hidden" : ""}>Hold<select id="load">${Object.entries(LOADS).map(([k, w]) => `<option value="${k}"${k == form.load ? " selected" : ""}>${w}</option>`).join("")}</select></label>
-    <label class="tick"${AIRCRAFT[LAYOUTS[form.layout]?.aircraft || "a320"].one ? " hidden" : ""}><input type="checkbox" id="both"${form.both ? " checked" : ""} /> ${AIRCRAFT[LAYOUTS[form.layout]?.aircraft || "a320"].wide ? "Board by doors 1 and 2" : "Use the aft door too"}</label>${LAYOUTS[form.layout]?.aircraft == "b747" ? `
+    <label class="tick"${AIRCRAFT[LAYOUTS[form.layout]?.aircraft || "a320"].one ? " hidden" : ""}><input type="checkbox" id="both"${form.both ? " checked" : ""} /> ${AIRCRAFT[LAYOUTS[form.layout]?.aircraft || "a320"].wide ? "Board by doors 1 and 2" : "Use the aft door too"}</label>${smokable(form.layout) ? `
     <label class="tick"><input type="checkbox" id="smoking"${form.smoking ? " checked" : ""} /> Smoking permitted, as it was then</label>` : ""}
     <label class="tick"><input type="checkbox" id="quick"${form.quick ? " checked" : ""} /> Quick boarding and loading</label>
     <p id="len" class="all hint"></p>

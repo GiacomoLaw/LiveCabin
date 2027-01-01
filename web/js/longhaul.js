@@ -1,5 +1,6 @@
 // What makes a long flight long: First and Club served by hand from the galley, course by course, and beds made up for them; the lights and the
 // blinds down once everyone has eaten, half of the crew at a time off to rest, and the lights slowly up again before the last meal.
+import { reelStep, shade, showing } from "./reel.js";
 import { airlineOf } from "./airlines.js";
 import { ranOut, tally } from "./review.js";
 import { plateOf } from "./children.js";
@@ -45,7 +46,7 @@ export function fineStep(S, env) {
     if (["dinner", "tray", "brunch"].includes(k)) {
       const n = S.people.filter((p) => byHand(S).some((r) => r.a == seatOf(S, p).a && r.rows.includes(seatOf(S, p).row))).length;
       // (their own menu: the last main course is the one without meat or fish)
-      const card = fineMenu(S.cfg.dep, partOf(S.hour) == "morning", k == "brunch" || env.total < 100, airlineOf(S.cfg).fine);
+      const card = fineMenu(S.cfg.dep, partOf(S.hour) == "morning", k == "brunch" || env.total < 100, airlineOf(S.cfg).fine, airlineOf(S.cfg).food?.only && airlineOf(S.cfg).food);
       F.card = card; F.menu = card.main.map((what, i) => ({ what, green: i == 2, left: Math.ceil(n * [0.46, 0.38, 0.32][i]) + 1 }));
       say(S, `On the menu in ${where(S)}: ${F.menu.map((x) => x.what).join(", ").replace(/, ([^,]*)$/, " or $1")}`);
     }
@@ -157,9 +158,10 @@ export function bedDone(S, id) {
 const wakeAt = (env) => (env.total > 420 ? 172 : 126), HALF = 14 * MIN;
 export const asleepNow = (S) => Boolean(S.hush && !S.wake);
 export function nightStep(S, dt, env) {
+  reelStep(S, dt, env, busy(S));
   const long = env.total > 300, up = S.stage == "cruise";
   // (by day only when it is long enough for people to want to sleep all the same)
-  if (long && (env.total > 420 || (S.body ?? S.hour) >= 18 || (S.body ?? S.hour) < 9) && up && !S.hush && !S.told[40] && !S.rough && !S.svc && S.done.includes("meal") && S.done.at(-1) != "meal" && !busy(S) && env.toGo > wakeAt(env) + 40 && !nextService(S, env)) {
+  if (long && (env.total > 420 || (S.body ?? S.hour) >= 18 || (S.body ?? S.hour) < 9) && up && !S.hush && !showing(S) && !S.told[40] && !S.rough && !S.svc && S.done.includes("meal") && S.done.at(-1) != "meal" && !busy(S) && env.toGo > wakeAt(env) + 40 && !nextService(S, env)) {
     S.hush = S.t; S.rest = { from: env.toGo - 8, to: wakeAt(env) + 8, shift: -1 };
     pa(S, "The lights are dimmed for everyone to rest", "Ladies and gentlemen, we are dimming the cabin lights so that you can rest. Please close your window blinds. Drinks and snacks are in the galley if you would like anything.");
   }
@@ -174,12 +176,13 @@ export function nightStep(S, dt, env) {
   // (after the night it stays light enough to eat and pack up by)
   if (S.wake && up && S.lights == "Low") S.lights = "Soft";
   // how dark it is: quickly at takeoff and landing, and over minutes for the night and the morning
-  const slow = S.wake && S.t - S.wake < HALF, to = asleepNow(S) ? 0.54 : slow ? 0.54 * (1 - (S.t - S.wake) / HALF) : { Low: 0.52, Dimmed: 0.42, Soft: 0.2 }[S.lights] || 0;
+  const slow = S.wake && S.t - S.wake < HALF, to = asleepNow(S) ? 0.54 : showing(S) ? 0.46 : slow ? 0.54 * (1 - (S.t - S.wake) / HALF) : { Low: 0.52, Dimmed: 0.42, Soft: 0.2 }[S.lights] || 0;
   S.dim = S.dim == null ? to : S.dim + (to - S.dim) * (1 - Math.exp(-dt / (asleepNow(S) ? 90 : 6)));
-  if (asleepNow(S)) S.lights = "Night"; else if (slow && up) S.lights = "Coming up";
+  if (asleepNow(S)) S.lights = "Night"; else if (showing(S)) S.lights = "Low, for the film"; else if (slow && up) S.lights = "Coming up";
 }
 // how many of the blinds are down, from 0 to 1
-export const blinds = (S) => (!S.hush ? 0 : S.secure ? 0 : S.wake ? Math.max(0, 1 - (S.t - S.wake) / (20 * MIN)) : Math.min(1, (S.t - S.hush) / (6 * MIN)));
+export const blinds = (S) => Math.max(shade(S), blinds_(S));
+const blinds_ = (S) => (!S.hush ? 0 : S.secure ? 0 : S.wake ? Math.max(0, 1 - (S.t - S.wake) / (20 * MIN)) : Math.min(1, (S.t - S.hush) / (6 * MIN)));
 
 // half of the crew at a time: up to the bunks, or to the seats kept for them, and back
 function rest(S, env) {

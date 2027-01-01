@@ -13,13 +13,18 @@ export function sunHeight(ms, lat, lon) {
 // about how long the flight takes, in minutes in the air
 export const flightTime = (nm) => Math.max(25, Math.round(nm / 7.3 + 18));
 
+// X-Plane's clock where a reading comes without it: on from the last that had one, and the PC's own only if there never was one. The two can be
+// twelve hours apart, and the cabin would go from night to day and back
+let known = null;
+const clockOf = (now) => (known && now >= known.at && now - known.at < 36e5 ? known.clock + now - known.at : now);
 // a reading from the app as the cabin takes it
 export function fromSim(r, flight, now = Date.now()) {
   const nm = flight.dep && flight.arr ? distance(flight.dep, flight.arr) : 700, total = flight.mins || flightTime(nm),
     left = flight.arr && r.lat != null ? distance(r, flight.arr) : nm;
   const air = !r.ground, // (at the speed of the cruise while it is still climbing to it)
     pace = r.phase == "climb" ? Math.max(r.gs, 420) : r.gs > 120 ? r.gs : 400, toGo = air ? Math.max(1, (left / Math.max(pace, 160)) * 60 + (left > 40 ? 6 : 2)) : total,
-    clock = r.clock || now;
+    clock = r.clock || clockOf(now);
+  if (r.clock) known = { clock: r.clock, at: now };
   return { phase: r.phase, alt: r.alt, agl: r.agl, gs: r.gs, vs: r.vs, belts: r.belts ?? null, bump: r.bump || 0, engines: r.engines, push: r.back || false, touch: r.touch || 0, out: r.temp ?? null, rain: r.rain || 0, snow: r.snow || 0, apu: r.apu || false,
     dark: r.lat == null ? false : sunHeight(clock, r.lat, r.lon) < -3, toGo, total, left, now: clock, hour: (((clock / 36e5) % 24) + (r.lon || 0) / 15 + 24) % 24 };
 }

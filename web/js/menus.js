@@ -62,7 +62,9 @@ const MORNING = [["a fruit plate with yoghurt", "fresh pastries", "bircher muesl
 const LIGHTER = ["a warm chicken salad", "a plate of smoked fish", "a tomato and mozzarella tart"];
 // the menu at the front: { starter, main, pudding }, or for the last meal just main
 // (with an airline's own beside it: its starters and desserts, and two of the three main courses)
-export function fineMenu(icao, early, light, own) {
+export function fineMenu(icao, early, light, own, only) {
+  // (where all of the food is the airline's own: three of each already, and its breakfast)
+  if (only) return early ? { starter: only.early, main: only.breakfast, pudding: only.early } : { starter: own[0], main: own[1], pudding: own[2] };
   const local = FINE[kitchen(icao)] || PLAIN, [starter, main, pudding] = own ? [[own[0][0], own[0][1], local[0].find((x) => !own[0].includes(x) && x != local[0][0]) || local[0][1]], [own[1][0], local[1].slice(0, 2).find((x) => x != own[1][0]), own[1][1]], [...own[2], local[2].find((x) => !own[2].includes(x))]] : local;
   return early ? { starter: MORNING[0], main: MORNING[1], pudding: MORNING[0] } : { starter, main: light ? LIGHTER : main, pudding };
 }
