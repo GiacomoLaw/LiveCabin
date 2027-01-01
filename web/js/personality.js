@@ -10,11 +10,15 @@ import { tripOf } from "./trips.js";
 // [what they do, why they are flying, youngest, oldest]; {to} is where the flight goes
 const WORK = [["Sales manager", "off to a client meeting", 26, 60], ["Structural engineer", "going to look at a bridge", 28, 63], ["Auditor", "away for a three-day audit", 24, 58], ["Nurse", "speaking at a conference", 27, 60], ["Software developer", "meeting the team in person for once", 23, 50], ["Architect", "visiting a building site", 30, 65], ["Wine buyer", "tasting for next year's list", 28, 62], ["Interpreter", "booked for a two-day summit", 26, 60], ["Photographer", "shooting a hotel brochure", 24, 58], ["Solicitor", "with a contract to get signed", 28, 62], ["Lift engineer", "called out to a stuck lift", 25, 60], ["Marine biologist", "joining a research boat", 26, 55]];
 const ALONE = [["Student", "going home for a few days", 19, 26], ["Retired teacher", "visiting a sister", 62, 78], ["Chef", "on a first holiday in two years", 24, 55], ["Postgraduate", "moving to {to} for a new job", 22, 32], ["Electrician", "going to see an old friend", 24, 60], ["Violin teacher", "off to hear a concert", 28, 70], ["Retired postman", "meeting a new grandchild", 60, 78], ["Barista", "travelling with one small bag and no plan", 19, 35], ["Paramedic", "catching up on sleep somewhere warm", 24, 55], ["Librarian", "going to a cousin's wedding", 27, 64], ["Gardener", "going to see some famous gardens", 30, 74], ["Bus driver", "visiting family", 28, 62]];
+WORK.push(["Journalist", "covering a story that broke this morning", 25, 60], ["Museum curator", "collecting a painting on loan", 32, 64], ["Agronomist", "advising a farm", 28, 62], ["Football scout", "watching a young striker tonight", 34, 64], ["Union official", "going to a day of talks", 34, 62], ["Chef", "opening a kitchen for a friend", 27, 56], ["Translator", "going to a book launch", 27, 64], ["Crane operator", "starting three weeks on a site", 25, 58], ["Tax adviser", "with one client and a large suitcase of receipts", 30, 62], ["Sound engineer", "setting up a concert", 24, 55], ["Charity worker", "visiting a project", 24, 60], ["Medical sales representative", "with two hospitals to see by tonight", 26, 58], ["Surveyor", "measuring a very old house", 26, 62], ["Primary school head", "going to see how another school does it", 36, 62], ["Aircraft engineer", "sent to mend somebody else's aircraft", 26, 60], ["Logistics manager", "looking for a missing container", 28, 60], ["Town planner", "giving a speech tomorrow", 32, 64], ["Insurance assessor", "going to look at a flooded factory", 28, 62], ["Actor", "with an audition tomorrow", 22, 60], ["Data analyst", "presenting one very important chart", 24, 50]);
+ALONE.push(["Retired nurse", "visiting a son and three grandchildren", 62, 80], ["Florist", "going to a friend's fiftieth", 26, 64], ["Mechanic", "buying an old motorbike", 24, 62], ["Primary teacher", "away for half-term", 24, 58], ["Retired farmer", "on a first trip since selling the farm", 62, 80], ["Nurse", "going home between shifts", 23, 58], ["Taxi driver", "being driven by somebody else for once", 28, 62], ["Illustrator", "filling a sketchbook", 23, 60], ["Swimming teacher", "going to swim across a strait", 22, 50], ["Retired railwayman", "only flying because the train takes two days", 62, 80], ["Baker", "sleeping past four in the morning for once", 26, 62], ["Museum guard", "going to look at somebody else's paintings", 30, 66], ["Student", "meeting a brother off a ship", 19, 26], ["Roofer", "going to help a cousin with a roof", 24, 58], ["Piano tuner", "visiting an old teacher", 32, 72], ["Researcher", "going to read one letter in an archive", 26, 62], ["Football fan", "going to an away match", 20, 64], ["Hairdresser", "going to do the hair at a wedding", 22, 56], ["Retired postmistress", "meeting a pen friend of forty years", 62, 80], ["Carer", "taking the first week off this year", 26, 62]);
+// colleagues are on the way to the same thing
+const TEAM = ["off to the same client meeting", "going to a trade fair", "on the way to a training course", "going to present a plan they finished at two this morning", "opening a new office", "off to the yearly company meeting", "going to a conference together", "going to mend something urgent", "on the way to a site visit", "going to meet the other half of the team"];
 const JOBS = ["Teacher", "Plumber", "Accountant", "Dentist", "Shop owner", "Physiotherapist", "Lorry driver", "Graphic designer", "Civil servant", "Hairdresser", "Vet", "Carpenter", "Pharmacist", "Estate agent", "Bookseller", "Lab technician"];
 const TRIPS = {
-  couple: ["on a long weekend away", "celebrating an anniversary", "going to look at wedding venues", "on a walking holiday", "visiting friends who moved to {to}", "away without the children for once"],
-  family: ["on a first family holiday abroad", "visiting the grandparents", "going to a cousin's wedding", "off for a week by the sea", "going home after a visit"],
-  friends: ["on a birthday weekend", "going to a football match", "on a cycling trip", "at a reunion this weekend", "on a trip planned for two years"],
+  couple: ["on a long weekend away", "celebrating an anniversary", "going to look at wedding venues", "on a walking holiday", "visiting friends who moved to {to}", "away without the children for once", "going to a friend's wedding", "moving to {to}", "going home after a visit", "on the way to meet the parents", "going to see a concert", "going to look at a flat", "on a trip that was a surprise until this morning", "off to taste some wine"],
+  family: ["on a first family holiday abroad", "visiting the grandparents", "going to a cousin's wedding", "off for a week by the sea", "going home after a visit", "moving to {to}", "going to a grandmother's eightieth birthday", "going to see where the parents met", "going to a christening", "visiting cousins nobody has met yet"],
+  friends: ["on a birthday weekend", "going to a football match", "on a cycling trip", "at a reunion this weekend", "on a trip planned for two years", "going to a friend's wedding", "going home after a long weekend", "going to a music festival", "going to run a half marathon", "going to help a friend move", "going to visit one who moved to {to}"],
 };
 // Those further forward have the work, the reasons and the money for it. First is for the rich and for nobody else; in Business it is mostly the
 // firm that pays, or somebody who does well, and now and then somebody who has saved up for it, and says so; those in Premium Economy pay a little more for the room
@@ -46,16 +50,22 @@ export const forward = (S, p) => ["first", "biz"].includes(classOf(S, p));
 // (nobody who flies, or used to, is afraid of it)
 const can = (p, list) => (p.nervous ? list.filter((x) => !/airline captain/i.test(x[1].length > 1 ? x[0] : x)) : list);
 // A story for everyone in a group, by where they sit. keep: their ages stay as they are, for a flight that is already on its way
-function stories(S, list, keep) {
-  const { kind } = list[0], F = FORWARD[classOf(S, list[0])] || {}, own = tripOf(S).trips?.[kind], trips = TRIPS[kind] && ((forward(S, list[0]) ? F[kind] : own) || F[kind] || TRIPS[kind]), trip = trips && pick(S, trips), jobs = F.jobs || JOBS, front = forward(S, list[0]), old = (job, why) => { const t = period(S) && THENS[job]; return t ? [t[0], t[1] || why] : [job, why]; };
+// (told: what has been given out, and to which rows, so that the same story is not told twice where that can be helped, and not close together)
+function stories(S, list, keep, told = new Map()) {
+  const { kind } = list[0], F = FORWARD[classOf(S, list[0])] || {}, front = forward(S, list[0]), own = tripOf(S).trips?.[kind], old = (job, why) => { const t = period(S) && THENS[job]; return t ? [t[0], t[1] || why] : [job, why]; };
+  const row = L_(S).byId[list[0].seat]?.row || 0, name = (x) => (Array.isArray(x) ? x[0] + x[1] : x), give = (from) => {
+    const worth = from.map((x) => (told.get(name(x)) || []).reduce((n, r) => n + 1 + (Math.abs(r - row) < 6 ? 8 : 0), 0)), least = Math.min(...worth), x = pick(S, from.filter((_, i) => worth[i] == least));
+    told.set(name(x), [...(told.get(name(x)) || []), row]); return x;
+  };
+  const trips = kind == "work" && list.length > 1 ? TEAM : TRIPS[kind] && ((front ? F[kind] : own) || F[kind] || TRIPS[kind]), trip = trips && give(trips), jobs = F.jobs || JOBS;
   for (const p of list) {
     if (p.child) { p.job = ""; p.trip = trip; continue; }
-    if (trip) {
+    if (trip && kind != "work") {
       if (front && p.age < 30 && !keep) p.age = Math.round(between(S, 31, 62));
-      p.job = p.age > 67 ? "Retired " + old(pick(S, can(p, jobs)))[0].replace(/^./, (c) => c.toLowerCase()) : p.age < 22 && !front ? "Student" : old(pick(S, can(p, jobs)))[0]; p.trip = trip;
+      p.job = p.age > 67 ? "Retired " + old(give(can(p, jobs)))[0].replace(/^./, (c) => c.toLowerCase()) : p.age < 22 && !front ? "Student" : old(give(can(p, jobs)))[0]; p.trip = trip;
     } else {
-      const all = can(p, F[kind == "work" ? "work" : "alone"] || (kind == "work" ? WORK : ALONE)), near = keep ? all.filter((w) => p.age >= w[2] && p.age <= w[3]) : all, who = pick(S, near.length ? near : all.filter((w) => !/^Retired/.test(w[0])));
-      [p.job, p.trip] = old(who[0], who[1]); if (own && !forward(S, p)) p.trip = pick(S, own); if (!keep) p.age = Math.round(between(S, who[2], who[3]));
+      const all = can(p, F[kind == "work" ? "work" : "alone"] || (kind == "work" ? WORK : ALONE)), near = keep ? all.filter((w) => p.age >= w[2] && p.age <= w[3]) : all, who = give(near.length ? near : all.filter((w) => !/^Retired/.test(w[0])));
+      [p.job, p.trip] = old(who[0], who[1]); if (trip) p.trip = trip; else if (own && !front) p.trip = give(own); if (!keep) p.age = Math.round(between(S, who[2], who[3]));
     }
   }
 }
@@ -63,7 +73,7 @@ function stories(S, list, keep) {
 export function refit(S) {
   const groups = new Map();
   for (const p of S.people) if (classOf(S, p) != "eco") groups.set(p.group + classOf(S, p), [...(groups.get(p.group + classOf(S, p)) || []), p]);
-  for (const list of groups.values()) { stories(S, list, true); for (const p of list) if (!p.child && SERVED[p.trait]) p.like = pick(S, SERVED[p.trait]); }
+  const told = new Map(); for (const list of groups.values()) { stories(S, list, true, told); for (const p of list) if (!p.child && SERVED[p.trait]) p.like = pick(S, SERVED[p.trait]); }
 }
 const TRAITS = {
   chatty: ["Will talk to anyone", "Knows the crew's names already", "Has a story for every occasion"], quiet: ["Keeps to themselves", "Headphones on before the doors close", "Polite, and happiest left alone"],
@@ -80,9 +90,10 @@ const CREW = ["Calm in a crisis", "Remembers every face", "Has a joke for every 
 export function personality(S) {
   const groups = new Map();
   for (const p of S.people) groups.set(p.group, [...(groups.get(p.group) || []), p]);
+  const told = new Map();
   for (const list of groups.values()) {
     const { kind } = list[0], front = forward(S, list[0]);
-    stories(S, list);
+    stories(S, list, false, told);
     for (const p of list) {
       p.book = pick(S, BOOKS).replace("{to}", S.cfg.to || "the city"); p.show = pick(S, SHOWS); p.toy = pick(S, TOYS); p.diary = [];
       if (p.child) { p.trait = pick(S, p.age < 4 ? ["excited", "shy", "dreamer"] : ["excited", "shy", "chatterbox", "dreamer"]); continue; }

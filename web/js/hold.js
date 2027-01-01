@@ -3,7 +3,7 @@
 import { L_ } from "./cabin.js";
 import { LAYOUTS } from "./layout.js";
 import { between, pick, rnd } from "./people.js";
-import { tripOf } from "./trips.js";
+import { checkedOf, tripOf } from "./trips.js";
 
 export const TOP = 58, BOTTOM = 312; // the sides of the hold, in the cabin's own centimetres
 export const LOADS = { loose: "Loose bags, by belt loader", uld: "Containers (LD3-45), by high loader" };
@@ -43,7 +43,7 @@ function slots(c, wide, deep, high, [TOP, BOTTOM]) {
 export function load(S) {
   const T = tripOf(S), cfg = S.cfg, big = jumbo(S), at = sides(S), comp = (id) => compsOf(S).find((c) => c.id == id), items = [], uld = big || (cfg.load == "uld" && Boolean(L_(S).kin)), can = canOf(S), add = (x) => items.push({ id: "h" + items.length, st: "wait", path: [], ...x });
   // most grown-ups check a bag in, and some of them something odder
-  const adults = S.people.filter((p) => !p.child), want = cfg.bags ?? Math.round(adults.length * (T.checked ?? 0.72)), order = adults.map((p) => [rnd(S), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), bags = [];
+  const adults = S.people.filter((p) => !p.child), want = cfg.bags ?? Math.round(adults.length * checkedOf(S)), order = adults.map((p) => [rnd(S) + (cfg.mins && p.kind == "work" ? 0.45 : 0), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), bags = [];
   for (let i = 0; i < want && adults.length; i++) {
     const p = order[i % order.length], odd = i < order.length && rnd(S) < (T.odd?.[0] ?? 0.035);
     bags.push({ what: odd ? pick(S, T.odd?.[1] || ["Golf clubs", "Guitar case", "Pair of skis", "Surfboard bag"]) : pick(S, ["Suitcase", "Suitcase", "Suitcase", "Holdall", "Rucksack"]), odd, kg: Math.round(between(S, 9, 23)), who: p.id, colour: pick(S, COLOURS), w: 56, h: 38 });

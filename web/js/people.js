@@ -1,5 +1,6 @@
 import { airlineOf, HIM, wears } from "./airlines.js";
-import { tripOf } from "./trips.js";
+import { nameAll } from "./origins.js";
+import { mixOf } from "./trips.js";
 // Who is on board: names, ages, who travels with whom, and what they like to do.
 const FIRST = "Amelia Oliver Isla George Ava Noah Mia Arthur Freya Leo Grace Theo Ella Jack Sofia Luca Marta Pablo Lucia Mateo Emma Louis Chloe Hugo Lena Felix Hanna Jonas Giulia Marco Chiara Paolo Aisha Omar Priya Arjun Yuki Haruto Mei Wei Zoe Adam Ines Tomas Klara Emil Nora Erik Fatima Yusuf Alice Henry Rosa Diego Anya Ivan Ruth Samuel Orla Finn".split(" ");
 const LAST = "Hughes Carter Bennett Shaw Rossi Ferrari Moreau Lefevre Garcia Torres Schmidt Weber Novak Kowalski Jensen Lindgren Murphy Walsh Khan Patel Sharma Tanaka Sato Chen Wong Okafor Mensah Silva Costa Dubois Keller Fischer Ward Ellis Price Marsh Reid Fox Lowe Grant".split(" ");
@@ -16,7 +17,7 @@ export const rnd = (S) => {
 export const pick = (S, list) => list[Math.floor(rnd(S) * list.length)];
 export const between = (S, a, b) => a + (b - a) * rnd(S);
 
-const size = (S) => { const r = rnd(S), i = (tripOf(S).size || [0.4, 0.74, 0.86, 0.96]).findIndex((x) => r < x); return i < 0 ? 5 : i + 1; };
+const size = (S, T) => { const r = rnd(S), i = (T.size || [0.4, 0.74, 0.86, 0.96]).findIndex((x) => r < x); return i < 0 ? 5 : i + 1; };
 
 // Fills the cabin with groups who sit together where they can
 export function passengers(S, L, count) {
@@ -28,11 +29,11 @@ export function passengers(S, L, count) {
   }
   const free = [...blocks.values()].map((list) => list.sort((a, b) => list[0].blk[0] == "M" ? b.y - a.y : Math.abs(b.y - L.ay(b.a, b.x)) - Math.abs(a.y - L.ay(a.a, a.x))));
   const smoky = S.cfg?.smoking && L.seats.some((s) => s.smoke);
-  const people = [], T = tripOf(S);
+  const people = [];
   let left = Math.min(count, L.seats.length), group = 0;
   while (left > 0) {
     // (all of them in the one class: first whose it is, by how many seats it has left, and no more of them than it has)
-    const spare = free.flat(), cls = pick(S, spare).cls, mine = free.filter((b) => b[0]?.cls == cls), g = Math.min(left, size(S), spare.filter((s) => s.cls == cls).length);
+    const spare = free.flat(), cls = pick(S, spare).cls, mine = free.filter((b) => b[0]?.cls == cls), T = mixOf(S, cls), g = Math.min(left, size(S, T), spare.filter((s) => s.cls == cls).length);
     group++;
     const surname = pick(S, LAST),
       family = g >= 3 && rnd(S) < (T.family ?? 0.75), team = T.team && g > 1 && !family && rnd(S) < T.team,
@@ -63,6 +64,7 @@ export function passengers(S, L, count) {
     });
     left -= g;
   }
+  const R = { seed: S.seed ^ 0x3c6ef3 }; nameAll(people, S.cfg || {}, () => rnd(R));
   return people;
 }
 

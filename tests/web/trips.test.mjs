@@ -4,6 +4,7 @@ import { L_, action, create, press, resume, step } from "../../web/js/cabin.js";
 import { demoAt } from "../../web/js/feed.js";
 import { layout, LAYOUTS } from "../../web/js/layout.js";
 import { cotsOf } from "../../web/js/cots.js";
+import { placeOf, PLACES } from "../../web/js/origins.js";
 import { tripFor } from "../../web/js/trips.js";
 
 // (shared out between a few machines, as in cabin.test.mjs)
@@ -70,4 +71,28 @@ test("there are always two at the controls or one of the crew with the one who i
 test("a flight kept by the version before goes on with pilots", () => {
   const S = create({ real: true, layout: "sb339", pax: 200, seed: 4 }, 0); delete S.pilots; S.v = 14;
   const T = resume(S); assert.equal(T.pilots.length, 2);
+});
+
+test("people are called what people are called where they come from", () => {
+  const among = (S, k) => S.people.filter((p) => PLACES[k].last.some((x) => p.name.endsWith(` ${x}`))).length / S.people.length;
+  const of = (dep, arr, trip, seed = 3) => create({ real: true, layout: "a346", pax: 280, seed, dep, arr, trip, mins: 600 }, 0), S = of("RJTT", "LIRF");
+  assert.ok(among(S, "japanese") > 0.2 && among(S, "italian") > 0.2, "from both ends");
+  assert.ok(among(of("RJTT", "NWWW", "holiday"), "japanese") > 0.45, "on holiday from where it leaves"); assert.ok(among(of("NWWW", "RJTT", "home"), "japanese") > 0.45, "and on the way home to it");
+  for (const [icao, k] of [["EGLL", "british"], ["EIDW", "irish"], ["FAOR", "southafrican"], ["LTFM", "turkish"], ["LLBG", "israeli"], ["SBGR", "brazilian"], ["SAEZ", "latin"], ["KJFK", "american"], ["NZAA", "australian"], ["NWWW", "french"], ["VHHH", "chinese"], ["VTBS", "southeast"], ["VIDP", "indian"], ["OMDB", "arab"], ["HKJK", "african"], ["ZZZZ", "chinese"], ["", ""]]) assert.equal(placeOf(icao), k, icao);
+  assert.ok(new Set(S.people.map((p) => p.name)).size > S.people.length - 3, "too many with one name");
+  for (const p of S.people.filter((p) => p.kind == "family")) { const mates = S.people.filter((q) => q.group == p.group), last = (q) => q.name.slice(q.name.indexOf(" ") + 1); assert.ok(mates.every((q) => last(q) == last(p)), "a family with two names"); }
+});
+
+test("on an ordinary flight, how many are there for work and how much they check in follow from the day and how far it is", () => {
+  const go = (at, dep, arr, mins) => { let work = 0, n = 0, bags = 0, grown = 0; for (let i = 1; i < 9; i++) { const S = create({ real: true, layout: "a320", pax: 130, seed: i * 71, dep, arr, mins, ...tripFor({ dep, arr, ms: Date.parse(at), mins }) }, 0); n += S.people.length; work += S.people.filter((p) => p.kind == "work").length; grown += S.people.filter((p) => !p.child).length; bags += S.hold.items.filter((x) => x.who && x.what != "Pushchair").length; } return [work / n, bags / grown]; };
+  const [week, short] = go("2027-03-09T12:00Z", "EGLL", "EGPH", 60), [sunday] = go("2027-03-14T11:00Z", "EGLL", "EGPH", 60), [, far] = go("2027-03-09T12:00Z", "EGLL", "HECA", 280);
+  assert.ok(week > 0.22 && week < 0.5, `${week} on a Tuesday`); assert.ok(sunday < 0.15, `${sunday} on a Sunday`); assert.ok(far > short * 1.8, `${short} and ${far} bags`);
+});
+
+test("the same story is not told twice close together", () => {
+  for (const trip of ["", "business", "holiday", "home", "weekend"]) for (const seed of [5, 50]) {
+    const S = create({ real: true, layout: "a320", pax: 130, seed, dep: "EGLL", arr: "LEPA", trip, mins: 130, busy: 0.5 }, 0), L = L_(S), heads = [...new Map(S.people.filter((p) => p.tie == null).map((p) => [p.group, p])).values()]; let near = 0;
+    heads.forEach((p, i) => heads.forEach((q, j) => { if (j > i && p.trip == q.trip && Math.abs(L.byId[p.seat].row - L.byId[q.seat].row) < 2) near++; }));
+    assert.ok(near < 5, `${trip || "ordinary"}: ${near} beside each other`);
+  }
 });

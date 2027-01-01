@@ -300,12 +300,12 @@ function report(q) {
 
 // ---------- setting up ----------
 // (the day and the hour are X-Plane's, where it is there)
-function kindOf(f) { const mins = f.mins || (f.dep && f.arr ? flightTime(distance(f.dep, f.arr)) : 0); return { mins, ...(f.dep && f.arr ? tripFor({ dep: f.dep.icao, arr: f.arr.icao, ms: sim?.clock || Date.now(), lon: f.dep.lon || 0, mins }) : { trip: "", night: false }) }; }
+function kindOf(f) { const mins = f.mins || (f.dep && f.arr ? flightTime(distance(f.dep, f.arr)) : 0); return { mins, ...(f.dep && f.arr ? tripFor({ dep: f.dep.icao, arr: f.arr.icao, ms: sim?.clock || Date.now(), lon: f.dep.lon || 0, mins }) : { trip: "", night: false, busy: null }) }; }
 function start(f, asDemo = false, kept = null) {
   flight = f; demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null; strays = diverting = editing = looking = false; layer = "cabin";
   // (one that was kept by a version that called some places by another name)
   if (kept && !kept.diverted && !kept.cfg.meant) { kept.cfg.to = city(f.arr) || kept.cfg.to; kept.cfg.from = city(f.dep) || kept.cfg.from; }
-  S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && smokable(f.layout), number: f.number || "", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo, ...kindOf(f) });
+  S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && smokable(f.layout), number: f.number || "", dep: f.dep?.icao || "", arr: f.arr?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo, ...kindOf(f) });
   env = null; picked = null; last = now(); airports = []; view.x = 520;
   view.goal = null; view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, view$.clientHeight / tall()); setFollow(true);
 }
@@ -387,7 +387,7 @@ function nextForm() {
 }
 function confirmNext() {
   keepForm(); flight = { ...form, mins: airTime() }; strays = false;
-  nextFlight(S, { real: true, meant: null, pax: form.pax, both: form.both, quick: form.quick, dep: form.dep?.icao || "", from: city(form.dep), to: city(form.arr), number: form.number, load: form.load, bags: form.bags ?? undefined, cargo: form.cargo, ...kindOf(flight) });
+  nextFlight(S, { real: true, meant: null, pax: form.pax, both: form.both, quick: form.quick, dep: form.dep?.icao || "", arr: form.arr?.icao || "", from: city(form.dep), to: city(form.arr), number: form.number, load: form.load, bags: form.bags ?? undefined, cargo: form.cargo, ...kindOf(flight) });
   if (demo) demo = { ...demo, min: 0, at: S.now };
   editing = false; picked = null; airports = []; keep();
 }
