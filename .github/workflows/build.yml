@@ -16,12 +16,14 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 8.0.x }
+      - name: Put together what goes inside it
+        run: |
+          npm install --no-audit --no-fund
+          node tools/prepare.mjs
       - name: Test the cabin
         run: node --test tests/web/cabin.test.mjs tests/web/native.test.mjs
       - name: Test the app
         run: dotnet test tests/Core.Tests
-      - name: Put together what goes inside it
-        run: npm install && node tools/prepare.mjs
       - name: Build
         run: dotnet build src/App -c Release -o out
       - name: Open it, the .exe by itself as it is given out

@@ -35,12 +35,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The releases could not be read" }
           if ($tags -contains "v$v") { throw "v$v is already released. Raise <Version> in src/App/App.csproj first" }
           "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Put together what goes inside it
+        run: |
+          npm install --no-audit --no-fund
+          node tools/prepare.mjs
       - name: Test the cabin
         run: node --test tests/web/cabin.test.mjs tests/web/native.test.mjs
       - name: Test the app
         run: dotnet test tests/Core.Tests
-      - name: Put together what goes inside it
-        run: npm install && node tools/prepare.mjs
       - name: Build
         run: |
           dotnet build src/App -c Release -o out

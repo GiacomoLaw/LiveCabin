@@ -1,7 +1,7 @@
 // The app itself, without its window: what it describes, and the list of what is drawn.
-import { test } from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs"; import vm from "node:vm"; import { build } from "esbuild";
+import { test } from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs"; import vm from "node:vm"; import { fileURLToPath } from "node:url"; import { build } from "esbuild";
 import { LAYOUTS, smokable } from "../../web/js/layout.js"; import { create, press, step } from "../../web/js/cabin.js"; import { demoAt } from "../../web/js/feed.js";
-const at = (p) => new URL(p, import.meta.url).pathname, code = (await build({ entryPoints: [at("../../web/js/native/app.js")], bundle: true, format: "iife", write: false })).outputFiles[0].text, airports = readFileSync(at("../../web/airports.json"), "utf8");
+const at = (p) => fileURLToPath(new URL(p, import.meta.url)), code = (await build({ entryPoints: [at("../../web/js/native/app.js")], bundle: true, format: "iife", write: false })).outputFiles[0].text, airports = readFileSync(at("../../web/airports.json"), "utf8");
 function open(saved = null, kept = null) {
   const c = vm.createContext({ SharedArrayBuffer }); vm.runInContext(code, c); const a = c.app, ui = {}, sent = [];
   const take = () => { const s = a.take(); if (!s) return; const v = JSON.parse(s); Object.assign(ui, v.ui); for (const [k, x] of v.messages) { sent.push([k, x]); if (k == "ask") { const [id, what] = x.split("\n"); a.answer(+id, what == "airports" ? airports : null); } } };

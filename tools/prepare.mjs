@@ -1,7 +1,7 @@
 // What goes inside LiveCabin.exe, put in build/ for src/App/App.csproj: the cabin in one file, and the engine that runs it, packed.
 //   npm install && node tools/prepare.mjs
-import { build } from "esbuild"; import { createHash } from "crypto"; import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs"; import { gzipSync, inflateRawSync } from "zlib";
-const at = (p) => new URL("../" + p, import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1"), sha = (b) => createHash("sha256").update(b).digest("hex");
+import { build } from "esbuild"; import { createHash } from "crypto"; import { fileURLToPath } from "url"; import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs"; import { gzipSync, inflateRawSync } from "zlib";
+const at = (p) => fileURLToPath(new URL("../" + p, import.meta.url)), sha = (b) => createHash("sha256").update(b).digest("hex");
 mkdirSync(at("build"), { recursive: true });
 await build({ entryPoints: [at("web/js/native/app.js")], bundle: true, format: "iife", minify: true, outfile: at("build/app.js"), logLevel: "warning" });
 // V8 as one library, from https://pypi.org/project/mini-racer. Always this one, whatever is there
