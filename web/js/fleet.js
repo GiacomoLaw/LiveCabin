@@ -50,6 +50,13 @@ export const CABINS = {
     parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 3], cls: "biz", p: 97, s: "AC-DG-HK", sp: 62 }, { w: 1 }, { r: [10, 23], cls: "eco", p: 81, s: "AC-DEG-HK", exit: [20] }, { m: { L: ["lav:100"], C: ["lav2:100"], R: ["lav:100"] } }, { r: [25, 39], cls: "eco", p: 81, s: "AC-DEG-HK", at: { 39: "-DG-" } }, { d: 2 }, { m: { L: ["gal:100"], C: ["gal:150"], R: ["gal:100"] } }],
     runs: [["biz", 1, 3, 1, "hand"], ["mid", 10, 23, 2], ["aft", 25, 39, 2]],
   },
+  // El Al's, by the seat map there is of it: 22 in Business and 167 in Economy. 10A and C were made into a place for the crew to lie down, and two
+  // more in row 11 kept for them. Where the toilets and the galley in the middle are is from what the map says about the seats beside them
+  ly762: {
+    aircraft: "b762", name: "El Al", names: BUSINESS, cloth: { biz: "navy", eco: "navy" }, crew: 8, bunk: true, welcome: true,
+    parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { m: { L: ["clo:118"] }, over: true }, { r: [10, 13], cls: "biz", p: 152, s: "AC-DG-HK", sp: 62, at: { 10: "-DG-HK" } }, { w: 1 }, { r: [21, 26], cls: "eco", p: 84, s: "AC-DFG-HK" }, { m: { L: ["lav:100"], C: ["gal:100"], R: ["lav:100"], behind: true } }, { r: [45, 64], cls: "eco", p: 84, s: "AC-DFG-HK", exit: [45], at: { 45: "AC--HK", 62: "-DFG-", 63: "-DFG-", 64: "-DFG-" } }, { d: 2 }, { m: { L: ["lav:100"], C: ["gal:150"], R: ["lav:100"] } }],
+    runs: [["biz", 10, 13, 1, "hand"], ["mid", 21, 26, 2], ["aft", 45, 64, 2]],
+  },
   // 42 in Business and 275 in Economy, as South African Airways had it
   a346: {
     aircraft: "a346", name: "Standard", names: BUSINESS, cloth: { biz: "slate", eco: "ink" }, beds: ["biz"], bunk: true, welcome: true,

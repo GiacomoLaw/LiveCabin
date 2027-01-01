@@ -23,7 +23,8 @@ Every aircraft has a layout called **Standard**, which is what it opens with. Th
 <tr><td rowspan="3" valign="top"><b>Boeing 747-200</b></td><td>Standard</td><td>369</td><td>Close to Boeing's typical three classes (366), 16 of them upstairs; the rows are worked out</td></tr>
 <tr><td>Japan Airlines, Executive Express</td><td>286</td><td>The real number in each class (44, 128 and 114), with Economy behind the fourth doors; the rows are worked out, and so is how many of Business are upstairs, here 16</td></tr>
 <tr><td>Retro with lounge</td><td>327</td><td>United's seat map of its Royal Pacific Service, with a lounge and bar upstairs instead of 20 Business seats</td></tr>
-<tr><td rowspan="1" valign="top"><b>Boeing 767-200</b></td><td>Standard</td><td>216</td><td>Boeing's typical two classes; the rows are worked out</td></tr>
+<tr><td rowspan="2" valign="top"><b>Boeing 767-200</b></td><td>Standard</td><td>216</td><td>Boeing's typical two classes; the rows are worked out</td></tr>
+<tr><td>El Al</td><td>189</td><td>A published seat map: 22 in Business and 167 in Economy, with a place for the crew to rest at 10A and C; where the toilets and the middle galley are is worked out from its notes on the seats</td></tr>
 <tr><td rowspan="1" valign="top"><b>Boeing 767-300</b></td><td>Standard</td><td>236</td><td>Typical</td></tr>
 <tr><td rowspan="2" valign="top"><b>Boeing 777-200</b></td><td>Standard</td><td>305</td><td>Boeing's own number in each class; the rows are worked out</td></tr>
 <tr><td>British Airways</td><td>237</td><td>British Airways' seat map</td></tr>
@@ -58,7 +59,7 @@ On the 747-200, the 767-200 and the A320 **smoking permitted** can be ticked. Ab
 | | Smoking rows | From |
 | --- | --- | --- |
 | 747-200, Retro with lounge | First 6 and 7, Business 23 to 25, Economy 47 to 53 | United's map |
-| 767-200 | Business 3, Economy 28 to 39 | TWA's map of its 767-200: one row of three in First, and the last 40% of Coach |
+| 767-200 | Standard: Business 3, Economy 28 to 39. El Al: Business 12 and 13, Economy 55 to 64 | TWA's map of its 767-200: one row of three in First, and the last 40% of Coach |
 | A320 | The last third of each class | Estimated. British Airways' A320 map of March 1992 gives no rows, only that it was at the rear of each cabin |
 
 **The film.** In the 747-200, and in the 767-200 with smoking, there are no screens in the seats. On flights of about three hours or more one film is shown to everybody once the meal is cleared: blinds down, lights low, a projector in the ceiling for each part of the cabin and a screen on the wall ahead of it, the sound through tubes from the armrest. Now and then the film snaps.
