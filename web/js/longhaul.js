@@ -51,7 +51,7 @@ export function fineStep(S, env) {
       say(S, `On the menu in ${where(S)}: ${F.menu.map((x) => x.what).join(", ").replace(/, ([^,]*)$/, " or $1")}`);
     }
     say(S, `${ROUNDS[k][0]} ${where(S)}`);
-    for (const id of handCrew(S)) { const c = S.crew.find((c) => c.id == id); if (c.job != "bunk" && c.job != "call") task(c, "hand", []); }
+    for (const id of handCrew(S)) { const c = S.crew.find((c) => c.id == id); if (!["bunk", "call", "deck"].includes(c.job)) task(c, "hand", []); }
     return;
   }
   if (S.rough) return;

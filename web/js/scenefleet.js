@@ -17,7 +17,7 @@ function flightDeck(L) {
     seat = (y) => `<g class="cv-crewseat" transform="translate(${x + 6} ${y}) rotate(180)">${under(-39, -25, 58, 50, 12)}<path class="cv-shell" d="M17 -25H-20Q-37 -25 -38 -9V9Q-37 25 -20 25H17Z"/>${box(-20, -18, 46, 36, 8, "cv-cush")}<path class="cv-back" d="M-22 -20Q-34 -19 -35 -8V8Q-34 19 -22 20Q-16 17 -16 11V-11Q-16 -17 -22 -20Z"/></g>`,
     pane = (a, b) => { const p = (t, k) => `${(x - 158 + k + wide * 0.75 * Math.abs(t) ** 1.8).toFixed(0)} ${(m + t * (wide + k * 0.5)).toFixed(0)}`; return `<path class="cv-glass" d="M${p(a, 0)}L${p((a + b) / 2, 0)}L${p(b, 0)}L${p(b, 32)}L${p((a + b) / 2, 32)}L${p(a, 32)}Z"/>`; };
   return `${[[-1, -0.55], [-0.5, -0.04], [0.04, 0.5], [0.55, 1]].map(([a, b]) => pane(a, b)).join("")}${fill(x - 89, m - wide * 0.85, 26, wide * 1.7, 6, "#23272e", ' stroke="#0008"')}${[-0.62, -0.42, -0.09, 0.09, 0.42, 0.62].map((d) => dial(x - 76, m + d * wide * 1.15)).join("")}
-    ${box(x - 57, m - Math.min(17, gap - 27), 92, 2 * Math.min(17, gap - 27), 4, "cv-console")}${[-43, -31, -19, -7].map((d) => fill(x + d, m - Math.min(10, gap - 32), 5, 2 * Math.min(10, gap - 32), 1, "#aab2bd")).join("")}${seat(m - gap)}${seat(m + gap)}
+    ${box(x - 57, m - Math.min(17, gap - 27), 92, 2 * Math.min(17, gap - 27), 4, "cv-console")}${[-43, -31, -19, -7].map((d) => fill(x + d, m - Math.min(10, gap - 32), 5, 2 * Math.min(10, gap - 32), 1, "#aab2bd")).join("")}${seat(m - gap)}${seat(m + gap)}${twin ? [-64, 64].map((d) => `<g transform="translate(${Math.min(x + 92, L.cockpit[0] - 36) - x} 0)">${seat(m + d)}</g>`).join("") : ""}
     ${wall(door, m - half(door) + 18, m - 26)}${wall(door, m + 26, m + half(door) - 18)}`;
 }
 

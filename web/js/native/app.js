@@ -1,5 +1,6 @@
 // The app without a web page: what is on the screen is described here, and drawn by the app itself (native/). It calls what is in globalThis.app, and
 // then take() gives what has changed in each part of the window, and what the app is to do.
+import { tripFor } from "../trips.js";
 import "./host.js";
 import { Canvas, begin, buffer, end, lost, strings } from "./canvas.js";
 import { against, review } from "../review.js";
@@ -134,7 +135,7 @@ function ready() {
 }
 
 // ---------- the drawing ----------
-const who = (id) => id && (S.crew.find((c) => c.id == id) || S.turn?.staff.find((c) => c.id == id) || S.people.find((p) => p.id == id));
+const who = (id) => id && (S.crew.find((c) => c.id == id) || S.turn?.staff.find((c) => c.id == id) || S.people.find((p) => p.id == id) || S.pilots?.find((p) => p.id == id));
 const least = () => Math.max(0.12, Math.min(view$.clientWidth / (bounds().x1 - bounds().x0), view$.clientHeight / (tall() + 10)));
 function hold() {
   const c = view$;
@@ -209,7 +210,7 @@ function pickAt(px, py) {
     const hit = S.hold.items.filter((i) => ["in", "go"].includes(i.st) && Math.abs(i.x - x) < i.w / 2 + 3 && Math.abs(i.y - y) < i.h / 2 + 3).sort((a, b) => (b.to.k || 0) - (a.to.k || 0))[0];
     picked = !hit || hit.id == picked ? null : hit.id; return;
   }
-  for (const p of [...(S.turn?.staff || []), ...S.crew, ...S.people]) if (!p.hidden && Boolean(p.deck || above(p.x)) == (layer == "upper") && !["out", "gone"].includes(p.st)) { const q = Math.hypot(flat(p) - x, p.y - y); if (q < d) { d = q; best = p.id; } }
+  for (const p of [...(S.turn?.staff || []), ...S.crew, ...(S.pilots || []), ...S.people]) if (!p.hidden && Boolean(p.deck || above(p.x)) == (layer == "upper") && !["out", "gone"].includes(p.st)) { const q = Math.hypot(flat(p) - x, p.y - y); if (q < d) { d = q; best = p.id; } }
   picked = best == picked ? null : best;
   if (picked) { const own = view.own; setFollow(true); view.own = own; }
 }
@@ -255,7 +256,7 @@ function person() {
   if (x) { const o = x.who && who(x.who); return [["h", x.uld ? `Container ${x.code}` : x.what], ["m", `${x.uld ? `${x.n} ${x.cargo ? "pieces of cargo" : "bags"}, ` : x.cargo ? "Cargo, " : ""}${x.kg} kg`], ["b", whereIs(x)], ...(o ? [["m", `Belongs to ${o.name}, seat ${o.seat}`]] : [])]; }
   if (!p) return null;
   const thinks = mind(S, p), had = p.crew ? [] : p.have && !p.have.trash ? p.had.slice(0, -1) : p.had, out = [["h", p.name]];
-  out.push(["m", p.staff ? "Here for the turnaround" : p.crew ? p.role : `Seat ${p.seat}, ${ageWords(p)}, ${{ alone: "travelling alone", work: "on a work trip", family: "with family", couple: "with a partner", friends: p.tie != null ? "travelling" : "with friends" }[p.kind]}${p.tie != null ? ` ${tieOf(p).with_}` : ""}${p.lap ? `, with ${p.lap.name}, ${p.lap.months} months` : ""}${p.tight && !p.child ? ", with a connection to catch" : ""}`]);
+  out.push(["m", p.staff ? "Here for the turnaround" : p.crew ? p.role : `Seat ${p.seat}, ${ageWords(p)}, ${{ alone: "travelling alone", work: "on a work trip", family: "with family", couple: "with a partner", friends: p.tie != null ? "travelling" : "with friends" }[p.kind]}${p.tie != null ? ` ${tieOf(p).with_}` : ""}${p.lap ? `, with ${p.lap.name}, ${p.lap.months} months${p.lap.cot == "in" ? ", asleep in a cot" : ""}` : ""}${p.tight && !p.child ? ", with a connection to catch" : ""}`]);
   if (!p.staff) out.push(["p", about(S, p)]);
   out.push(["b", p.act]);
   if (p.st == "seat" && !p.crew && (p.rec || p.tray)) out.push(["m", [p.rec && "Seat reclined", p.tray && "Table down"].filter(Boolean).join(", ").replace(", T", ", t")]);
@@ -298,11 +299,13 @@ function report(q) {
 }
 
 // ---------- setting up ----------
+// (the day and the hour are X-Plane's, where it is there)
+function kindOf(f) { const mins = f.mins || (f.dep && f.arr ? flightTime(distance(f.dep, f.arr)) : 0); return { mins, ...(f.dep && f.arr ? tripFor({ dep: f.dep.icao, arr: f.arr.icao, ms: sim?.clock || Date.now(), lon: f.dep.lon || 0, mins }) : { trip: "", night: false }) }; }
 function start(f, asDemo = false, kept = null) {
   flight = f; demo = asDemo ? { min: 0, rate: 10, at: Date.now() } : null; strays = diverting = editing = looking = false; layer = "cabin";
   // (one that was kept by a version that called some places by another name)
   if (kept && !kept.diverted && !kept.cfg.meant) { kept.cfg.to = city(f.arr) || kept.cfg.to; kept.cfg.from = city(f.dep) || kept.cfg.from; }
-  S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && smokable(f.layout), number: f.number || "", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo });
+  S = kept || create({ real: true, layout: f.layout, pax: f.pax, quick: f.quick, both: f.both, service: f.service, smoking: Boolean(f.smoking) && smokable(f.layout), number: f.number || "", dep: f.dep?.icao || "", from: city(f.dep), to: city(f.arr), load: f.load, bags: f.bags ?? undefined, cargo: f.cargo, ...kindOf(f) });
   env = null; picked = null; last = now(); airports = []; view.x = 520;
   view.goal = null; view.k = Math.max(L_(S).aisles > 1 ? 0.35 : 0.55, view$.clientHeight / tall()); setFollow(true);
 }
@@ -384,7 +387,7 @@ function nextForm() {
 }
 function confirmNext() {
   keepForm(); flight = { ...form, mins: airTime() }; strays = false;
-  nextFlight(S, { real: true, meant: null, pax: form.pax, both: form.both, quick: form.quick, dep: form.dep?.icao || "", from: city(form.dep), to: city(form.arr), number: form.number, load: form.load, bags: form.bags ?? undefined, cargo: form.cargo });
+  nextFlight(S, { real: true, meant: null, pax: form.pax, both: form.both, quick: form.quick, dep: form.dep?.icao || "", from: city(form.dep), to: city(form.arr), number: form.number, load: form.load, bags: form.bags ?? undefined, cargo: form.cargo, ...kindOf(flight) });
   if (demo) demo = { ...demo, min: 0, at: S.now };
   editing = false; picked = null; airports = []; keep();
 }

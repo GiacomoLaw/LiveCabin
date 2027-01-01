@@ -4,6 +4,7 @@ import { L_, period } from "./cabin.js";
 import { kidMind, kidWords, likeOf } from "./children.js";
 import { thinks } from "./events.js";
 import { between, pick, rnd } from "./people.js";
+import { tripOf } from "./trips.js";
 
 // ---------- who they are ----------
 // [what they do, why they are flying, youngest, oldest]; {to} is where the flight goes
@@ -46,7 +47,7 @@ export const forward = (S, p) => ["first", "biz"].includes(classOf(S, p));
 const can = (p, list) => (p.nervous ? list.filter((x) => !/airline captain/i.test(x[1].length > 1 ? x[0] : x)) : list);
 // A story for everyone in a group, by where they sit. keep: their ages stay as they are, for a flight that is already on its way
 function stories(S, list, keep) {
-  const { kind } = list[0], F = FORWARD[classOf(S, list[0])] || {}, trips = TRIPS[kind] && (F[kind] || TRIPS[kind]), trip = trips && pick(S, trips), jobs = F.jobs || JOBS, front = forward(S, list[0]), old = (job, why) => { const t = period(S) && THENS[job]; return t ? [t[0], t[1] || why] : [job, why]; };
+  const { kind } = list[0], F = FORWARD[classOf(S, list[0])] || {}, own = tripOf(S).trips?.[kind], trips = TRIPS[kind] && ((forward(S, list[0]) ? F[kind] : own) || F[kind] || TRIPS[kind]), trip = trips && pick(S, trips), jobs = F.jobs || JOBS, front = forward(S, list[0]), old = (job, why) => { const t = period(S) && THENS[job]; return t ? [t[0], t[1] || why] : [job, why]; };
   for (const p of list) {
     if (p.child) { p.job = ""; p.trip = trip; continue; }
     if (trip) {
@@ -54,7 +55,7 @@ function stories(S, list, keep) {
       p.job = p.age > 67 ? "Retired " + old(pick(S, can(p, jobs)))[0].replace(/^./, (c) => c.toLowerCase()) : p.age < 22 && !front ? "Student" : old(pick(S, can(p, jobs)))[0]; p.trip = trip;
     } else {
       const all = can(p, F[kind == "work" ? "work" : "alone"] || (kind == "work" ? WORK : ALONE)), near = keep ? all.filter((w) => p.age >= w[2] && p.age <= w[3]) : all, who = pick(S, near.length ? near : all.filter((w) => !/^Retired/.test(w[0])));
-      [p.job, p.trip] = old(who[0], who[1]); if (!keep) p.age = Math.round(between(S, who[2], who[3]));
+      [p.job, p.trip] = old(who[0], who[1]); if (own && !forward(S, p)) p.trip = pick(S, own); if (!keep) p.age = Math.round(between(S, who[2], who[3]));
     }
   }
 }

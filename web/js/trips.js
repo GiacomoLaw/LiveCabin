@@ -1,0 +1,79 @@
+// What kind of flight it is, and with it who is on board: by where it goes, the day and the hour. Plain data: S.cfg.trip is its name and
+// S.cfg.night whether it flies through the night
+const set = (t) => new Set(t.split(" "));
+// where people go on holiday, where they go to ski, and where they go for work
+const SUN = set("LEPA LEIB LEMH LEAL LEMG LEGE LERS GCTS GCXO GCLP GCRR GCFV GCLA LPFR LPMA LICC LICJ LIEO LIEE LIEA LGIR LGSA LGKR LGKF LGRP LGKO LGSR LGMK LGZA LGSK LGPZ LGTS LTAI LTFE LTBS LCPH LCLK LMML LDDU LDSP LDZD LYTV HESH HEGN HEMA DTTJ DTNH DTMB GMAD GVAC GVBA GVNP MMUN MMPR MMSD MMSL MDPC MDPP MKJS MUVR TBPB TAPA TLPL TNCM TNCA TNCB TNCC TTCP MYNN MWCR MBPV KMCO KSFB KMIA KRSW KTPA KLAS PHNL PHOG PHKO PHLI NTAA NTTB NFFN NWWW NZQN YBCG YBCS YBHM FIMP FSIA FMEE VRMM VCBI WADD WARR VTSP VTSM VTSG WMKL RPVK RPVM VVPQ VVCR ROAH RJCC HTZA LFKJ LFKB LFKF LFKC");
+const SNOW = set("LFLB LFLP LFLS LFLJ LOWI LOWS LOWK LSGS LSZS LIMF LIMW LIPB ENSG KASE KEGE KJAC KHDN KSUN CYLW NZQN RJCC");
+const WORK = set("EGLL EGKK EGLC EGSS EGCC EGBB EGPH EGPF EGAA EIDW LFPG LFPO LFLL LFBO EHAM EBBR ELLX EDDF EDDM EDDL EDDH EDDB EDDK EDDS EDDV EDDN LSZH LSGG LSZB LOWW LIMC LIML LIRF LEMD LEBL LEBB LPPT LPPR EKCH ESSA ESGG ENGM ENZV ENBR EFHK EPWA LKPR LHBP KJFK KLGA KEWR KBOS KDCA KIAD KPHL KORD KMDW KDTW KMSP KATL KCLT KDFW KDAL KIAH KHOU KDEN KSFO KSJC KLAX KSEA CYYZ CYTZ CYUL CYOW CYYC CYVR RJTT RJAA RJOO RJBB RJFF VHHH RCTP RCSS RKSI RKSS WSSS WMKK ZBAA ZBAD ZSPD ZSSS ZGGG ZGSZ VIDP VABB VOBL OMDB OMAA OTHH OERK OEJN FAOR FALE FACT HKJK DNMM YSSY YMML YBBN YSCB YPPH YPAD SBGR SBSP SBRJ SCEL SAEZ SABE MMMX SKBO");
+
+// What makes each its own.
+//   size      how many of the groups are of one, of up to two, three and four
+//   family    how many of those of three or more are families, and work how many of those by themselves are there for work
+//   team      how many of the other groups are colleagues
+//   bag       how many have something for the bins, and checked how many for the hold
+//   babies    how many more of them than usual; likes: how much more or less people do of a thing
+//   trips     why they are on it, in Economy and Premium Economy
+export const TRIPS_ = {
+  business: {
+    says: "Mostly people travelling for work on this one", size: [0.76, 0.93, 0.96, 0.99], family: 0.3, work: 0.9, team: 0.75, bag: 0.93, checked: 0.24, babies: 0.3,
+    likes: { laptop: 1.7, papers: 1.8, phone: 1.5, film: 0.3, window: 0.5, talk: 0.7, sleep: 1.2 }, trips: {},
+  },
+  holiday: {
+    says: "A holiday flight, with plenty of families", size: [0.1, 0.43, 0.6, 0.89], family: 0.86, work: 0.07, bag: 0.62, checked: 0.93, babies: 1.8, odd: [0.05, ["Golf clubs", "Surfboard bag"]],
+    likes: { talk: 1.5, window: 1.5, laptop: 0.2, study: 0.4, plan: 1.8 },
+    trips: {
+      couple: ["off for a week in the sun", "on a first holiday together", "celebrating an anniversary", "going back to the same hotel for the ninth time", "away without the children for once"], family: ["off for a week by the sea", "on a first family holiday abroad", "going to a hotel with three pools", "meeting the grandparents there", "off for a fortnight in the sun"],
+      friends: ["on a birthday trip", "on a trip planned for two years", "sharing a villa for the week", "going to a wedding on a beach"], alone: ["off for a week in the sun", "visiting a friend who moved to {to}", "going to do nothing at all for a week", "going to a wedding on a beach"],
+    },
+  },
+  home: {
+    says: "Most of them are on the way home from a holiday", size: [0.1, 0.43, 0.6, 0.89], family: 0.86, work: 0.07, bag: 0.7, checked: 0.95, babies: 1.8, odd: [0.05, ["Golf clubs", "Surfboard bag"]],
+    likes: { talk: 0.9, pictures: 3, sleep: 1.3, laptop: 0.2, window: 0.8 },
+    trips: {
+      couple: ["going home after a week in the sun", "going home, a little sunburnt", "already looking at next year's", "going home after an anniversary trip"], family: ["going home after a week by the sea", "going home with sand in everything", "going home after a first holiday abroad", "going home after visiting the grandparents"],
+      friends: ["going home after a week in a villa", "going home after a wedding on a beach", "not talking about last night"], alone: ["going home after a week in the sun", "going home, a little sunburnt", "back at work tomorrow"],
+    },
+  },
+  ski: {
+    says: "A ski flight: the hold is full of skis", size: [0.12, 0.42, 0.57, 0.85], family: 0.55, work: 0.06, bag: 0.8, checked: 0.95, odd: [0.3, ["Pair of skis"]],
+    likes: { talk: 1.5, plan: 2, laptop: 0.2, window: 1.4 },
+    trips: {
+      couple: ["off for a week in the snow", "having skiing lessons for the first time", "going back to the same slopes as every year"], family: ["off for a week in the snow", "taking the children skiing for the first time", "going to the same chalet as every year"],
+      friends: ["sharing a chalet for the week", "on the yearly ski trip", "arguing over who is the fastest"], alone: ["off for a week in the snow", "going to work the season in a chalet", "meeting friends on the slopes"],
+    },
+  },
+  weekend: {
+    says: "A weekend flight: couples and friends with small bags", size: [0.16, 0.68, 0.78, 0.92], family: 0.3, work: 0.12, bag: 0.9, checked: 0.3,
+    likes: { talk: 1.6, plan: 2, laptop: 0.4, papers: 0.4, pictures: 1.3 },
+    trips: {
+      couple: ["on a weekend away", "celebrating an anniversary", "visiting friends who moved to {to}", "away without the children for once", "with a table booked for tonight"], family: ["visiting the grandparents for the weekend", "on a weekend away"],
+      friends: ["on a birthday weekend", "going to a football match", "on a hen weekend", "at a reunion this weekend", "off to a concert"], alone: ["visiting a sister for the weekend", "going to see an old friend", "off to a concert", "going home for the weekend"],
+    },
+  },
+  festive: {
+    says: "Nearly everybody is on the way home for Christmas", size: [0.34, 0.62, 0.77, 0.95], family: 0.85, work: 0.1, bag: 0.88, checked: 0.85, babies: 1.5,
+    likes: { talk: 1.5, phone: 1.2, laptop: 0.3 },
+    trips: { couple: ["spending Christmas with the family", "going home for Christmas", "meeting the parents, for Christmas"], family: ["taking the children to the grandparents for Christmas", "going home for Christmas", "carrying more presents than clothes"], friends: ["spending Christmas together in {to}", "going home for Christmas"], alone: ["going home for Christmas", "going home for Christmas, as a surprise", "carrying presents for eleven nieces and nephews"] },
+  },
+};
+const NONE = {};
+export const tripOf = (S) => TRIPS_[S.cfg?.trip] || NONE;
+// through the night people settle early, and do less of everything else
+const NIGHT = { sleep: 1.35, film: 0.75, talk: 0.7, laptop: 0.6, game: 0.7 };
+export const tripLikes = (S, k) => (tripOf(S).likes?.[k] ?? 1) * (S.cfg?.night ? NIGHT[k] ?? 1 : 1);
+// what is said of it in the log, or nothing of one like any other
+export const tripSays = (S) => [tripOf(S).says, S.cfg.night && "It flies through the night, so many have come to sleep"].filter(Boolean);
+
+// dep and arr are letters, ms the time by X-Plane's clock, lon where it leaves from, and mins how long it is in the air
+export function tripFor({ dep, arr, ms, lon = 0, mins = 0 }) {
+  const d = new Date(ms + lon * 24e4), hour = d.getUTCHours() + d.getUTCMinutes() / 60, day = d.getUTCDay(), m = d.getUTCMonth() + 1, n = d.getUTCDate(), holidays = (m == 12 && n > 19) || (m == 1 && n < 4) || m == 7 || m == 8 || (m == 4 && n < 18), snow = m < 4 || (m == 12 && n > 12);
+  const night = mins >= 300 && (hour >= 19 || hour < 3), out = (trip) => ({ trip, night, term: !holidays });
+  if (m == 12 && n > 19 && n < 25 && !SUN.has(arr) && !SNOW.has(arr)) return out("festive");
+  if (snow && SNOW.has(arr) && !SNOW.has(dep)) return out("ski");
+  if (SUN.has(arr) != SUN.has(dep)) return out(SUN.has(arr) ? "holiday" : "home");
+  if (SUN.has(arr)) return out("");
+  const off = (m == 12 && n > 24) || (m == 1 && n < 3);
+  if (WORK.has(dep) && WORK.has(arr) && day > 0 && day < 6 && !off && mins < 190 && ((hour >= 5 && hour < 10) || (hour >= 15.5 && hour < 21 && day < 5))) return out("business");
+  if (mins < 240 && ((day == 5 && hour >= 14) || (day == 6 && hour < 15))) return out("weekend");
+  return out("");
+}

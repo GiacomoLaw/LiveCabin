@@ -41,13 +41,17 @@ export function grow(p, seated, legs, table, top) {
   return g(legs) + table + g(top) + (hugs(p) ? RABBIT : "");
 }
 // one with no seat of their own: in the arms while small, and later sitting up on the lap
-export const lapLook = (p) => `lap ${p.lap.months < 9 ? 1 : 2} ${p.skin} ${p.hair} ${p.lap.months % 4} ${p.cry > 0 ? 1 : 0}`;
+export const lapLook = (p) => `lap ${p.lap.cot == "in" ? "-" : ""}${p.lap.months < 9 ? 1 : 2} ${p.skin} ${p.hair} ${p.lap.months % 4} ${p.cry > 0 ? 1 : 0}`;
 export function lapBaby(p) {
   const cloth = PASTEL[p.lap.months % 4], hair = /8b8782|d8d2c6/.test(p.hair) ? "#6e4a2c" : p.hair, mouth = p.cry > 0 ? '<ellipse cx="4.800" rx="1.500" ry="2.200" fill="#7c2f34"/>' : "";
   if (p.lap.months < 9) return `<g transform="translate(12 1) rotate(-78)"><path d="M-13 -5Q-15 -8 -7 -8.500L5 -7.500Q9 0 5 7.500L-7 8.500Q-15 8 -13 5Q-16 0 -13 -5Z" fill="${cloth}" stroke="#0005" stroke-width=".9"/><path d="M4 -7Q-5 -2 -10 6" stroke="#0002" stroke-width="1.500" fill="none"/><circle cx="8" r="6.300" fill="${p.skin}" stroke="#0004" stroke-width=".7"/><path d="M9.500 -5.900A6 6 0 0 1 9.500 5.900Q12 0 9.500 -5.900Z" fill="${hair}" opacity=".6"/>${p.cry > 0 ? '<circle cx="6" r="1.700" fill="#7c2f34"/>' : '<path class="cv-lids" d="M6 -3.400q-1.300 1.100 0 2.200M6 1.200q-1.300 1.100 0 2.200"/>'}</g>`;
   return `<g transform="translate(13 0)"><rect x="3" y="-7.500" width="12" height="6" rx="3" fill="${cloth}"/><rect x="3" y="1.500" width="12" height="6" rx="3" fill="${cloth}"/><circle cx="14" cy="-4.500" r="2.600" fill="${p.skin}"/><circle cx="14" cy="4.500" r="2.600" fill="${p.skin}"/><ellipse rx="7.500" ry="9.500" fill="${cloth}" stroke="#0004" stroke-width=".8"/><path d="M1 -8L8 -9M1 8L8 9" stroke="${cloth}" stroke-width="4.500" stroke-linecap="round"/><circle cx="9" cy="-9" r="2.200" fill="${p.skin}"/><circle cx="9" cy="9" r="2.200" fill="${p.skin}"/>
     <g transform="translate(-3 0)"><circle r="7.800" fill="${p.skin}" stroke="#0003" stroke-width=".7"/><path d="M1 -7.300A7.400 7.400 0 1 0 1 7.300Q-2 0 1 -7.300Z" fill="${hair}" opacity=".85"/>${mouth}</g></g>`;
 }
+
+// a cot on the wall, across the aircraft, with whoever is asleep in it or nobody
+export const COT = [-21, -41, 42, 82], cotLook = (p) => `cot ${p.lap.cot == "in" ? `${p.skin} ${p.hair} ${p.lap.months % 4}` : ""}`;
+export const cot = (p) => `<g transform="scale(.8 .94)"><rect x="-19" y="-38" width="38" height="78" rx="9" fill="#0004"/><rect x="-19" y="-39" width="36" height="76" rx="9" fill="#8d98a8" stroke="#39414e" stroke-width="1.6"/><rect x="-15" y="-35" width="28" height="68" rx="7" fill="#f4f1ea" stroke="#0003"/>${p.lap.cot == "in" ? `<rect x="-11" y="-32" width="20" height="17" rx="6" fill="#fff" stroke="#0002"/><circle cx="-1" cy="-21" r="7.400" fill="${p.skin}" stroke="#0004" stroke-width=".8"/><path d="M-7.800 -23A7.200 7.200 0 0 1 5.800 -23Q-1 -27 -7.800 -23Z" fill="${/8b8782|d8d2c6/.test(p.hair) ? "#6e4a2c" : p.hair}" opacity=".75"/><path class="cv-lids" d="M-4.500 -19q1.300 1.300 2.400 0M0 -19q1.300 1.300 2.400 0"/><path d="M-12 -12Q-1 -16 10 -12V26Q-1 31 -12 26Z" fill="${PASTEL[p.lap.months % 4]}" stroke="#0004" stroke-width=".9"/><path d="M-12 -8Q-1 -12 10 -8" stroke="#fff" stroke-opacity=".7" stroke-width="3" fill="none"/>` : `<path d="M-12 8Q-1 4 10 8V27Q-1 31 -12 27Z" fill="${PASTEL[p.lap.months % 4]}" stroke="#0003"/>`}</g>`;
 
 // and one who is carried, by whoever is walking: over the shoulder, holding on
 export const heldLook = (p) => `held ${topOf(p)} ${p.skin} ${p.hair} ${num(p) % 4} ${p.st == "led" ? 1 : 0}`;

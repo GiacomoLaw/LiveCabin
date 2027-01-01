@@ -14,9 +14,12 @@ import { ALCOHOL, dry, meatless, menuFrom, three } from "./menus.js";
 import { beginTurn, endTurn, turnDone, turnStep } from "./turnaround.js";
 import { armed, closeNow, disarm, DOORS, eventStep, goneAround, holdBack, mayStand, missingStep, tieOf, whoElse } from "./events.js";
 import { between, crewOf, passengers, pick, rnd } from "./people.js";
+import { cotFitted, cotStep, seatBabies } from "./cots.js";
+import { flightCrew, pilotStep } from "./pilots.js";
+import { tripLikes, tripSays } from "./trips.js";
 import { isRowdy, police, poured, tipple, told, unwell, upsets } from "./upsets.js";
 
-export const VERSION = 14;
+export const VERSION = 15;
 export const STAGES = {
   waiting: "Before boarding", boarding: "Boarding", ready: "Boarding complete", taxi: "Taxiing out", takeoff: "Taking off", climb: "Climbing",
   cruise: "Cruising", descent: "Descending", approach: "On approach", taxiin: "Taxiing in", parked: "Parked", leaving: "Disembarking", empty: "Everyone is off", turn: "Turnaround",
@@ -84,7 +87,8 @@ export function create(cfg, now = Date.now()) {
   S.people = passengers(S, L, S.cfg.pax);
   S.crew = crewOf(S, L);
   personality(S);
-  if (S.cfg.real) whoElse(S);
+  if (S.cfg.real) { whoElse(S); seatBabies(S); }
+  S.pilots = flightCrew(S);
   S.hold = load(S);
   S.crew.forEach((c, i) => { [c.x, c.y] = L.team[i].start; });
   // They are called by group, as at the gate: whoever needs more time, then each cabin from the front, then the rest from the back. Those who
@@ -94,6 +98,7 @@ export function create(cfg, now = Date.now()) {
   for (const p of S.people) p.wave = Math.floor(key.get(p.group));
   S.order = [...S.people].sort((a, b) => key.get(a.group) - key.get(b.group)).map((p) => p.id);
   if (S.cfg.real) { holdBack(S); if (S.crowd) say(S, `${S.crowd.n} of the passengers are ${tieOf({ tie: S.crowd.k }).what}`); }
+  for (const t of tripSays(S)) say(S, t);
   say(S, "The crew are on board, getting the cabin ready");
   return S;
 }
@@ -181,7 +186,7 @@ function sit(S, p) {
   Object.assign(p, { st: "seat", x: s.x, y: s.y, rot: s.rot ?? 180, side: s.side, path: [], left: 0, aside: 0, rec: false, tilt: 0, tray: false, rush: 0, deck: 0 });
 }
 // walks along the path; speed in cm a second. true once there
-function walk(p, dt, speed, clear = 1e9) {
+export function walk(p, dt, speed, clear = 1e9) {
   let go = speed * dt;
   while (p.path.length && go > 0) {
     const [x, y, other] = p.path[0], d = Math.hypot(x - p.x, y - p.y);
@@ -432,7 +437,7 @@ function choice(S, p, s, keys) {
   const ground = !UP.includes(S.stage), alone = p.kind == "alone" || p.kind == "work", long = S.total > 170, fed = budget(S) || !long || (s.cls == "eco" || s.cls == "plus" || !handed(S) ? S.done.some((k) => k == "meal") : fedByHand(S)), list = [];
   for (const [k, base, fits] of PASTIMES) {
     if (!keys.includes(k) || !may(S, p, k) || (fits && !fits(p, S)) || (p.child && !able(p, k))) continue;
-    let w = base * likes(p, k) * (BRIEF[k] ? 1 : taste(p, k));
+    let w = base * likes(p, k) * tripLikes(S, k) * (BRIEF[k] ? 1 : taste(p, k));
     if (k == "window") w *= s.window ? (S.low ? 5 : 1) * (S.dark ? 0.3 : 1) * (asleepNow(S) ? 0.04 : 1) : 0;
     // more at the start than once everything has been said
     if (k == "talk") w *= (p.friend ? 1.5 : alone ? 0.12 : 1.7) * (ground || S.t - S.airAt < 40 * MIN ? 1.5 : nightly(S) ? 0.35 : 0.8);
@@ -707,6 +712,7 @@ function ops(S, c, dt) {
     if (o.done == "came") S.people[+o.id.slice(1)].came = S.t;
     if (o.done == "call") answer(S, c, o.id);
     if (o.done == "cleared") { const p = S.people[+o.id.slice(1)]; if (p.have?.trash) p.have = null; }
+    if (o.done == "cot" || o.done == "cotaway") cotFitted(S, o.id, o.done == "cot");
     if (o.done == "dish") dish(S, o.id);
     if (o.done == "welcome") dish(S, o.id, "welcome");
     if (o.done == "bed") bedDone(S, o.id);
@@ -1023,7 +1029,7 @@ export function nudge(S, c) {
 function idling(S, env) {
   if (!S.free || S.secure) return;
   const L = L_(S);
-  if (S.rough) { for (const c of S.crew) if (!c.cart && c.job != "jump" && c.job != "bunk") toJump(S, c, "Belted in, it is too rough to stand"); return; }
+  if (S.rough) { for (const c of S.crew) if (!c.cart && c.job != "jump" && c.job != "bunk" && c.job != "deck") toJump(S, c, "Belted in, it is too rough to stand"); return; }
   for (const c of S.crew) {
     if (c.job == "jump") { task(c, "", []); continue; }
     if (!free(c) || c.job == "service") { if (!c.ops.length && !c.cart && c.job == "service" && !S.svc) c.job = ""; else continue; }
@@ -1342,6 +1348,7 @@ function tick(S, dt, env) {
   if (slow && !["parked", "leaving", "empty", "turn"].includes(S.stage)) for (const p of S.people) if (seated(p)) sitting(S, p, slow, env);
   walkers(S, dt);
   for (const c of S.crew) ops(S, c, dt);
+  pilotStep(S, dt); if (slow) cotStep(S, slow);
   if (slow) diaries(S);
   // the cabin lights: down for takeoff and landing in the dark, and low through the night
   // (looked at with the night, which has the last word)

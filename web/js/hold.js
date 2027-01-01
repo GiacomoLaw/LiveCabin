@@ -3,6 +3,7 @@
 import { L_ } from "./cabin.js";
 import { LAYOUTS } from "./layout.js";
 import { between, pick, rnd } from "./people.js";
+import { tripOf } from "./trips.js";
 
 export const TOP = 58, BOTTOM = 312; // the sides of the hold, in the cabin's own centimetres
 export const LOADS = { loose: "Loose bags, by belt loader", uld: "Containers (LD3-45), by high loader" };
@@ -40,12 +41,12 @@ function slots(c, wide, deep, high, [TOP, BOTTOM]) {
 }
 
 export function load(S) {
-  const cfg = S.cfg, big = jumbo(S), at = sides(S), comp = (id) => compsOf(S).find((c) => c.id == id), items = [], uld = big || (cfg.load == "uld" && Boolean(L_(S).kin)), can = canOf(S), add = (x) => items.push({ id: "h" + items.length, st: "wait", path: [], ...x });
+  const T = tripOf(S), cfg = S.cfg, big = jumbo(S), at = sides(S), comp = (id) => compsOf(S).find((c) => c.id == id), items = [], uld = big || (cfg.load == "uld" && Boolean(L_(S).kin)), can = canOf(S), add = (x) => items.push({ id: "h" + items.length, st: "wait", path: [], ...x });
   // most grown-ups check a bag in, and some of them something odder
-  const adults = S.people.filter((p) => !p.child), want = cfg.bags ?? Math.round(adults.length * 0.72), order = adults.map((p) => [rnd(S), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), bags = [];
+  const adults = S.people.filter((p) => !p.child), want = cfg.bags ?? Math.round(adults.length * (T.checked ?? 0.72)), order = adults.map((p) => [rnd(S), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), bags = [];
   for (let i = 0; i < want && adults.length; i++) {
-    const p = order[i % order.length], odd = i < order.length && rnd(S) < 0.035;
-    bags.push({ what: odd ? pick(S, ["Golf clubs", "Guitar case", "Pair of skis", "Surfboard bag"]) : pick(S, ["Suitcase", "Suitcase", "Suitcase", "Holdall", "Rucksack"]), odd, kg: Math.round(between(S, 9, 23)), who: p.id, colour: pick(S, COLOURS), w: 56, h: 38 });
+    const p = order[i % order.length], odd = i < order.length && rnd(S) < (T.odd?.[0] ?? 0.035);
+    bags.push({ what: odd ? pick(S, T.odd?.[1] || ["Golf clubs", "Guitar case", "Pair of skis", "Surfboard bag"]) : pick(S, ["Suitcase", "Suitcase", "Suitcase", "Holdall", "Rucksack"]), odd, kg: Math.round(between(S, 9, 23)), who: p.id, colour: pick(S, COLOURS), w: 56, h: 38 });
   }
   const last = S.people.filter((p) => (p.child && p.age < 4) || p.lap).map((p) => ({ what: "Pushchair", odd: true, kg: Math.round(between(S, 6, 11)), who: p.id, colour: "#56606e", w: 58, h: 36 }));
   if (S.people.length > 40 && rnd(S) < 0.3) { const p = pick(S, adults); last.push({ what: pick(S, ["Dog in a travel crate", "Cat in a carrier"]), pet: true, odd: true, kg: Math.round(between(S, 8, 32)), who: p.id, colour: "#b9bec6", w: 58, h: 42 }); }

@@ -1,7 +1,7 @@
 // The drawing: the still parts (web/js/scene.js) and each person and thing (web/js/art.js) are SVG in PilotCentre's style, made into
 // pictures once and kept, so that a full aircraft costs little to draw beside the simulator.
 import { ABOVE, above } from "./layout.js";
-import { babySeat, grow, heldChild, heldLook, lapBaby, lapLook, lookOf, stage, topOf } from "./children.js";
+import { COT, cot, cotLook, babySeat, grow, heldChild, heldLook, lapBaby, lapLook, lookOf, stage, topOf } from "./children.js";
 import { FIGURES } from "./art.js";
 import { L_, period } from "./cabin.js";
 import { compsOf, DOLLY, sides } from "./hold.js";
@@ -116,7 +116,7 @@ const PLATE = (y, f) => `<circle cx="29" cy="${y}" r="7.200" class="cv-plate"/>$
 const working = (p) => (!p.crew || p.cart || p.path?.length || p.item != "galley" ? "" : /oven/.test(p.act) ? "oven" : /oading the trolley|trolley ready/.test(p.act) ? "trolley" : /^(Filling the jugs|Pouring|Getting the glasses)/.test(p.act) ? "glasses" : "");
 function pose(p) {
   if (p.crew) {
-    if (p.pilot) return ["seat", "controls"];
+    if (p.pilot) return p.item != "sit" ? ["stand", p.path.length ? "walk" : "stand"] : ["seat", p.place === 2 || p.place === 3 ? "belted" : "controls"];
     if (p.item == "sit") return ["seat", p.act.includes("tea") ? "sip" : "belted"];
     if (p.item == "clean") return ["stand", "wipedown"];
     if (p.item == "vacuum") return ["stand", "hoover"];
@@ -208,7 +208,7 @@ function person(c, p, t, px, close, { img, at } = inView(p, t, px, close), rot =
   else { c.fillStyle = p.top; c.beginPath(); c.ellipse(-8, 0, 12, 21, 0, 0, TAU); c.fill(); c.fillStyle = p.hair; c.beginPath(); c.arc(-6, 0, 10, 0, TAU); c.fill(); }
   const held = p.st && p.st != "seat" && !p.crew && p.arms_;
   if (held && close) { const img = picture(`${heldLook(held)}|${px}`, () => heldChild(held), PLACE, px); if (img) put(c, img, PLACE); }
-  if (p.lap && close) { const img = picture(`${lapLook(p)}|${px}`, () => lapBaby(p), PLACE, px); if (img) put(c, img, PLACE); }
+  if (p.lap && p.lap.cot != "in" && close) { const img = picture(`${lapLook(p)}|${px}`, () => lapBaby(p), PLACE, px); if (img) put(c, img, PLACE); }
   c.restore();
 }
 // the wheelchair somebody is brought on board or fetched in
@@ -390,9 +390,9 @@ function seats(still, S, L, t, seen, calm, hold = false) {
     if (was && was.p == p && !(was.f.img && !was.f.img.width) && (few <= 0 || !seen(p.x))) continue;
     const f = (seen(p.x) ? inView : face)(p, t, px, close), o = L.byId[p.seat]; if (!f.img) continue; // (out of view, and not made yet: the next time)
     const tilt = p.tilt > 0 && !o.suite && !backOf(o) ? 0 : p.tilt || 0;
-    if (was && was.f.img == f.img && was.tilt == tilt && was.p == p && was.flat == flat(p)) continue;
+    if (was && was.f.img == f.img && was.tilt == tilt && was.p == p && was.flat == flat(p) && was.lap == (p.lap && lapLook(p))) continue;
     if (was) few--;
-    const now = { p, f, tilt, flat: flat(p), x: p.x, y: p.y };
+    const now = { p, f, tilt, flat: flat(p), lap: p.lap && lapLook(p), x: p.x, y: p.y };
     men.set(p.id, now); again.push(now);
   }
   if (!again.length) return;
@@ -481,7 +481,8 @@ function signs(c, p, t, night) {
 function upstairs(c, S, L, { t, px, close, picked, lod }) {
   const up = [...S.people, ...S.crew].filter((p) => (p.deck || above(p.x)) && !p.hidden && !["out", "gone"].includes(p.st)), near = who(S, picked), at = (p, f) => { if (!above(p.x)) return f(); c.save(); c.translate(-ABOVE, 0); f(); c.restore(); };
   if (lod) { for (const p of up) { c.fillStyle = p.crew ? "#e2574c" : "#ece7dc"; c.beginPath(); c.arc(above(p.x) ? p.x - ABOVE : p.x, p.y, 20, 0, TAU); c.fill(); } return; }
-  for (const [i, [x, y, rot]] of [[514, 243, 180], [514, 367, 180], [640, 210, 270]].entries()) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot, x, y, path: [], top: "#e9ecf2", hair: ["#3a2a20", "#4a3324", "#8b8782"][i], skin: ["#e2b48f", "#c98f66", "#e2b48f"][i] }, t, px, close);
+  for (const p of pilotsOf(S, L, 1)) { if (near == p) chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
+  if (!S.pilots) for (const [i, [x, y, rot]] of [[514, 243, 180], [514, 367, 180], [640, 210, 270]].entries()) person(c, { crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot, x, y, path: [], top: "#e9ecf2", hair: ["#3a2a20", "#4a3324", "#8b8782"][i], skin: ["#e2b48f", "#c98f66", "#e2b48f"][i] }, t, px, close);
   if (near && up.includes(near)) at(near, () => chosen(c, near.x, near.y, t));
   for (const l of L.lavs) if (above(l.x)) at(l, () => { if (within(S, S.lavs[l.id])) inUse(c, l); c.fillStyle = S.lavs[l.id] ? "#d9574c" : "#aab2bd"; c.fillRect(...l.gap); c.fillStyle = S.lavs[l.id] ? "#ff7a7a" : "#3ecf6e"; c.beginPath(); c.arc(...l.mark, 4, 0, TAU); c.fill(); });
   for (const k of S.carts) if (above(k.x) && k.x != k.home) at(k, () => pushed(c, L, k, px));
@@ -498,7 +499,9 @@ function upstairs(c, S, L, { t, px, close, picked, lod }) {
 }
 // Everything that draw puts over the still picture, in a line of text: as long as that stays the same, so does the picture. Whatever goes on
 // moving by itself is in it by the clock, twenty times a second
-const pilotsOf = (L) => (L.flying ||= (L.pilots || []).map(([x, y], i) => ({ crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot: 180, x, y, path: [], top: "#e9ecf2", hair: i ? "#4a3324" : "#3a2a20", skin: i ? "#c98f66" : "#e2b48f" })));
+const pilotsOf = (S, L, up = 0) => (S.pilots ? S.pilots.filter((p) => !p.hidden && Boolean(p.deck) == Boolean(up)) : up ? [] : plainPilots(L));
+// (of a flight from before they were anybody)
+const plainPilots = (L) => (L.flying ||= (L.pilots || []).map(([x, y], i) => ({ crew: true, pilot: true, id: "pi" + i, item: "sit", act: "", rot: 180, x, y, path: [], top: "#e9ecf2", hair: i ? "#4a3324" : "#3a2a20", skin: i ? "#c98f66" : "#e2b48f" })));
 const names = new WeakMap(); let named = 0;
 const nameOf = (img) => { if (!img) return 0; let n = names.get(img); if (!n) names.set(img, (n = ++named)); return n; };
 function looks(S, L, still, t, px, close, seen, s, picked) {
@@ -517,7 +520,8 @@ function looks(S, L, still, t, px, close, seen, s, picked) {
     else if (t - facing(p, t).since <= SETTLE || !still.men.has(p.id)) one(p);
     else if (S.dim > 0.015 && GLOWS[p.k]) out.push(p.id, p.k);
   }
-  for (const p of pilotsOf(L)) if (seen(p.x)) one(p);
+  for (const p of pilotsOf(S, L)) if (seen(p.x)) one(p);
+  for (const p of S.people) if (COTS[p.lap?.cot] && seen(p.lap.at[0])) out.push(p.id, p.lap.cot);
   for (const p of S.crew) if (seen(p.x) && !p.deck && !p.hidden) one(p);
   if (S.turn) { if (S.turn.truck) out.push(S.turn.truck.door, at(S.turn.truck.y)); for (const p of S.turn.staff) if (seen(p.x)) one(p); }
   if (runs || picked) out.push(Math.floor(t / 50));
@@ -695,15 +699,16 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   if (close) worktops(c, S, L, px, seen);
   // (a crew seat is folded up until somebody sits on it)
   for (const p of S.crew) if (p.item == "sit" && !p.path.length && !p.deck && !p.hidden && seen(p.x)) { const j = L.jumps[p.id]; if (j && Math.abs(j.x - p.x) + Math.abs(j.y - p.y) < 8) turned(c, j, picture(`crew seat|${px}`, () => crewPan, [-18, -20, 34, 40], px), [-18, -20, 34, 40]); }
-  for (const p of pilotsOf(L)) if (seen(p.x)) person(c, p, t, px, close);
+  for (const p of pilotsOf(S, L)) if (seen(p.x)) { if (near == p) chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   if (near && !near.deck && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
   for (const k of S.carts) if (seen(k.x) && k.x != k.home) pushed(c, L, k, px);
-  if (near && !near.deck && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
+  if (near && !near.pilot && !near.deck && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
   // (and whoever is just sitting down, until they are settled and in the still picture)
   for (const p of people) if (p.st == "seat" && (t - facing(p, t).since <= SETTLE || !still.men.has(p.id))) person(c, p, t, px, close);
   // (who is in whose arms)
   for (const p of S.people) if (p.st == "led" && p.arms) armful(S.people[+p.carer.slice(1)], p);
   for (const p of people) if (p.st != "seat") { luggage(c, p, px); wheels(c, p, t, px); person(c, p, t, px, close); }
+  for (const p of S.people) if (COTS[p.lap?.cot] && seen(p.lap.at[0])) { const img = picture(`${cotLook(p)}|${px}`, () => cot(p), COT, px); if (img) { c.save(); c.translate(...p.lap.at); put(c, img, COT); c.restore(); } }
   for (const p of S.crew) if (seen(p.x) && !p.deck && !p.hidden) { if (near == p && p.st == "seat") chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   if (S.turn) helpers(c, S, t, px, close, seen);
   if (L.smoking) smoke(c, S, L, people, t, seen);
@@ -738,10 +743,11 @@ function pictures(c, S, L, t, seen) {
     c.restore();
   }
 }
-const within = (S, id) => Boolean(id && S.people[+id.slice(1)]?.hidden);
+const within = (S, id) => Boolean(id && (S.people[+id.slice(1)] || S.pilots?.find((p) => p.id == id))?.hidden);
+const COTS = { up: 1, in: 1 };
 function inUse(c, l) {
   c.fillStyle = "rgba(22,28,40,.6)"; rr(c, l.x + 3, l.y + 3, l.w - 6, l.h - 6, 3); c.fill();
   const x = l.x + l.w / 2, y = l.y + l.h / 2; c.fillStyle = "#d9574c"; c.beginPath(); c.arc(x, y, 15, 0, TAU); c.fill();
   c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y - 5, 3.6, 0, TAU); c.fill(); rr(c, x - 5, y - 0.5, 10, 9, 3.5); c.fill();
 }
-const who = (S, id) => id && (S.crew.find((p) => p.id == id) || S.people.find((p) => p.id == id));
+const who = (S, id) => id && (S.crew.find((p) => p.id == id) || S.people.find((p) => p.id == id) || S.pilots?.find((p) => p.id == id));

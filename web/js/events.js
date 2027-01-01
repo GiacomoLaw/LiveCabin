@@ -3,6 +3,7 @@
 import { READY, aboard, cheer, free, go, L_, nudge, pa, say, sweepOps, task, unsecure, wait } from "./cabin.js";
 import { offload } from "./hold.js";
 import { between, pick, rnd } from "./people.js";
+import { tripOf } from "./trips.js";
 
 const MIN = 60, UP = ["climb", "cruise", "descent", "approach"], GROUND = ["boarding", "ready", "taxi", "taxiin", "parked"];
 const first = (p) => p.name.split(" ")[0], awake = (p) => p.st == "seat" && p.k != "sleep" && !(p.scared > 0) && !(p.cry > 0);
@@ -26,7 +27,7 @@ export function whoElse(S) {
   // about one in 130 needs a wheelchair, most of them older
   for (const p of S.people) if (plain(p) && chance(p.age > 74 ? 0.07 : p.age > 62 ? 0.022 : 0.0018) && !L.byId[p.seat].exit) { p.wheel = true; p.nervous = false; }
   // babies who have no seat of their own
-  for (const p of S.people) if (plain(p) && p.age > 22 && p.age < 45 && ["family", "couple"].includes(p.kind) && !L.byId[p.seat].exit && !mates(p).some((q) => q.lap || q.wheel) && chance(0.03)) p.lap = { name: pick(R, ["Ivy", "Otis", "Maya", "Rory", "Elsie", "Kit", "Nia", "Max"]), months: Math.floor(between(R, 3, 22)) };
+  for (const p of S.people) if (plain(p) && p.age > 22 && p.age < 45 && ["family", "couple"].includes(p.kind) && !L.byId[p.seat].exit && !mates(p).some((q) => q.lap || q.wheel) && chance(0.03 * (tripOf(S).babies ?? 1))) p.lap = { name: pick(R, ["Ivy", "Otis", "Maya", "Rory", "Elsie", "Kit", "Nia", "Max"]), months: Math.floor(between(R, 3, 22)) };
   // now and then a crowd of people who are travelling together
   if (few >= 70 && chance(0.4)) {
     const k = Math.floor(rnd(R) * TIES.length), T = TIES[k], n = Math.round(between(R, ...T.n)), list = S.people.filter((p) => plain(p) && L.byId[p.seat].cls == "eco" && ["alone", "friends", "work"].includes(p.kind)).sort((a, b) => L.byId[a.seat].x - L.byId[b.seat].x), from = Math.floor(rnd(R) * Math.max(1, list.length - n));
@@ -284,6 +285,7 @@ export function thinks(S, p) {
   if (S.out && S.warm < 16.5) return "Wishes they had kept their coat on.";
   if (p.late && ["boarding", "ready", "taxi"].includes(S.stage)) return "Still getting their breath back.";
   if (p.lap && p.cry > 0) return `Is trying everything to settle ${p.lap.name}.`;
+  if (p.lap?.cot == "in") return `Has both hands free, for once, while ${p.lap.name} sleeps.`;
   return "";
 }
 
@@ -299,6 +301,6 @@ export function eventStep(S, dt, env) {
   if (S.stage == "parked") landedElsewhere(S);
   // those who are together keep each other busy, and a baby on a lap cries now and then
   if (S.crowd && awakeStage(S) && rnd(S) < dt / 150) { const list = S.people.filter((p) => p.tie != null && awake(p) && !p.have), p = list.length && pick(S, list); if (p) doing(p, pick(S, TIES[p.tie].acts), between(S, 90, 300), "talk"); }
-  if (UP.includes(S.stage)) for (const p of S.people) if (p.lap && p.st == "seat" && !(p.cry > 0) && !(p.scared > 0) && rnd(S) < (dt / 3600) * (S.stage == "cruise" ? 0.3 : 1.8)) { p.cry = between(S, 1.5, 6) * MIN; p.on = null; p.k = "rest"; p.act = `Rocking ${p.lap.name}, who is crying`; }
+  if (UP.includes(S.stage)) for (const p of S.people) if (p.lap && p.st == "seat" && !(p.cry > 0) && !(p.scared > 0) && rnd(S) < (dt / 3600) * (S.stage == "cruise" ? (p.lap.cot == "in" ? 0.2 : 0.3) : 1.8)) { p.cry = between(S, 1.5, 6) * MIN; p.on = null; p.k = "rest"; p.act = `Rocking ${p.lap.name}, who is crying`; }
 }
 const awakeStage = (S) => ["boarding", "ready", "taxi", "climb", "cruise", "descent"].includes(S.stage);
