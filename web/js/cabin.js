@@ -1108,6 +1108,8 @@ function securing(S, dt) {
     for (const p of S.people) { if (seated(p)) putAway(S, p); else Object.assign(p, { have: null, tray: false, rec: false }); }
     say(S, `Cabin secure for ${inAir ? "landing" : "takeoff"}`, "mark");
     say(S, `${S.crew[0].name.split(" ")[0]} calls the flight deck to say so`);
+    // for landing that can be a good while before it: they go back to their doors, look everything over, and sit down there
+    if (inAir) S.crew.forEach((c, i) => { const j = L_(S).jumps[c.id]; task(c, "secure", [{ ...go(j.x, j.y, 75), act: "Walking back through the cabin" }, wait(between(S, 25, 70), ["Checking that every latch in the galley is shut", "Looking over the door and its slide", "Stowing the last of the galley"][i % 3], "galley", j.rot), wait(1e9, "On the crew seat, ready for landing", "sit", j.rot)]); });
   }
   // for takeoff they sit down at once; for landing when told, or about eight minutes before it
   if (S.secured && !S.sat && (S.called || (inAir ? S.toGo < 8 : S.t - S.secured > 60))) sitCrew(S);

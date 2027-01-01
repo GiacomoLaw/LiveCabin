@@ -10,6 +10,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using LiveCabin.Core;
 
@@ -66,6 +67,10 @@ namespace LiveCabin
             bool off = Array.IndexOf(args, "--uninstall") >= 0;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (_, e) => Wrong(e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => Wrong(e.ExceptionObject as Exception);
+            TaskScheduler.UnobservedTaskException += (_, e) => e.SetObserved();
             if (off) { Installed.Uninstall(); return; }
             // opened from wherever it was downloaded to. One that has just updated itself goes straight on with the flight
             if (from < 0 && Array.IndexOf(args, "--portable") < 0 && Installed.Ask)
@@ -104,6 +109,14 @@ namespace LiveCabin
             }
         }
 
+        // What went wrong, and when, in a file of its own, so that it can be found out
+        static int told;
+        public static void Wrong(Exception e)
+        {
+            if (e == null || ++told > 200) return;
+            try { var f = Path.Combine(Folder, "errors.txt"); Directory.CreateDirectory(Folder); if (File.Exists(f) && new FileInfo(f).Length > 300000) File.Delete(f); File.AppendAllText(f, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {Updater.Current} {Environment.OSVersion.Version}\r\n{e}\r\n\r\n"); } catch (Exception) { }
+        }
+
         public static Stream Open(string name) => Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
         // one of the files inside this one
         public static string Text(string name) { using (var s = new StreamReader(Open(name))) return s.ReadToEnd(); }
@@ -122,28 +135,8 @@ namespace LiveCabin
             return path;
         }
 
-        // The settings and the last flights, which versions before 2 kept in the browser's own storage. That is a list of changes, with the newest last: what is
-        // wanted is the last of them, either a byte or two to a letter
-        public static string OldSettings()
-        {
-            try
-            {
-                var dir = Path.Combine(Folder, "WebView2", "EBWebView", "Default", "Local Storage", "leveldb"); string best = null;
-                foreach (var f in new DirectoryInfo(dir).GetFiles().Where(f => f.Extension == ".log" || f.Extension == ".ldb").OrderBy(f => f.LastWriteTimeUtc))
-                {
-                    byte[] b; using (var s = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { b = new byte[s.Length]; s.Read(b, 0, b.Length); }
-                    var all = Encoding.GetEncoding(28591).GetString(b);
-                    for (int i = all.IndexOf("livecabin-prefs", StringComparison.Ordinal); i >= 0; i = all.IndexOf("livecabin-prefs", i + 1, StringComparison.Ordinal))
-                    {
-                        int p = i + 15, size = 0, shift = 0; while (p < b.Length && shift < 28) { size |= (b[p] & 127) << shift; shift += 7; if (b[p++] < 128) break; }
-                        if (size < 3 || p + size > b.Length || b[p] > 1) continue; var text = b[p] == 1 ? all.Substring(p + 1, size - 1) : Encoding.Unicode.GetString(b, p + 1, size - 1);
-                        if (text[0] == '{') try { Json.Parse(text); best = text; } catch (Exception) { }
-                    }
-                }
-                return best;
-            }
-            catch (Exception) { return null; }
-        }
+        // The settings and the last flights, which versions before 2 kept in the browser's own storage (see OldStore)
+        public static string OldSettings() => OldStore.Find(Path.Combine(Folder, "WebView2", "EBWebView", "Default", "Local Storage", "leveldb"), "_http://127.0.0.1:48320\0\u0001livecabin-prefs");
 
         // what versions before 2 needed, and is no longer of use: the browser's own folder above all, which is a large one
         // (not in the first week, in case somebody goes back)

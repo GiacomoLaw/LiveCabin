@@ -1,50 +1,83 @@
-# Tests everything, builds LiveCabin.exe on Windows, and opens it there beside a stand-in for X-Plane.
-# The .exe is under Artifacts on the run's page.
+# Tests everything, builds LiveCabin.exe on Windows, and opens it there beside a stand-in for X-Plane. By itself it publishes nothing:
+# the .exe is under Artifacts on the run's page. The Release workflow does all of this first too.
 name: Build
-# Started by hand (Actions, Build, Run workflow) while GitHub's builds are held up by billing; add "push:" below to have it run on each push.
 on:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
+  # the flights, shared out, as they are most of the work
+  cabin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix: { part: [0, 1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: node --test tests/web/cabin.test.mjs
+        env: { PART: "${{ matrix.part }}/4" }
   windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 8.0.x }
       - name: Put together what goes inside it
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm could not get what is needed" }
           node tools/prepare.mjs
-      - name: Test the cabin
-        run: node --test tests/web/cabin.test.mjs tests/web/native.test.mjs
-      - name: Test the app
-        run: dotnet test tests/Core.Tests
       - name: Build
-        run: dotnet build src/App -c Release -o out
-      - name: Open it, the .exe by itself as it is given out
-        shell: pwsh
         run: |
+          dotnet build src/App -c Release -o out
+          if ($LASTEXITCODE -ne 0) { throw "It did not build" }
           mkdir give, shot | Out-Null
           Copy-Item out/LiveCabin.exe give/
-          Start-Process node -ArgumentList "tools/fake-xplane.mjs" -WindowStyle Hidden
-          Start-Sleep 2
-          $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable" -PassThru
-          Start-Sleep 25
+      - name: Open it, the .exe by itself as it is given out, and give it a hard time
+        run: |
+          node tools/make-flight.mjs rp747
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
-          $i.Save("$pwd/shot/window.png")
+          Add-Type 'using System; using System.Runtime.InteropServices; public static class W {
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr w, int x, int y, int wide, int high, bool paint); [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr w, uint m, IntPtr a, IntPtr b); }'
+          function Shot($name) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd/shot/$name.png") }
+          $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable" -PassThru
+          $other = Start-Process notepad -PassThru
+          Start-Sleep 15
           if ($app.HasExited) { throw "It closed by itself, with code $($app.ExitCode)" }
-          if (-not (Get-Process -Id $app.Id).MainWindowHandle) { throw "It has no window" }
-          Stop-Process $app
-      - uses: actions/upload-artifact@v4
+          $w = (Get-Process -Id $app.Id).MainWindowHandle; if (-not $w -or $w -eq 0) { throw "It has no window" }
+          $o = (Get-Process -Name notepad | Where-Object MainWindowHandle | Select-Object -First 1).MainWindowHandle
+          Shot before
+          # from one window to the other, as quickly as can be, as well as smaller, larger, away and back
+          for ($n = 0; $n -lt 400 -and -not $app.HasExited; $n++) {
+            [W]::SetForegroundWindow($(if ($n % 2) { $w } else { $o })) | Out-Null
+            [W]::SendMessage($w, 6, [IntPtr]($n % 2), [IntPtr]::Zero) | Out-Null
+            if ($n % 7 -eq 0) { [W]::MoveWindow($w, 20, 20, 700 + ($n * 37) % 500, 420 + ($n * 23) % 300, $true) | Out-Null }
+            if ($n % 40 -eq 0) { [W]::ShowWindow($w, 6) | Out-Null }; if ($n % 40 -eq 3) { [W]::ShowWindow($w, 9) | Out-Null }
+            Start-Sleep -Milliseconds 40
+          }
+          [W]::ShowWindow($w, 9) | Out-Null; Start-Sleep 4; Shot after
+          if ($app.HasExited) { throw "It closed by itself after $n, with code $($app.ExitCode)" }
+          if (-not (Get-Process -Id $app.Id).Responding) { throw "It no longer answers" }
+          $wrong = "$env:LOCALAPPDATA/Live Cabin/errors.txt"; if (Test-Path $wrong) { Get-Content $wrong; throw "Something went wrong in it" }
+          "Memory: {0:n0} MB" -f ((Get-Process -Id $app.Id).PrivateMemorySize64 / 1MB)
+          Stop-Process $app, $other
+      - name: Test the app
+        run: |
+          node --test tests/web/native.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "The app's own tests did not pass" }
+          dotnet test tests/Core.Tests
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: window, path: shot, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: LiveCabin, path: give }

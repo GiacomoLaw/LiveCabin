@@ -9,7 +9,7 @@ import { ABOVE, above, choices, layout, LAYOUTS, smokable } from "../layout.js";
 import { about, mind } from "../personality.js";
 import { stageName, waveName, overtake, AIRLINES, action, calls, callText, create, L_, nextFlight, press, resume, step, summary, switchBelts, say } from "../cabin.js";
 import { HIM } from "../airlines.js";
-import { compare, demoAt, distance, flightTime, fromSim } from "../feed.js";
+import { demoAt, distance, flightTime, fromSim } from "../feed.js";
 import { catered, trolleysOf, turnBusy } from "../turnaround.js";
 import { again, draw, forget, memory } from "../draw.js";
 import { compsOf, LOADS, weights, whereIs } from "../hold.js";
@@ -108,33 +108,12 @@ function keep(update = false) { renewing ||= update; keptAt = Date.now(); if (S 
 
 // Drawn as smoothly as the screen while this is in front, and about 15 times a second behind X-Plane (or 30, with Smooth on). A frame that would look
 // the same is not drawn again (draw.js)
-let touched = -1e9, still = false, front = true, idle = 0, stripAt = -1e9, stripNew = false;
+let touched = -1e9, front = true, idle = 0, stripAt = -1e9, stripNew = false;
 const now = () => performance.now(), behind = () => !front && now() - touched > 1500;
 function pause() {
   if (now() - touched < 1500) return 15;
   const least = !behind() ? 15 : prefs.smooth ? 32 : 65;
   return Math.max(idle > 3 ? (behind() ? 130 : 50) : least, 15);
-}
-
-// ---------- what it costs X-Plane ----------
-// X-Plane's own frame time with the app at work, and with it wholly at rest: nothing drawn and nothing asked for but that. In turns, so that
-// what changes outside meanwhile weighs on both alike
-let testing = null;
-async function measure() {
-  const mine = (testing = {}), work = [], rest = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), tellThem = (title) => { if (S) say(S, title, "mark"); };
-  tellThem("Checking X-Plane's frame rate for about two minutes. Click on X-Plane now, and leave the view as it is"); await wait(8000);
-  try {
-    for (let i = 0; i < 12 && testing == mine; i++) {
-      // (work, rest, rest, work…)
-      const quiet = [1, 2].includes(i % 4), list = []; still = quiet;
-      for (let k = 0; k < 16 && testing == mine; k++) { const v = JSON.parse((await ask("frame", quiet ? "quiet" : "")) || "{}"); if (k > 4 && v.ms) list.push(v.ms); await wait(500); }
-      if (list.length) (quiet ? rest : work).push(list);
-    }
-  } finally { still = false; }
-  if (testing != mine) return; testing = null;
-  if (work.length < 6 || rest.length < 6) return tellThem("X-Plane did not say what its frame rate is, so it could not be checked");
-  const c = compare(work, rest), f = (x) => x.toFixed(1);
-  tellThem(`X-Plane's frame rate: ${f(c.work)} with Live Cabin at work, ${f(c.rest)} with it at rest. ${c.clear ? (c.by > 0 ? `Live Cabin costs ${c.by.toFixed(2)} ms a frame` : "It was no slower with Live Cabin at work") : "That is no more than it varies by itself"}`);
 }
 
 // ---------- sound ----------
@@ -216,7 +195,7 @@ function header() {
   return { name: S ? title() || L_(S).name : "Live Cabin", stage: S ? stageName(S) : "", link: l, buttons: [
     ...(demo ? [1, 10, 30].map((r) => ["rate" + r, r + "×", demo.rate == r ? "o" : ""]) : []),
     ["sound", "Sound", prefs.sound ? "o" : "", "Read the announcements aloud"], ...(prefs.sound ? [["quieter", "Quieter", (prefs.volume ?? 0.8) <= 0.1 ? "x" : ""], ["louder", "Louder", (prefs.volume ?? 0.8) >= 1 ? "x" : ""]] : []),
-    ...(S ? [["smooth", "Smooth", prefs.smooth ? "o" : "", "30 pictures a second behind X-Plane, and not 15"], ...(demo ? [] : [["measure", testing ? "Stop the check" : "Check fps", testing ? "o" : "", "Measures what this app costs X-Plane"]])] : []),
+    ...(S ? [["smooth", "Smooth", prefs.smooth ? "o" : "", "30 pictures a second behind X-Plane, and not 15"]] : []),
     ["ontop", "On top", prefs.ontop ? "o" : "", "Keep this window above the others"], ["updates", "Updates", ""],
     ...(S ? [["new", Date.now() - sure < 4000 ? "Press again to end it" : "New flight", ""]] : [])] };
 }
@@ -398,7 +377,6 @@ function pressed(k) {
   if (k == "sound") { keepPrefs({ sound: !prefs.sound }); if (!prefs.sound) tell("hush"); }
   else if (k == "quieter" || k == "louder") keepPrefs({ volume: Math.max(0.1, Math.min(1, Math.round(((prefs.volume ?? 0.8) + (k == "louder" ? 0.15 : -0.15)) * 100) / 100)) });
   else if (k == "smooth") keepPrefs({ smooth: !prefs.smooth });
-  else if (k == "measure") { if (testing) { testing = null; still = false; say(S, "The check was stopped"); } else measure(); }
   else if (k == "ontop") { keepPrefs({ ontop: !prefs.ontop }); tell("ontop", prefs.ontop ? "1" : ""); }
   else if (k == "check" || k == "install") { if (k == "install") keep(true); tell(k); }
   else if (k == "updates") { asked = true; if (!["found", "installing", "checking"].includes(update?.state)) tell("check"); }
@@ -438,20 +416,20 @@ const was = {};
 globalThis.app = {
   buffer: () => buffer, strings: () => JSON.stringify(strings), styles: () => wrap("", [0, 0, 1, 1], 1).match(/<style>(.*?)<\/style>/s)[1], defs: () => DEFS,
   start(t, saved, kept) {
-    host.time = last = t; Object.assign(prefs, saved ? JSON.parse(saved) : {}); Object.assign(form, prefs.form); keepPrefs({ standard: true }); if (!LAYOUTS[form.layout]) form.layout = "a320"; tell("ontop", prefs.ontop ? "1" : "");
+    host.time = last = t; try { Object.assign(prefs, saved ? JSON.parse(saved) : {}); } catch {} Object.assign(form, prefs.form); keepPrefs({ standard: true, moved: true }); if (!LAYOUTS[form.layout]) form.layout = "a320"; tell("ontop", prefs.ontop ? "1" : "");
     let k = null; try { k = kept ? JSON.parse(kept) : null; } catch {}
     // (should it not carry over from the version before, the same flight with a new cabin, which joins it wherever it is)
     if (k?.S && Date.now() - k.at < 12 * 36e5) { start(k.flight, false, resume(k.S)); if (k.demo) { demo = { ...k.demo, at: Date.now() }; putBy(null); } } else loadAirports();
   },
   // a frame: gives how long to wait for the next, in milliseconds, or less than nothing where there was nothing new to draw
   frame(t, w, h, strip, dpi) {
-    host.time = t; host.turn(); if (!S || still || looking) return -200; begin(); native.left = 30; native.was = native.short; native.short = false; stripNew = false;
+    host.time = t; host.turn(); if (!S || looking) return -200; begin(); native.left = 30; native.was = native.short; native.short = false; stripNew = false;
     for (const [c, high] of [[view$, h], [strip$, strip]]) if (c.width != w || c.height != high) { c.width = w; c.height = high; c.clientWidth = w / dpi; c.clientHeight = high / dpi; if (c == strip$) stripAt = -1e9; }
     advance(); const same = paint(t) === false; idle = same ? idle + 1 : 0; const any = end();
     return same && !stripNew && !any ? -pause() : pause();
   },
   // twice a second. hidden: nothing is being drawn
-  tick(t, hidden) { host.time = t; host.turn(); if (S && !still) { if (hidden) { begin(); advance(); } if (renewing || Date.now() - keptAt > 10e3) keep(); } finished(); },
+  tick(t, hidden) { host.time = t; host.turn(); if (S) { if (hidden) { begin(); advance(); } if (renewing || Date.now() - keptAt > 10e3) keep(); } finished(); },
   lost(t) { host.time = t; lost(); forget(); view$.lost(); strip$.lost(); },
   again() { again(); stripAt = -1e9; }, front(on) { front = on; }, touch(t) { host.time = t; touched = t; },
   state(t, json) { host.time = t; const v = JSON.parse(json); link = v.link; if (v.reading) { sim = v.reading; simAt = Date.now() - (v.age || 0) * 1000; if (!S) nearest(); } },

@@ -54,8 +54,6 @@ namespace LiveCabin.Core
         readonly double?[] outside = new double?[4];
         DateTime outsideLooked, slowLooked;
         Sample before;
-        // how long X-Plane takes over a frame, in seconds: only asked for while the page measures what the app costs
-        public static readonly string[] FramePeriods = { "sim/time/framerate_period", "sim/operation/misc/frame_rate_period" };
         // What changes slowly, or need not be known at once, is asked for every six seconds: where it is, how high, whether the engines run, and the
         // rate of time. X-Plane answers each of these between two of its own frames, so the fewer the better.
         static readonly TimeSpan Slowly = TimeSpan.FromSeconds(5.5);
@@ -167,16 +165,6 @@ namespace LiveCabin.Core
                 beltsLooked = DateTime.MinValue;
                 return null;
             }
-        }
-
-        public async Task<double?> FramePeriod()
-        {
-            foreach (var n in FramePeriods)
-            {
-                if (!extra.ContainsKey(n)) extra[n] = await Find(n).ConfigureAwait(false);
-                if (await Extra(n).ConfigureAwait(false) is double p && p > 0.0005 && p < 2) return p;
-            }
-            return null;
         }
 
         // One sample, or null while X-Plane has no flight loaded. Throws when X-Plane cannot be reached. Given the last one (level in the

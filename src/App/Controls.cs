@@ -122,7 +122,7 @@ namespace LiveCabin
     // Words and buttons in a row, or in more than one where there is no room
     sealed class Bar : Sheet
     {
-        public Action<string> Press; sealed class Word { public string S; public Color C; public bool Bold, Fills, Dot; public Rectangle At; public double Size = 13; public Font F => Size > 14 ? Look.Head(Size) : Look.Text(Size, Bold); } readonly List<object> items = new List<object>(); readonly List<Btn> spare = new List<Btn>(); int pad = 7; public bool Middle;
+        public Action<string> Press; sealed class Word { public string S; public Color C; public bool Bold, Fills, Dot; public Rectangle At; public double Size = 13; public Font F => Size > 14 ? Look.Head(Size) : Look.Text(Size, Bold); } readonly List<object> items = new List<object>(); readonly List<Btn> spare = new List<Btn>(); const int pad = 7;
         public Bar(Color? back = null) { if (back.HasValue) BackColor = back.Value; }
         readonly List<object> next = new List<object>(); int used;
         public Bar Start() { next.Clear(); used = 0; return this; }

@@ -27,6 +27,8 @@ namespace LiveCabin.Native
             foreach (var r in recipes.Values) foreach (var b in r.Made.Values) { var x = b; D2D.Free(ref x); } recipes.Clear();
             foreach (var l in lines.Values) { D2D.Free(ref l.Plain); D2D.Free(ref l.Odd); } lines.Clear(); strip?.Dispose(); strip = null; win?.Dispose(); win = null; Lost = true;
         }
+        // after something has gone wrong with the graphics card: it is all made anew the next time
+        public void Reset() { try { Drop(); } catch (Exception) { } Lost = true; }
         // the cabin takes all of the window but the strip along the top
         public void Size(int w, int h, int top)
         {

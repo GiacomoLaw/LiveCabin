@@ -1,6 +1,6 @@
 // Whole flights, a second at a time, with every kind of cabin.
 import { divert } from "../../web/js/events.js";
-import { test } from "node:test";
+import { test as every } from "node:test";
 import assert from "node:assert/strict";
 import { stageName, overtake, action, create, dozing, menuOf, nextFlight, nextService, press, resume, settle, STAGES, step, summary } from "../../web/js/cabin.js";
 import { fineMenu, ALCOHOL, dry, kitchen, meatless, menuFrom, three } from "../../web/js/menus.js";
@@ -10,7 +10,11 @@ import { airlineOf } from "../../web/js/airlines.js";
 import { ageWords, stage } from "../../web/js/children.js";
 import { layout, choices, LAYOUTS } from "../../web/js/layout.js";
 import { COMPS, startLoading, stepHold, weights } from "../../web/js/hold.js";
-import { compare, demoAt, distance, fromSim, sunHeight } from "../../web/js/feed.js";
+import { demoAt, distance, fromSim, sunHeight } from "../../web/js/feed.js";
+
+// (on GitHub they are shared out between a few machines: PART=0/4 is the first of four)
+const [part, parts] = (process.env.PART || "0/1").split("/").map(Number); let at = 0;
+const test = (...a) => { if (at++ % parts == part) every(...a); };
 
 const UP = ["climb", "cruise", "descent", "approach"];
 export function fly(cfg, total, look = () => {}, calls = true) {
@@ -414,6 +418,17 @@ test("over four hours about as many people get up, and from the seats they do, a
   assert.ok(film.sort((a, b) => a - b)[film.length >> 1] > 30, film[film.length >> 1]);
 });
 
+test("once the cabin is secure for landing, nobody of the crew is left standing in the aisle", () => {
+  for (const [id, smoking] of [["rp747", true], ["eco", false]]) {
+    const total = 110, S = create({ seed: 5, pax: 130, layout: id, smoking, dep: "GVAC", from: "Sal", to: "London" }, 0); let m = 0;
+    press(S, "board"); while (S.stage != "ready" && S.t < 7200) step(S, 1, demoAt(0, total));
+    const fly = (done) => { for (; !done() && m < total + 10; m += 1 / 60) step(S, 1, demoAt(m, total)); assert.ok(m < total + 10, id); };
+    fly(() => S.secured);
+    const until = m + 4; fly(() => m >= until || S.sat); const L = layout(id);
+    if (!S.sat) for (const c of S.crew) { const j = L.jumps[c.id]; assert.ok(Math.hypot(c.x - j.x, c.y - j.y) < 2, `${id}: ${c.id} ${c.act}`); }
+  }
+});
+
 test("opened again with the aircraft further on, the cabin catches up with it", () => {
   const total = 110, base = Date.UTC(2026, 11, 30, 5), at = (m, x) => ({ ...demoAt(m, total, base), ...x });
   const flown = (to) => { const S = create({ seed: 5, pax: 138, layout: "saa", dep: "FAOR", from: "O.R. Tambo", to: "Harare" }, base); press(S, "board"); while (S.stage != "ready" && S.t < 7200) step(S, 1, at(0)); for (let m = 0; m < to; m += 1 / 60) step(S, 1, at(m)); return S; };
@@ -613,12 +628,6 @@ test("a go-around frightens some, is explained, and is followed by a landing; a 
   const U = doorsShut(booked({ seed: 8 })); m = 1; while (U.stage != "taxiin") { m += 1 / 30; step(U, 2, demoAt(m, T)); const a = action(U); if (a?.[0]) press(U, a[0]); }
   for (let i = 0; i < 60; i++) step(U, 1, { ...e, phase: "approach", agl: 200 + i * 30, alt: 200, vs: 1700, toGo: 5 }); assert.equal(U.arounds, 1); assert.equal(U.stage, "approach");
   for (let i = 0; i < 60; i++) step(U, 1, { ...e, phase: "landed", agl: 0, vs: 0, touch: -120, toGo: 0 }); assert.equal(U.touch, 120);
-});
-
-test("what the app costs X-Plane is only called a cost when it is more than X-Plane varies by itself", () => {
-  let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647, turns = (ms, drift = 0) => Array.from({ length: 6 }, (_, i) => Array.from({ length: 11 }, () => ms + drift * i + (rnd() - 0.5) * 2));
-  let wrong = 0, found = 0; for (let i = 0; i < 100; i++) { if (compare(turns(25, 0.3), turns(25, 0.3)).clear) wrong++; if (compare(turns(26.5), turns(25)).clear) found++; }
-  assert.ok(wrong < 12 && found > 88, `${wrong} ${found}`);
 });
 
 test("every aircraft opens with its standard cabin", () => {

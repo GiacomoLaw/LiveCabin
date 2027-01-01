@@ -211,9 +211,6 @@ public class Tests
         }
         await Minute();
         int parked = await Minute();
-        // (asked for by the page, and with everything else left alone meanwhile)
-        x.Values[XPlane.FramePeriods[1]] = "0.025";
-        Assert.Equal("{\"ms\":25}", await l.Frame(true));
         // the engines are seen to start within a few looks
         x.Values[XPlane.Names[7]] = "[1,1]";
         for (int i = 0; i < 4; i++) await l.Once(now = now.AddSeconds(2));
@@ -232,7 +229,7 @@ public class Tests
         // rough air, a pause and the descent are still noticed
         x.Values["sim/flightmodel/forces/g_nrml"] = "1.4";
         for (int i = 0; i < 4; i++) await l.Once(now = now.AddSeconds(2));
-        Assert.False(l.ToJson(now).Contains("\"bump\":0,"));
+        Assert.DoesNotContain("\"bump\":0,", l.ToJson(now));
         x.Values[XPlane.Names[5]] = "-1500";
         for (int i = 0; i < 12; i++) await l.Once(now = now.AddSeconds(2));
         Assert.Contains("\"phase\":\"descent\"", l.ToJson(now));

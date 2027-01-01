@@ -37,7 +37,8 @@ namespace LiveCabin
             reviewBar.Start().Say("How the flight went", Look.Fore, true, true, 15).Buttons(new List<object> { new List<object> { "reviewed", "Close", "p" } }).Done();
             Mouse(); scene.Uncovered = () => repaint = true;
             Restore(); string Read(string f) { try { return Engine.Quote(File.ReadAllText(f)); } catch (Exception) { return "null"; } }
-            var old = File.Exists(prefs) ? null : Program.OldSettings(); js.String($"app.start({T},{(old == null ? Read(prefs) : Engine.Quote(old))},{Read(Program.Flight)});''"); Told("idle"); Take();
+            var saved = Read(prefs); if (!saved.Contains("moved")) { var old = Program.OldSettings(); if (old != null && !saved.Contains("form")) saved = Engine.Quote(old); }
+            js.String($"app.start({T},{saved},{Read(Program.Flight)});''"); Told("idle"); Take();
             Activated += (_, __) => Seen(); Deactivate += (_, __) => Seen(); Resize += (_, __) => { Seen(); Lay(); }; FormClosing += (_, __) => { Keep(); try { js.String("app.S&&app.press(" + T + ",'keep')"); Take(); } catch (Exception) { } };
             // (while the window is dragged or a menu is open, Windows runs things itself: this goes on all the same)
             var also = new Timer { Interval = 40 }; also.Tick += (_, __) => Turn(); also.Start(); Lay(); _ = Check(false);
@@ -87,17 +88,24 @@ namespace LiveCabin
         async Task Answer(string id, string what, string arg)
         {
             string a = null;
-            try { if (what == "airports") { await Task.Yield(); a = Program.Text("airports.json"); } else if (what == "frame") a = await link.Frame(arg == "quiet"); else if (what == "simbrief") a = await web.GetStringAsync("https://www.simbrief.com/api/xml.fetcher.php?" + arg + "&json=1"); } catch (Exception) { }
+            try { if (what == "airports") { await Task.Yield(); a = Program.Text("airports.json"); } else if (what == "simbrief") a = await web.GetStringAsync("https://www.simbrief.com/api/xml.fetcher.php?" + arg + "&json=1"); } catch (Exception) { }
             if (IsDisposed) return; js.String($"app.answer({id},{(a == null ? "null" : Engine.Quote(a))});''"); due = 0; Take();
         }
 
         // ---------- the drawing ----------
         int High => scene.Height - StripHigh; int StripHigh => Math.Min(Look.S(46), scene.Height / 4);
         // One look at whether it is time for something; gives how long there is until the next, in milliseconds
-        public unsafe uint Turn()
+        public uint Turn()
         {
             if (turning || IsDisposed) return 20; turning = true;
-            try
+            try { uint ms = Go(); return ms; }
+            // (something wrong with one frame is no reason to close: the drawing is made anew, and what happened is written down)
+            catch (Exception e) { Program.Wrong(e); painter.Reset(); double t = clock.Elapsed.TotalMilliseconds; due = Math.Max(due, t + Math.Min(5000, 200 * ++wrong)); ticked = t; return 100; }
+            finally { turning = false; }
+        }
+        int wrong;
+        unsafe uint Go()
+        {
             {
                 double t = clock.Elapsed.TotalMilliseconds; if (t - looked > 500) { looked = t; Seen(); } if (t - stated > 1000) { stated = t; js.String($"app.state({T},{Engine.Quote(link.ToJson(DateTime.UtcNow))});''"); }
                 bool shown = page == "flight" && !away && scene.Width > 8 && High > 8;
@@ -105,12 +113,11 @@ namespace LiveCabin
                 {
                     painter.Size(scene.Width, scene.Height, StripHigh); if (painter.Lost) { js.String($"app.lost({T});''"); painter.Ready(); repaint = false; } else if (repaint) { js.String("app.again();''"); repaint = false; }
                     double wait = js.Number($"app.frame({T},{scene.Width},{High},{StripHigh},{Look.Scale.ToString(I)})");
-                    if (wait > 0) { List<object> words = list[1] > 0 ? Made.List(Json.Parse(js.String("app.strings()"))) : null; painter.Draw(list, i => (string)words[i]); frames++; } due = t + Math.Abs(wait);
+                    if (wait > 0) { List<object> words = list[1] > 0 ? Made.List(Json.Parse(js.String("app.strings()"))) : null; painter.Draw(list, i => (string)words[i]); frames++; if (wrong > 0 && frames % 200 == 0) wrong = 0; } due = t + Math.Abs(wait);
                 }
                 if (t - ticked > (front || !shown ? 500 : 1000)) { ticked = t; js.String($"app.tick({T},{(shown ? "false" : "true")});''"); Take(); if (t - tidied > 120000) { tidied = t; js.Tidy(); } }
                 double left = Math.Min(shown ? due : double.MaxValue, ticked + 500) - clock.Elapsed.TotalMilliseconds; return (uint)Math.Max(1, Math.Min(500, left));
             }
-            finally { turning = false; }
         }
         // (for finding out what it takes: a line every five seconds)
         public void Watch() { var w = new Timer { Interval = 5000 }; w.Tick += (_, __) => { using (var p = Process.GetCurrentProcess()) Console.WriteLine($"{T} private {p.PrivateMemorySize64 / 1048576} set {p.WorkingSet64 / 1048576} net {GC.GetTotalMemory(false) / 1048576} cpu {p.TotalProcessorTime.TotalSeconds:0.0} frames {frames} | {painter.Held} | {js.Heap()} {js.String("app.memory()")}"); }; w.Start(); }

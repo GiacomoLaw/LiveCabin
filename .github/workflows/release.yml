@@ -1,6 +1,6 @@
 # Publishes a new version: Actions, Release, Run workflow, with what changed in a line.
-# First raise <Version> in src/App/App.csproj. It tests everything, builds LiveCabin.exe, opens it on Windows beside a stand-in for
-# X-Plane, and only if all of that works makes the release v<version> with it, which the app then offers as an update.
+# First raise <Version> in src/App/App.csproj. It does all that Build does, and only if all of that works makes the release v<version>
+# with the .exe it built, which the app then offers as an update.
 name: Release
 on:
   workflow_dispatch:
@@ -9,61 +9,44 @@ on:
         description: What changed, in a line (shown in the app)
         required: true
 permissions:
-  contents: write
+  contents: read
 concurrency: release
 jobs:
-  release:
-    runs-on: windows-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: pwsh
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 8.0.x }
+      - uses: actions/checkout@v7
       - name: The version, which must be a new one
         id: v
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $v = ([xml](Get-Content src/App/App.csproj -Raw)).SelectSingleNode('//Version').InnerText
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Not a version: $v" }
-          $tags = @(gh release list --limit 200 --json tagName --jq '.[].tagName')
-          if ($LASTEXITCODE -ne 0) { throw "The releases could not be read" }
-          if ($tags -contains "v$v") { throw "v$v is already released. Raise <Version> in src/App/App.csproj first" }
-          "version=$v" >> $env:GITHUB_OUTPUT
-      - name: Put together what goes inside it
-        run: |
-          npm install --no-audit --no-fund
-          node tools/prepare.mjs
-      - name: Test the cabin
-        run: node --test tests/web/cabin.test.mjs tests/web/native.test.mjs
-      - name: Test the app
-        run: dotnet test tests/Core.Tests
-      - name: Build
-        run: |
-          dotnet build src/App -c Release -o out
-          if ($LASTEXITCODE -ne 0) { throw "It did not build" }
-          mkdir give | Out-Null
-          Copy-Item out/LiveCabin.exe give/
-      - name: Open it, the .exe by itself as it is given out
-        run: |
-          Start-Process node -ArgumentList "tools/fake-xplane.mjs" -WindowStyle Hidden
-          Start-Sleep 2
-          $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable" -PassThru
-          Start-Sleep 25
-          if ($app.HasExited) { throw "It closed by itself, with code $($app.ExitCode)" }
-          if (-not (Get-Process -Id $app.Id).MainWindowHandle) { throw "It has no window" }
-          Stop-Process $app
+          v=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/App/App.csproj)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version: $v"; exit 1; }
+          tags=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if grep -qxF "v$v" <<< "$tags"; then echo "::error::v$v is already released. Raise <Version> in src/App/App.csproj first"; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: LiveCabin, path: give }
       - name: Release it
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.v.outputs.version }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
           NOTES: ${{ inputs.notes }}
         run: |
-          "$env:NOTES`n`nDownload ``LiveCabin.exe`` below and run it to install it. It is not signed, so Windows may warn the first time: More info, then Run anyway." | Set-Content notes.md
-          gh release create "v$env:VERSION" give/LiveCabin.exe --target $env:GITHUB_SHA --title "Live Cabin $env:VERSION" --notes-file notes.md
-          if ($LASTEXITCODE -ne 0) { throw "The release could not be made" }
+          printf '%s\n\n%s\n' "$NOTES" 'Download `LiveCabin.exe` below and run it to install it. It is not signed, so Windows may warn the first time: More info, then Run anyway.' > notes.md
+          gh release create "v$VERSION" give/LiveCabin.exe --target "$GITHUB_SHA" --title "Live Cabin $VERSION" --notes-file notes.md

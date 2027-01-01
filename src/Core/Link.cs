@@ -14,7 +14,6 @@ namespace LiveCabin.Core
         string reading, state = "off";
         DateTime at;
         int looks;
-        DateTime quietTo;
 
         // (run is off for the tests, which take each look themselves)
         public Link(XPlane xp = null, bool run = true)
@@ -27,7 +26,6 @@ namespace LiveCabin.Core
         {
             while (!stop.IsCancellationRequested)
             {
-                if (DateTime.UtcNow < quietTo) { await Task.Delay(250).ConfigureAwait(false); continue; }
                 bool there = await Once(DateTime.UtcNow).ConfigureAwait(false);
                 try { await Task.Delay(there ? 2000 : 5000, stop.Token).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
@@ -56,14 +54,6 @@ namespace LiveCabin.Core
                 lock (gate) state = "off";
                 return false;
             }
-        }
-
-        // X-Plane's own frame time, in milliseconds, for the page to compare; quiet leaves X-Plane alone otherwise for a while
-        public async Task<string> Frame(bool quiet)
-        {
-            if (quiet) quietTo = DateTime.UtcNow.AddSeconds(2.5); else quietTo = DateTime.MinValue;
-            try { var p = await xp.FramePeriod().ConfigureAwait(false); return p.HasValue ? "{\"ms\":" + Json.Number(Math.Round(p.Value * 1000, 3)) + "}" : "{}"; }
-            catch (Exception) { return "{}"; }
         }
 
         public string ToJson(DateTime now)

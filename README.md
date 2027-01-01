@@ -121,7 +121,6 @@ It is made to leave X-Plane's frame rate alone:
 - The cabin is kept as a finished picture and only who or what changes is drawn again, by the graphics card, as X-Plane is mostly held up by the processor.
 - It draws as smoothly as it can for a small share of one processor core, and leaves out every frame that would look the same as the one before. While X-Plane or anything else is in front it draws about 15 times a second (30 with **Smooth** on), at the lowest priority Windows has, and while minimised or fully covered not at all.
 - The fullest cabin, 514 seats, costs no more than the A320. Beside a program that works as hard as it can on the same two cores, as a simulator does, that program made as many frames with the window open as without it.
-- **Check fps** measures what it costs on your own PC. For about two minutes it goes back and forth between working and doing nothing at all, and compares X-Plane's own frame times. Press it, click on X-Plane and leave the view as it is.
 - It asks X-Plane for a few numbers every two seconds, and for much less in the cruise or while parked. Nothing is loaded into X-Plane. What changes slowly is asked for every six seconds rather than every two: about 290 small requests a minute on the move, and 160 parked or in the cruise.
 
 ## How it works

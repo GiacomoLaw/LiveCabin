@@ -9,6 +9,9 @@ namespace LiveCabin.Native
     public sealed unsafe class Engine : IDisposable
     {
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr LoadLibrary(string path);
+        // (.NET's own way of waiting lets Windows call this thread in between, such as when another window comes to the front, and that would ask the
+        // engine for something else before it had answered)
+        [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint ms);
         const string Lib = "mini_racer.dll";
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] static extern void mr_init_v8(byte[] flags, byte[] icu);
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)] static extern ulong mr_init_context(Called back);
@@ -20,18 +23,18 @@ namespace LiveCabin.Native
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void Called(ulong id, Value* v);
         [StructLayout(LayoutKind.Sequential, Pack = 1)] struct Value { public long Bits; public ulong Length; public byte Type; }
 
-        readonly Called back; readonly AutoResetEvent done = new AutoResetEvent(false); ulong context, asked; Value* answer; readonly int mine = Thread.CurrentThread.ManagedThreadId;
+        readonly Called back; readonly AutoResetEvent done = new AutoResetEvent(false); IntPtr ready; ulong context, asked; Value* answer; readonly int mine = Thread.CurrentThread.ManagedThreadId;
         public Engine(string dll)
         {
             if (LoadLibrary(dll) == IntPtr.Zero) throw new InvalidOperationException("The cabin's engine could not be loaded (" + Marshal.GetLastWin32Error() + ")");
             // (one thread for all of it, and a heap that stays small)
-            mr_init_v8(Bytes("--single-threaded --expose-gc --max-semi-space-size=2"), Bytes("")); back = (id, v) => { if (id == asked) { answer = v; done.Set(); } else mr_free_value(context, v); }; context = mr_init_context(back);
+            mr_init_v8(Bytes("--single-threaded --expose-gc --max-semi-space-size=2"), Bytes("")); ready = done.SafeWaitHandle.DangerousGetHandle(); back = (id, v) => { if (id == asked) { answer = v; done.Set(); } else mr_free_value(context, v); }; context = mr_init_context(back);
         }
         static byte[] Bytes(string s) { var b = new byte[Encoding.UTF8.GetByteCount(s) + 1]; Encoding.UTF8.GetBytes(s, 0, s.Length, b, 0); return b; }
         Value* Ask(string code)
         {
             if (Thread.CurrentThread.ManagedThreadId != mine) throw new InvalidOperationException("The cabin was asked for something by another thread");
-            var b = Bytes(code); var c = mr_alloc_string_val(context, b, (ulong)b.Length - 1, 5); asked++; mr_eval(context, c, asked); done.WaitOne(); mr_free_value(context, c);
+            var b = Bytes(code); var c = mr_alloc_string_val(context, b, (ulong)b.Length - 1, 5); asked++; mr_eval(context, c, asked); WaitForSingleObject(ready, 0xffffffff); mr_free_value(context, c);
             if (answer->Type >= 200) { var s = Text(answer); mr_free_value(context, answer); throw new InvalidOperationException(s); } return answer;
         }
         static string Text(Value* v) => v->Bits == 0 ? "" : Encoding.UTF8.GetString((byte*)v->Bits, (int)v->Length);
