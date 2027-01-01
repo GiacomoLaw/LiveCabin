@@ -50,7 +50,13 @@ jobs:
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
             [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr w, int x, int y, int wide, int high, bool paint); [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr w, uint m, IntPtr a, IntPtr b); }'
           function Shot($name) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd/shot/$name.png") }
-          $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable" -PassThru
+          # (how long until there is a window: the first time, when it puts its engine on the disk, and after that)
+          foreach ($time in "The first time", "After that") {
+            $clock = [System.Diagnostics.Stopwatch]::StartNew(); $app = Start-Process give/LiveCabin.exe -ArgumentList "--portable" -PassThru
+            while (-not $app.HasExited -and (Get-Process -Id $app.Id).MainWindowHandle -eq 0 -and $clock.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 10 }
+            "{0} it is open in {1:n0} ms" -f $time, $clock.Elapsed.TotalMilliseconds; Start-Sleep 2
+            if ($time -eq "The first time") { Stop-Process $app; Start-Sleep 1 }
+          }
           $other = Start-Process notepad -PassThru
           Start-Sleep 15
           if ($app.HasExited) { throw "It closed by itself, with code $($app.ExitCode)" }

@@ -1,6 +1,6 @@
 // The app itself, without its window: what it describes, and the list of what is drawn.
 import { test } from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs"; import vm from "node:vm"; import { fileURLToPath } from "node:url"; import { build } from "esbuild";
-import { LAYOUTS, smokable } from "../../web/js/layout.js"; import { create, press, step } from "../../web/js/cabin.js"; import { demoAt } from "../../web/js/feed.js";
+import { LAYOUTS, layout, smokable } from "../../web/js/layout.js"; import { action, create, press, step } from "../../web/js/cabin.js"; import { demoAt } from "../../web/js/feed.js";
 const at = (p) => fileURLToPath(new URL(p, import.meta.url)), code = (await build({ entryPoints: [at("../../web/js/native/app.js")], bundle: true, format: "iife", write: false })).outputFiles[0].text, airports = readFileSync(at("../../web/airports.json"), "utf8");
 function open(saved = null, kept = null) {
   const c = vm.createContext({ SharedArrayBuffer }); vm.runInContext(code, c); const a = c.app, ui = {}, sent = [];
@@ -13,7 +13,7 @@ function check(a, made) {
   const d = new Float32Array(a.buffer()), n = d[0], words = JSON.parse(a.strings()); let i = 2, used = 0, clips = 0, shapes = 0;
   while (i < n) {
     const op = d[i++]; if (op == 2 || op == 4) made.add(d[i]); if (op == 3) assert.ok(made.delete(d[i]), "a picture that was not there"); if (op == 7) assert.ok(made.has(d[i]), "drawn before it was made"); if (op == 1) assert.ok(d[i] < 3 || made.has(d[i]));
-    if (op == 4) assert.match(words[used++], /</); if (op == 8) clips++; if (op == 9) clips--;
+    if (op == 4) { assert.match(words[used++], /</); assert.notEqual(words[used - 1], "<g></g>", "a picture with nothing in it"); } if (op == 8) clips++; if (op == 9) clips--;
     if (op == 6) { shapes++; i += 9 + d[i + 8]; } else if (op == 10) { assert.ok(d[i + 6] > 1); i += 7 + d[i + 6] * 5; } else if (op == 11) { used += d[i + 1]; i += 3 + d[i + 2]; } else { assert.ok(op in OPS, `${op} at ${i}`); i += OPS[op]; }
   }
   assert.equal(i, n); assert.equal(clips, 0); assert.equal(used, words.length); return shapes;
@@ -35,6 +35,15 @@ test("a flight under way carries on, with the settings, and nothing of it is los
   const S = create({ seed: 4, layout: "cx77w", pax: 240, dep: "EGLL", from: "London", to: "Tokyo" }, 0); press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 400)); for (let m = 0; m < 90; m += 1 / 20) step(S, 3, demoAt(m, 400));
   const kept = JSON.stringify({ S, flight: { layout: "cx77w", pax: 240, number: "CX1", dep: { icao: "EGLL" }, arr: { icao: "RJTT" }, mins: 400 }, demo: null, at: Date.now() }), { a, ui } = open(JSON.stringify({ ontop: false, form: { sb: "me" } }), kept);
   assert.equal(ui.page, "flight"); assert.equal(ui.head.name, "CX1, EGLL to RJTT"); assert.equal(a.S.people.length, S.people.length); assert.equal(JSON.stringify(a.S.people.map((p) => [p.name, p.seat, p.had])), JSON.stringify(S.people.map((p) => [p.name, p.seat, p.had]))); assert.ok(ui.log.length >= Math.min(120, S.log.length)); assert.equal(ui.head.menu.find((b) => b[0] == "ontop")[2], "");
+});
+
+test("a turnaround can be drawn on every aircraft, litter and all", async () => {
+  for (const id of Object.keys(LAYOUTS)) {
+    const S = create({ layout: id, pax: 40, dep: "EGLL", from: "London", to: "Rome", cargo: 0, seed: 2, quick: true }, 0), total = 60; let m = 0; press(S, "board");
+    while (!S.turn && m < total + 60) { step(S, 4, demoAt(m, total)); if (!["waiting", "boarding"].includes(S.stage)) m += 1 / 15; const a = action(S); if (a?.[0]) press(S, a[0]); } assert.ok(S.turn, id); S.turn.litter = layout(id).seats.map((s) => s.id);
+    const { a, take, soon } = open(null, JSON.stringify({ S, flight: { layout: id, dep: { icao: "EGLL", name: "London" }, arr: { icao: "LIRF", name: "Rome" }, mins: total }, demo: { min: m, rate: 1, at: Date.now() }, at: Date.now() })), made = new Set(); await soon(); take(); let t = 1000;
+    for (let i = 0; i < 40; i++) if (a.frame((t += 50), 1000, 320, 46, 1) > 0) { check(a, made); assert.ok(JSON.parse(a.strings()).every((s) => s != "<g></g>"), id); } assert.equal(a.S.stage, "turn", id);
+  }
 });
 
 test("zooming glides, makes no pictures on the way, and is sharp soon after", async () => {

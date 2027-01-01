@@ -1,6 +1,6 @@
 # Live Cabin
 
-A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**. The first aircraft is the **Airbus A320**, with four layouts so far. There is also the **Boeing 747-200**, laid out from United's seat map of its Royal Pacific Service: 35 seats in First, 80 in Business, 212 in Economy and eleven toilets. The map has 20 more of Business upstairs; here that is a lounge and bar for First Class only. **Upper deck** shows it, with the flight deck. It is called Retro with lounge in the list of layouts. And there are the **Boeing 777-300** and **777-200** from British Airways' seat maps: First and Club Suites that turn into beds, World Traveller Plus and World Traveller, 256 and 237 seats.
+A small Windows window that shows, from above, what the cabin and the hold of your airliner are doing while you fly it in **X-Plane 12**.
 
 Every aircraft has a layout called **Standard**, which is what it opens with. The A320's is the usual 12 in Business and 138 in Economy; the 777s have as many in each class as Boeing gives (305 and 368 in all), and the 747-200 has 369 in three classes, 16 of them upstairs: **Upper deck** shows those. Their rows, galleys and toilets are worked out.
 

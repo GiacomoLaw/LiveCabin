@@ -129,7 +129,7 @@ function ready() {
   if (key == voiced) return; voiced = key; if (!key) return tell("voices", "");
   // (with where it may have to go instead, by name)
   const mine = S, go = () => { if (S == mine && key == voiced) tell("voices", lines(S, flight.mins || (flight.dep && flight.arr ? flightTime(distance(flight.dep, flight.arr)) : 0)).map(([t, deck]) => voiceOf(deck)[0] + "\t" + t).join("\n")); };
-  const way = `${flight.dep?.icao} ${(flight.meant || flight.arr)?.icao}`; if (S.way == way) return go(); S.way = way; S.alts = null; if (!flight.arr) return go(); loadAirports().then(() => { if (S != mine) return; S.alts = airports.length ? alternates(flight.dep, flight.meant || flight.arr, airports, distance) : null; if (!diverting && !editing) airports = []; go(); });
+  const way = `${flight.dep?.icao || ""} ${(flight.meant || flight.arr)?.icao || ""}`; if (S.way == way) return go(); S.way = way; S.alts = null; if (!flight.arr) return go(); loadAirports().then(() => { if (S != mine) return; S.alts = airports.length ? alternates(flight.dep, flight.meant || flight.arr, airports, distance) : null; if (!diverting && !editing) airports = []; go(); });
 }
 
 // ---------- the drawing ----------
@@ -176,13 +176,13 @@ function paint(t) {
   if (view.follow && !view.own && layer == "hold") view.k += (c.clientHeight / (Object.values(S.hold.doors).some(Boolean) ? tall() + 230 : tall()) - view.k) * Math.min(1, ease * 1.7);
   if (view.follow && !view.own && layer == "cabin" && (S.turn || view.wide)) { const to = c.clientHeight / (S.turn?.truck ? tall() + 330 : tall()); view.k += (to - view.k) * ease; view.wide = Boolean(S.turn) || Math.abs(to - view.k) > 0.01; }
   if (view.follow) { const to = interest(); if (to) { view.x += (to[0] - view.x) * ease; view.y += (to[1] - view.y) * ease; } }
-  glide(Math.min(past, 60));
+  glide(Math.min(past, 60)); slide(Math.min(past, 60));
   if (c.clientWidth) { hold(); if (Math.abs(view.k - was[2]) > view.k * 0.002) zoomed = t; same = draw(c, S, view, { t, picked, layer, calm: behind(), zooming: t - zoomed < 170 }); }
   view.settling = Math.abs(view.x - was[0]) + Math.abs(view.y - was[1]) + Math.abs(view.k - was[2]) * 100 > 0.6;
   if (s.clientWidth && t - stripAt > (t - touched < 1500 ? 90 : behind() ? 1000 : 300)) { stripAt = t; stripNew = true; const k = Math.min(s.clientWidth / (bounds().x1 - bounds().x0 + 40), s.clientHeight / tall()), h = c.clientWidth / 2 / view.k; draw(s, S, { x: (bounds().x0 + bounds().x1) / 2, y: middle(), k }, { lod: true, layer, t, frame: { x0: Math.max(bounds().x0, view.x - h), x1: Math.min(bounds().x1, view.x + h) } }); }
   return same;
 }
-const setFollow = (on) => { view.follow = on; if (on) view.own = false; };
+const setFollow = (on) => { view.follow = on; view.fling = view.to = view.slid = null; if (on) view.own = false; };
 const at = (px, py) => [view.x + (px - view$.clientWidth / 2) / view.k, view.y + (py - view$.clientHeight / 2) / view.k];
 // (it glides to where it is going, and what was under the pointer stays there)
 function zoom(by, px = view$.clientWidth / 2, py = view$.clientHeight / 2) { view.own = true; const k = Math.min(3.2, Math.max(least(), (view.goal?.k || view.k) * by)); view.goal = { k, px, py, at: at(px, py) }; }
@@ -190,6 +190,15 @@ function glide(past) {
   const g = view.goal; if (!g) return; g.k = Math.max(least(), g.k); view.k *= (g.k / view.k) ** (1 - Math.exp(-past / 60)); if (Math.abs(g.k / view.k - 1) < 0.004) { view.k = g.k; view.goal = null; }
   if (g.at) { view.x = g.at[0] - (g.px - view$.clientWidth / 2) / view.k; view.y = g.at[1] - (g.py - view$.clientHeight / 2) / view.k; }
   zoomed = shown;
+}
+// what was thrown goes on for a moment, and a place pressed on the strip is gone to, not jumped to
+function slide(past) {
+  const f = view.fling, to = view.to;
+  if (f) { view.x -= (f[0] * past) / view.k; view.y -= (f[1] * past) / view.k; const k = Math.exp(-past / 190); f[0] *= k; f[1] *= k; touched = shown; if (Math.hypot(...f) < 0.02) view.fling = null; }
+  // (not past the end of the aircraft)
+  if (to != null && view.slid != null && Math.abs(view.x - view.slid) * view.k > 0.5) view.to = null;
+  else if (to != null) { view.x += (to - view.x) * (1 - Math.exp(-past / 75)); touched = shown; if (Math.abs(to - view.x) * view.k < 0.5) { view.x = to; view.to = null; } }
+  view.slid = view.to == null ? null : view.x;
 }
 let zoomed = -1e9;
 function pickAt(px, py) {
@@ -462,8 +471,9 @@ globalThis.app = {
   update(json) { update = JSON.parse(json); if (update.state == "failed" && renewing) { renewing = false; if (demo) putBy(null); } },
   press(t, k) { host.time = touched = t; pressed(k); }, set(k, v) { set(k, v); }, found: (k) => JSON.stringify(found(k)),
   answer(id, text) { const f = asking.get(id); asking.delete(id); f?.(text); },
-  drag(t, dx, dy) { host.time = touched = t; if (S) { if (view.goal) view.goal.at = null; view.x -= dx / view.k; view.y -= dy / view.k; setFollow(false); } }, zoom(t, by, x, y) { host.time = touched = t; if (S) zoom(by, x, y); }, pick(t, x, y) { host.time = touched = t; if (S) pickAt(x, y); },
-  strip(t, x) { host.time = touched = t; if (S) { const k = Math.min(strip$.clientWidth / (bounds().x1 - bounds().x0 + 40), strip$.clientHeight / tall()); view.x = (bounds().x0 + bounds().x1) / 2 + (x - strip$.clientWidth / 2) / k; if (view.goal) view.goal.at = null; picked = null; setFollow(false); } },
+  drag(t, dx, dy) { host.time = touched = t; if (S) { if (view.goal) view.goal.at = null; view.x -= dx / view.k; view.y -= dy / view.k; setFollow(false); } },
+  fling(t, vx, vy) { host.time = touched = t; if (S && Math.hypot(vx, vy) > 0.15) view.fling = [Math.max(-4, Math.min(4, vx)), Math.max(-4, Math.min(4, vy))]; }, still() { view.fling = null; }, zoom(t, by, x, y) { host.time = touched = t; if (S) zoom(by, x, y); }, pick(t, x, y) { host.time = touched = t; if (S) pickAt(x, y); },
+  strip(t, x) { host.time = touched = t; if (S) { const k = Math.min(strip$.clientWidth / (bounds().x1 - bounds().x0 + 40), strip$.clientHeight / tall()); const to = (bounds().x0 + bounds().x1) / 2 + (x - strip$.clientWidth / 2) / k; if (view.goal) view.goal.at = null; picked = null; setFollow(false); view.to = Math.max(bounds().x0, Math.min(bounds().x1, to)); } },
   // what has changed since the last time, part by part; null for one that is not shown
   take() {
     const ui = {}, part = (k, v) => { const s = JSON.stringify(v ?? null); if (was[k] !== s) { was[k] = s; ui[k] = v ?? null; } };

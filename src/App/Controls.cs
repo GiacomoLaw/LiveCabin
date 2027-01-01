@@ -13,7 +13,7 @@ namespace LiveCabin
     // The colours, the letters and the measure of everything in the window
     static class Look
     {
-        public static readonly Color Back = C(0x0e141d), Card = C(0x19212e), Card2 = C(0x232d3d), Fore = C(0xece7dc), Mute = C(0xa8a196), Line = C(0x2e394b), Blue = C(0x7fa8e6), On = C(0x0b1220), Amber = C(0xf0a65a), Good = C(0x3ecf6e), Bad = C(0xff7a7a);
+        public static readonly Color Back = C(0x0e141d), Card = C(0x19212e), Card2 = C(0x232d3d), Fore = C(0xece7dc), Mute = C(0xa8a196), Line = C(0x2e394b), Blue = C(0x7fa8e6), On = C(0x0b1220), Amber = C(0xf0a65a), Good = C(0x3ecf6e), Bad = C(0xff7a7a), Thumb = C(0x46536a), Thumb2 = C(0x6b7890), Dim = C(0x6f7684);
         static Color C(int c) => Color.FromArgb(255, c >> 16 & 255, c >> 8 & 255, c & 255);
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr w);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr w, int what, ref int value, int size);
@@ -24,7 +24,7 @@ namespace LiveCabin
         // (dark scroll bars too)
         public static void Scrolls(Control c) { void Do() { try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch (Exception) { } } if (c.IsHandleCreated) Do(); c.HandleCreated += (_, __) => Do(); }
         // a dark title bar, as the rest is
-        public static void Dark(IntPtr w) { try { int on = 1; if (DwmSetWindowAttribute(w, 20, ref on, 4) != 0) DwmSetWindowAttribute(w, 19, ref on, 4); } catch (Exception) { } }
+        public static void Dark(IntPtr w) { try { int on = 1; if (DwmSetWindowAttribute(w, 20, ref on, 4) != 0) DwmSetWindowAttribute(w, 19, ref on, 4); int back = Back.R | Back.G << 8 | Back.B << 16; DwmSetWindowAttribute(w, 35, ref back, 4); } catch (Exception) { } }
         static readonly Dictionary<int, Font> fonts = new Dictionary<int, Font>();
         public static Font Text(double size = 13, bool bold = false) { int k = S(size) * 2 + (bold ? 1 : 0); return fonts.TryGetValue(k, out var f) ? f : fonts[k] = Letters.Font(false, S(size), bold); }
         // the wider one, for what heads something
@@ -33,6 +33,8 @@ namespace LiveCabin
         public const TextFormatFlags One = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter, Wrap = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak;
         static readonly Dictionary<(string, Font), int> wide = new Dictionary<(string, Font), int>();
         public static int Wide(string s, Font f) { if (wide.TryGetValue((s, f), out var w)) return w; if (wide.Count > 3000) wide.Clear(); return wide[(s, f)] = TextRenderer.MeasureText(s, f, new Size(9999, 99), One).Width; }
+        // what something is typed in or chosen from
+        public static void Boxed(Graphics g, Control c, bool focus, bool over) { g.Clear(c.Parent?.BackColor ?? Back); g.SmoothingMode = SmoothingMode.AntiAlias; using (var p = Round(new Rectangle(1, 1, c.Width - 3, c.Height - 3), S(7))) using (var b = new SolidBrush(Card2)) using (var q = new Pen(focus ? Blue : over ? Thumb2 : Line, focus ? 2 : 1)) { g.FillPath(b, p); g.DrawPath(q, p); } }
         public static GraphicsPath Round(Rectangle r, int q) { var p = new GraphicsPath(); int d = Math.Max(1, q * 2); p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p; }
     }
 
@@ -120,6 +122,25 @@ namespace LiveCabin
         }
     }
 
+    // A scroll bar that keeps out of the way: thin, and a little wider under the pointer. What it scrolls glides there
+    sealed class Slim : Sheet
+    {
+        public int Most, Page = 1; double value, to; public Action Scrolled; bool held, over; int grip; readonly Timer glide = new Timer { Interval = 15 }; readonly System.Diagnostics.Stopwatch since = new System.Diagnostics.Stopwatch();
+        public Slim() { AccessibleRole = AccessibleRole.ScrollBar; glide.Tick += (_, __) => { double k = 1 - Math.Exp(-Math.Min(60, since.Elapsed.TotalMilliseconds) / 55); since.Restart(); value += (to - value) * k; if (Math.Abs(to - value) < .6) { value = to; glide.Stop(); } Invalidate(); Scrolled?.Invoke(); }; }
+        protected override void Dispose(bool all) { if (all) glide.Dispose(); base.Dispose(all); }
+        public int Value => (int)Math.Round(value); int End => Math.Max(0, Most - Page);
+        // there at once, or on its way there
+        public void Jump(double v) { glide.Stop(); value = to = Math.Max(0, Math.Min(End, v)); Invalidate(); }
+        public void Go(double v) { to = Math.Max(0, Math.Min(End, v)); if (to == value) return; if (!glide.Enabled) { since.Restart(); glide.Start(); } }
+        public void By(double d) => Go(to + d);
+        public void Fit(int most, int page) { Most = most; Page = Math.Max(1, page); if (to > End || value > End) Jump(Math.Min(to, End)); Invalidate(); }
+        Rectangle Thumb { get { int h = Math.Max(Look.S(28), (int)((double)Height * Page / Math.Max(1, Most))), w = Look.S(over || held ? 8 : 5); return new Rectangle(Width - w - Look.S(2), End == 0 ? 0 : (int)((Height - h) * value / End), w, Math.Min(h, Height)); } }
+        protected override void OnMouseDown(MouseEventArgs e) { var t = Thumb; if (e.Y < t.Top || e.Y > t.Bottom) { Go(value + (e.Y < t.Top ? -1 : 1) * Page * .9); return; } held = true; grip = e.Y - t.Top; Invalidate(); }
+        protected override void OnMouseMove(MouseEventArgs e) { if (!held) return; int room = Height - Thumb.Height; if (room > 0) { Jump((double)(e.Y - grip) * End / room); Update(); Scrolled?.Invoke(); } }
+        protected override void OnMouseUp(MouseEventArgs e) { held = false; Invalidate(); } protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); } protected override void OnMouseLeave(EventArgs e) { over = false; Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e) { e.Graphics.Clear(BackColor); if (End == 0) return; e.Graphics.SmoothingMode = SmoothingMode.AntiAlias; var t = Thumb; using (var p = Look.Round(new Rectangle(t.X, t.Y + 1, t.Width, Math.Max(2, t.Height - 2)), t.Width / 2)) using (var b = new SolidBrush(held ? Look.Mute : over ? Look.Thumb2 : Look.Thumb)) e.Graphics.FillPath(b, p); }
+    }
+
     // how much of something, 0 to 100: dragged, clicked, turned with the wheel or moved with the arrows
     sealed class Slide : Sheet
     {
@@ -150,10 +171,10 @@ namespace LiveCabin
     sealed class Menu : ContextMenuStrip
     {
         public Menu() { Renderer = new Drawn(); BackColor = Look.Card; ForeColor = Look.Fore; Font = Look.Text(13); ShowImageMargin = false; ShowCheckMargin = false; Padding = new Padding(Look.S(4)); DropShadowEnabled = true; }
-        public void Add(string act, string words, string kind, Action<string> press)
+        public void Add(string act, string words, string kind, Action<string> press, int least = 0)
         {
             if (act == "-") { Items.Add(new ToolStripSeparator { AutoSize = false, Height = Look.S(9), Width = Look.S(200) }); return; }
-            var i = new ToolStripMenuItem(words) { Tag = kind.Contains("o"), AutoSize = false, Size = new Size(Look.Wide(words, Look.Text(13)) + Look.S(58), Look.S(32)), ForeColor = Look.Fore, AccessibleName = words, Checked = kind.Contains("o") }; i.Click += (_, __) => press(act); Items.Add(i);
+            var i = new ToolStripMenuItem(words) { Tag = kind.Contains("o"), AutoSize = false, Size = new Size(Math.Max(least - Look.S(10), Look.Wide(words, Look.Text(13)) + Look.S(58)), Look.S(least > 0 ? 28 : 32)), ForeColor = Look.Fore, AccessibleName = words, Checked = kind.Contains("o") }; i.Click += (_, __) => press(act); Items.Add(i);
             int w = Items.OfType<ToolStripMenuItem>().Max(x => x.Width); foreach (ToolStripItem x in Items) x.Width = w;
         }
         sealed class Drawn : ToolStripRenderer
@@ -231,18 +252,18 @@ namespace LiveCabin
     // Lines of words, one below the other, which can be scrolled; in boxes side by side where there are several
     sealed class Lines : Sheet
     {
-        public Action<string> Press; readonly VScrollBar bar = new VScrollBar { Dock = DockStyle.Right, Visible = false }; List<object> lines = new List<object>(); List<object> boxes; object top; int high; readonly List<(Rectangle, string)> spots = new List<(Rectangle, string)>();
+        public Action<string> Press; readonly Slim bar = new Slim { Dock = DockStyle.Right, Visible = false, Width = 12 }; List<object> lines = new List<object>(); List<object> boxes; object top; int high; readonly List<(Rectangle, string)> spots = new List<(Rectangle, string)>();
         public int Margin_ = 10;
-        public Lines() { Controls.Add(bar); Look.Scrolls(bar); bar.Scroll += (_, __) => Invalidate(); SetStyle(ControlStyles.Selectable, true); }
+        public Lines() { Controls.Add(bar); bar.Scrolled = Invalidate; SetStyle(ControlStyles.Selectable, true); }
         public void Set(object l, bool fromTop = false) { lines = Made.List(l); boxes = null; Measure(fromTop); }
         public void Review(object r) { top = r; boxes = Made.List(Made.Of(r, "boxes")); Measure(true); }
         void Measure(bool fromTop)
         {
             using (var g = CreateGraphics()) { high = Draw(g, false, 0); bool want = high > Height; if (want != bar.Visible) { bar.Visible = want; high = Draw(g, false, 0); } }
-            bar.LargeChange = Math.Max(1, Height); bar.SmallChange = Look.S(30); bar.Maximum = Math.Max(0, high - 1); int most = Math.Max(0, high - Height); if (fromTop || bar.Value > most) bar.Value = fromTop ? 0 : most; Invalidate();
+bar.BackColor = BackColor; bar.Width = Look.S(12); bar.Fit(high, Height); if (fromTop) bar.Jump(0); Invalidate();
         }
         protected override void OnResize(EventArgs e) { base.OnResize(e); if (Width > 0 && Height > 0 && IsHandleCreated) Measure(false); }
-        protected override void OnMouseWheel(MouseEventArgs e) { if (bar.Visible) { bar.Value = Math.Max(0, Math.Min(Math.Max(0, high - Height), bar.Value - Math.Sign(e.Delta) * Look.S(54))); Invalidate(); } }
+        protected override void OnMouseWheel(MouseEventArgs e) { if (bar.Visible) bar.By(-e.Delta / 120.0 * Look.S(66)); }
         protected override void OnMouseDown(MouseEventArgs e) { Focus(); foreach (var (r, k) in spots) if (r.Contains(e.Location)) { Press?.Invoke(k); return; } base.OnMouseDown(e); }
         protected override void OnPaint(PaintEventArgs e) { e.Graphics.Clear(BackColor); spots.Clear(); Draw(e.Graphics, true, -(bar.Visible ? bar.Value : 0)); }
         int Draw(Graphics g, bool really, int y)
@@ -263,9 +284,12 @@ namespace LiveCabin
             return at.Max() + m - start;
         }
         int Box(Graphics g, bool really, object b, int x, int y, int w) { y = Say(g, really, Made.Text(b, "title"), Look.Text(13, true), Look.Amber, x, y, w) + Look.S(5); foreach (var l in Made.List(Made.Of(b, "lines"))) y = Line(g, really, l, x, y, w); return y; }
+        // (how high each is, kept: measuring them all is most of what drawing them takes)
+        readonly Dictionary<(string, Font, int), int> tall = new Dictionary<(string, Font, int), int>();
+        int High(Graphics g, string s, Font f, int w) { if (tall.TryGetValue((s, f, w), out var h)) return h; if (tall.Count > 1500) tall.Clear(); return tall[(s, f, w)] = TextRenderer.MeasureText(g, s, f, new Size(w, 99999), Look.Wrap).Height; }
         int Say(Graphics g, bool really, string s, Font f, Color c, int x, int y, int w)
         {
-            int h = TextRenderer.MeasureText(g, s, f, new Size(w, 99999), Look.Wrap).Height; if (really && y + h > 0 && y < Height) TextRenderer.DrawText(g, s, f, new Rectangle(x, y, w, h + 2), c, Look.Wrap); return y + h;
+            int h = High(g, s, f, w); if (really && y + h > 0 && y < Height) TextRenderer.DrawText(g, s, f, new Rectangle(x, y, w, h + 2), c, Look.Wrap); return y + h;
         }
         int Line(Graphics g, bool really, object l, int x, int y, int w)
         {
@@ -277,11 +301,15 @@ namespace LiveCabin
                 case "b": return Say(g, really, s, Look.Text(13, true), Look.Fore, x, y, w) + gap;
                 case "t": return Say(g, really, s, Look.Text(13), Look.Amber, x, y, w) + gap;
                 case "+": { int e = Say(g, really, s, Look.Text(13), Look.Blue, x, y + gap, w); if (really) spots.Add((new Rectangle(x, y, w, e - y), "diary")); return e + gap; }
-                case "%": { double v = double.Parse(s, System.Globalization.CultureInfo.InvariantCulture); int h = Look.S(5); if (really) { using (var b = new SolidBrush(Look.Line)) g.FillRectangle(b, x, y + gap, w, h); using (var b = new SolidBrush(v < 45 ? Look.Bad : v < 65 ? Look.Amber : Look.Good)) g.FillRectangle(b, x, y + gap, (int)(w * v / 100), h); } return y + h + 3 * gap; }
+                case "%": { double v = double.Parse(s, System.Globalization.CultureInfo.InvariantCulture); int h = Look.S(5); if (really) { g.SmoothingMode = SmoothingMode.AntiAlias; using (var p = Look.Round(new Rectangle(x, y + gap, w, h), h / 2)) using (var b = new SolidBrush(Look.Line)) g.FillPath(b, p); int part = Math.Max(h, (int)(w * v / 100)); using (var p = Look.Round(new Rectangle(x, y + gap, part, h), h / 2)) using (var b = new SolidBrush(v < 45 ? Look.Bad : v < 65 ? Look.Amber : Look.Good)) g.FillPath(b, p); } return y + h + 3 * gap; }
                 case "k": { var v = Made.At(l, 2); int vw = Look.Wide(v, Look.Text(13, true)), e = Say(g, really, s, Look.Text(13), Look.Mute, x, y, w - vw - Look.S(8)); if (really) TextRenderer.DrawText(g, v, Look.Text(13, true), new Point(x + w - vw, y), Look.Fore, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding); return e + gap; }
                 case "p": return Say(g, really, s, Look.Text(13), Look.Fore, x, y, w) + gap;
                 // the log: when, what, and what kind of thing it is
-                default: { int t = Look.S(44); var c = Made.At(l, 2); int e = Say(g, really, s, Look.Text(13, c == "mark"), c == "mark" ? Look.Amber : c == "pa" ? Look.Blue : Look.Fore, x + t, y, w - t); if (really && y < Height && e > 0) TextRenderer.DrawText(g, k, Look.Text(13), new Point(x, y), Look.Mute, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding); return e + gap; }
+                default:
+                    {
+                        int t = Look.S(64); var c = Made.At(l, 2); var ink = c == "mark" ? Look.Amber : c == "pa" ? Look.Blue : Look.Fore; int e = Say(g, really, s, Look.Text(13, c == "mark"), ink, x + t, y, w - t), d = Look.S(c == "" ? 5 : 7), mid = x + Look.S(49);
+                        if (really && y < Height && e > -Look.S(8)) { TextRenderer.DrawText(g, k, Look.Text(13), new Point(x, y), Look.Mute, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding); g.SmoothingMode = SmoothingMode.AntiAlias; int at = y + Look.S(8); using (var q = new Pen(Look.Line)) g.DrawLine(q, mid, at, mid, e + gap + Look.S(8)); using (var b = new SolidBrush(c == "" ? Look.Thumb : ink)) g.FillEllipse(b, mid - d / 2f, at - d / 2f, d, d); } return e + gap + Look.S(1);
+                    }
             }
         }
     }
@@ -295,32 +323,52 @@ namespace LiveCabin
     }
 
     // somewhere to type, with what it is for in it until something is typed
-    sealed class Field : TextBox
+    sealed class Field : Sheet
     {
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr w, int m, IntPtr a, string s);
-        readonly string cue; public bool Setting;
-        public Field(string cue) { this.cue = cue; BorderStyle = BorderStyle.FixedSingle; BackColor = Look.Card2; ForeColor = Look.Fore; Font = Look.Text(14); AccessibleName = cue; }
-        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); SendMessage(Handle, 0x1501, (IntPtr)1, cue); }
         // (all of it is chosen as one comes to it, so that typing takes its place)
-        bool fresh; protected override void OnEnter(EventArgs e) { base.OnEnter(e); fresh = true; SelectAll(); }
-        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); if (fresh && SelectionLength == 0) SelectAll(); fresh = false; }
-        protected override bool ProcessCmdKey(ref Message m, Keys k) { if (k == (Keys.Control | Keys.A)) { SelectAll(); return true; } return base.ProcessCmdKey(ref m, k); }
-        public void Put(string s) { if (Text == s) return; Setting = true; Text = s; Setting = false; }
-    }
-    sealed class Pick : ComboBox
-    {
-        public readonly List<string> Keys_ = new List<string>(); public bool Setting; string was = "";
-        public Pick() { DropDownStyle = ComboBoxStyle.DropDownList; FlatStyle = FlatStyle.Flat; BackColor = Look.Card2; ForeColor = Look.Fore; Font = Look.Text(14); DrawMode = DrawMode.OwnerDrawFixed; MaxDropDownItems = 16; Look.Scrolls(this); }
-        public void Put(object list)
+        sealed class Box : TextBox
         {
-            var l = Made.List(list); var s = string.Join("|", l.Select(x => Made.At(x, 0) + Made.At(x, 1))); Setting = true;
-            if (s != was) { was = s; Keys_.Clear(); Items.Clear(); foreach (var x in l) { Keys_.Add(Made.At(x, 0)); Items.Add(Made.At(x, 1)); } }
-            int on = l.FindIndex(x => Made.At(x, 2) == "1"); if (on >= 0 && SelectedIndex != on) SelectedIndex = on; Setting = false;
+            bool fresh; protected override void OnEnter(EventArgs e) { base.OnEnter(e); fresh = true; SelectAll(); } protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); if (fresh && SelectionLength == 0) SelectAll(); fresh = false; }
+            protected override bool ProcessCmdKey(ref Message m, Keys k) { if (k == (Keys.Control | Keys.A)) { SelectAll(); return true; } return base.ProcessCmdKey(ref m, k); }
         }
-        protected override void OnDrawItem(DrawItemEventArgs e)
+        readonly Box box = new Box { BorderStyle = BorderStyle.None, BackColor = Look.Card2, ForeColor = Look.Fore }; bool over; public bool Setting;
+        public Field(string cue)
         {
-            if (e.Index < 0) return; bool on = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0; using (var b = new SolidBrush(on ? Look.Blue : Look.Card2)) e.Graphics.FillRectangle(b, e.Bounds);
-            TextRenderer.DrawText(e.Graphics, Items[e.Index].ToString(), Font, new Rectangle(e.Bounds.X + Look.S(4), e.Bounds.Y, e.Bounds.Width, e.Bounds.Height), on ? Look.On : Look.Fore, Look.One);
+            Controls.Add(box); box.AccessibleName = cue; box.HandleCreated += (_, __) => SendMessage(box.Handle, 0x1501, (IntPtr)1, cue); Cursor = Cursors.IBeam; SetStyle(ControlStyles.Selectable, false);
+            box.TextChanged += (_, e) => OnTextChanged(e); box.KeyDown += (_, e) => OnKeyDown(e); box.GotFocus += (_, __) => Invalidate(); box.LostFocus += (_, __) => Invalidate(); foreach (Control c in new Control[] { box, this }) { c.MouseEnter += (_, __) => { over = true; Invalidate(); }; c.MouseLeave += (_, __) => { over = false; Invalidate(); }; } MouseDown += (_, __) => box.Focus();
+        }
+        public override string Text { get => box == null ? "" : box.Text; set { if (box != null) box.Text = value; } }
+        public new bool Focused => box.Focused; public new bool Focus() => box.Focus();
+        public void Named(string n) { AccessibleName = n; box.AccessibleName = n; }
+        public void Put(string s) { if (Text == s) return; Setting = true; Text = s; Setting = false; }
+        protected override void OnResize(EventArgs e) { base.OnResize(e); box.Font = Look.Text(14); int h = box.PreferredHeight; box.SetBounds(Look.S(10), (Height - h) / 2, Math.Max(1, Width - Look.S(20)), h); }
+        protected override void OnPaint(PaintEventArgs e) => Look.Boxed(e.Graphics, this, box.Focused, over);
+    }
+    // one of several, chosen from a list
+    sealed class Pick : Sheet
+    {
+        public readonly List<string> Keys_ = new List<string>(); readonly List<string> names = new List<string>(); int at = -1; bool over; Menu open; DateTime shut;
+        public Action<string> Chosen;
+        public Pick() { SetStyle(ControlStyles.Selectable, true); TabStop = true; AccessibleRole = AccessibleRole.ComboBox; Cursor = Cursors.Hand; }
+        public void Put(object list) { var l = Made.List(list); Keys_.Clear(); names.Clear(); at = -1; foreach (var x in l) { if (Made.At(x, 2) == "1") at = names.Count; Keys_.Add(Made.At(x, 0)); names.Add(Made.At(x, 1)); } Invalidate(); }
+        void To(int i) { i = Math.Max(0, Math.Min(names.Count - 1, i)); if (i == at || names.Count == 0) return; at = i; Invalidate(); Chosen?.Invoke(Keys_[i]); }
+        void Open()
+        {
+            if ((DateTime.UtcNow - shut).TotalMilliseconds < 200) return; open?.Dispose(); open = new Menu { MinimumSize = new Size(Width, 0) }; open.Closed += (_, __) => { shut = DateTime.UtcNow; Invalidate(); };
+            for (int i = 0; i < names.Count; i++) open.Add(i.ToString(), names[i], i == at ? "o" : "", s => To(int.Parse(s)), Width); open.Show(this, new Point(0, Height + Look.S(3)), ToolStripDropDownDirection.BelowRight); if (at >= 0) open.Items[at].Select();
+        }
+        protected override void Dispose(bool all) { if (all) open?.Dispose(); base.Dispose(all); }
+        protected override void OnMouseDown(MouseEventArgs e) { Focus(); if (e.Button == MouseButtons.Left) Open(); base.OnMouseDown(e); }
+        protected override bool IsInputKey(Keys k) => k == Keys.Up || k == Keys.Down || base.IsInputKey(k);
+        protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down) { if (e.Alt) Open(); else To(at + (e.KeyCode == Keys.Down ? 1 : -1)); e.Handled = true; } else if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter || e.KeyCode == Keys.F4) { Open(); e.Handled = true; } base.OnKeyDown(e); }
+        // (typing the first letter goes to the next one with it)
+        protected override void OnKeyPress(KeyPressEventArgs e) { if (char.IsLetterOrDigit(e.KeyChar)) for (int n = 1; n <= names.Count; n++) { int i = (Math.Max(0, at) + n) % names.Count; if (names[i].Length > 0 && char.ToUpperInvariant(names[i][0]) == char.ToUpperInvariant(e.KeyChar)) { To(i); break; } } base.OnKeyPress(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); } protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); } protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); } protected override void OnMouseLeave(EventArgs e) { over = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Look.Boxed(e.Graphics, this, Focused || open != null && open.Visible, over); if (at >= 0) TextRenderer.DrawText(e.Graphics, names[at], Look.Text(14), new Rectangle(Look.S(10), 0, Width - Look.S(40), Height), Look.Fore, Look.One | TextFormatFlags.EndEllipsis);
+            int x = Width - Look.S(20), y = Height / 2 - Look.S(2), q = Look.S(4); using (var p = new Pen(over ? Look.Fore : Look.Mute, Math.Max(1.5f, Look.Scale * 1.6f))) e.Graphics.DrawLines(p, new[] { new Point(x - q, y), new Point(x, y + q), new Point(x + q, y) });
         }
     }
     sealed class Tick : Sheet

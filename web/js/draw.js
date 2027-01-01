@@ -230,7 +230,7 @@ function tugAt(c, S, L, px, seen) {
 // what the last flight left on the seats
 const LITTER = ['<circle cx="-4" cy="2" r="5" fill="#fff" stroke="#9a958a"/><circle cx="-4" cy="2" r="3" fill="#cdbb9a"/>', '<rect x="-9" y="-7" width="17" height="13" rx="1" fill="#f5f1e6" stroke="#8d959e" transform="rotate(18)"/><path d="M-5 -2H4M-5 1H2" stroke="#8d959e" transform="rotate(18)"/>', '<path d="M-7 -5L6 -7L8 4L-4 6Z" fill="#d8574a" stroke="#0004"/><path d="M-3 -2L4 -3" stroke="#fff" stroke-opacity=".6"/>', '<path d="M-14 -13Q0 -18 13 -11Q17 2 12 13Q-2 17 -14 11Q-10 0 -14 -13Z" fill="#3a5a94" stroke="#0004"/><path d="M-8 -8Q2 -2 8 8" stroke="#fff" stroke-opacity=".2" fill="none"/>'];
 function litter(c, S, L, px) {
-  for (const id of S.turn.litter) { const s = L.byId[id]; if (!s) continue; const i = (s.row * 7 + s.y) % 4, img = picture(`litter ${i}|${px}`, () => LITTER[i], [-20, -20, 40, 40], px); if (img) { c.save(); c.translate(s.x - 2, s.y); c.rotate(s.row); put(c, img, [-20, -20, 40, 40]); c.restore(); } }
+  for (const id of S.turn.litter) { const s = L.byId[id]; if (!s) continue; const i = Math.floor(Math.abs(s.row * 7 + s.y)) % LITTER.length, img = picture(`litter ${i}|${px}`, () => LITTER[i], [-20, -20, 40, 40], px); if (img) { c.save(); c.translate(s.x - 2, s.y); c.rotate(s.row); put(c, img, [-20, -20, 40, 40]); c.restore(); } }
 }
 function truckAt(c, S, L, px, seen) {
   const t = S.turn.truck;
@@ -552,6 +552,25 @@ function small(still, canvas, name) {
   if (u.c.canvas.width != w || u.c.canvas.height != h || !u.c.canvas.id) { u.c.canvas.width = w; u.c.canvas.height = h; }
   u.c.setTransform(1, 0, 0, 1, 0, 0); still.put(u.c, still.s * k, -still.x0 * still.s * k, -still.y0 * still.s * k, w); Object.assign(u, { of: name, x0: still.x0, x1: still.x1, y0: still.y0, y1: still.y1 });
 }
+// What is under and around the aircraft: the concrete of the stand, in slabs, with the line it came in along and the edge of the bay; the asphalt of a
+// taxiway; or the sky, with the haze far below and a few clouds. It is part of the still picture, so it costs nothing while it is looked at
+const AROUND_ = { stand: "#4b5057", taxi: "#3c4046", sky: "#3d5a78" };
+const placeOf = (S) => (["climb", "cruise", "descent", "approach"].includes(S.stage) ? "sky" : ["waiting", "boarding", "parked", "leaving", "turn", "empty"].includes(S.stage) || (S.stage == "ready" && !S.pushed) ? "stand" : "taxi");
+function surroundings(c, L, where) {
+  const m = L.W / 2, x0 = -1600, x1 = L.LEN + 1800, n = (i) => { const v = Math.sin(i * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); };
+  if (where == "sky") {
+    for (let i = 0; i < 46; i++) { const x = x0 + n(i) * (x1 - x0), y = m + (n(i + 50) - 0.5) * 2600, q = 160 + n(i + 100) * 420, a = 0.05 + n(i + 150) * 0.1, g = c.createRadialGradient(x, y, 1, x, y, q); g.addColorStop(0, `rgba(226,236,246,${a.toFixed(3)})`); g.addColorStop(0.55, `rgba(214,227,240,${(a * 0.55).toFixed(3)})`); g.addColorStop(1, "rgba(205,220,236,0)"); c.fillStyle = g; c.beginPath(); c.arc(x, y, q, 0, TAU); c.fill(); }
+    return;
+  }
+  if (where == "stand") {
+    // (slabs of seven and a half metres, each a little lighter or darker than the next)
+    const d = 375; for (let i = Math.floor(x0 / d); i * d < x1; i++) for (let j = -5; j < 5; j++) { const v = n(i * 13 + j * 7); c.fillStyle = v > 0.5 ? `rgba(255,255,255,${((v - 0.5) * 0.07).toFixed(3)})` : `rgba(0,0,0,${((0.5 - v) * 0.12).toFixed(3)})`; c.fillRect(i * d, m + j * d, d, d); }
+    c.fillStyle = "rgba(20,24,30,.42)"; for (let i = Math.floor(x0 / d); i * d < x1; i++) c.fillRect(i * d - 2, m - 5 * d, 4, 10 * d); for (let j = -5; j <= 5; j++) c.fillRect(x0, m + j * d - 2, x1 - x0, 4);
+  }
+  c.fillStyle = where == "stand" ? "#d9b13b" : "#c9a234"; c.fillRect(x0, m - 8, x1 - x0, 16);
+}
+// (the aircraft's own shadow on the ground, softer towards its edge)
+function shadow(c, L) { const a = L.bounds.x0 + 60, w = L.bounds.x1 - L.bounds.x0 - 130; for (let i = 0; i < 6; i++) { c.fillStyle = "rgba(0,0,0,.075)"; rr(c, a - 40 + i * 12, -14 - 66 + i * 11, w + 80 - i * 24, L.W + 28 + 132 - i * 22, 90); c.fill(); } }
 const windowsOf = (L) => (L.windows ||= (L.built ? windowsBuilt : L.suites ? windows777 : !L.kin ? windows747 : windows320)(L));
 export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame = null, layer = "cabin", calm = false, zooming = false } = {}) {
   era = period(S);
@@ -559,6 +578,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   const c = canvas.getContext("2d", { alpha: false }), dpr = canvas.width / canvas.clientWidth || 1, wide = canvas.width, tall = canvas.height, L = L_(S), s = view.k * dpr; let px = fine(view.k, dpr);
   tidy();
   let still = stills.get(canvas); if (!still) { stills.set(canvas, (still = new Still(lod ? "#0e141d" : "#19212e"))); shown.add(still); }
+  const where = lod ? "" : placeOf(S); if (!lod) still.bg = AROUND_[where];
   const x0 = view.x - wide / 2 / s - 60, x1 = view.x + wide / 2 / s + 60, seen = (x) => x > x0 && x < x1;
   // the finest there is of the aircraft while a finer one is made
   const big = !L.kin, { W, LEN, view: VIEW } = L, name = layer == "hold" ? `hold ${big ? L.id : L.aircraft}` : `${layer} ${L.id}${L.smoking ? " smoking" : ""}`,
@@ -568,7 +588,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
     // Close up only the part of the aircraft around the view is made, as the still picture has no more than that either
     const level = Math.min(L.finest, px), hw = wide / 2 / s, tight = level >= 1.4 && LEN > 3 * hw && !whole(s, tall, L.bounds.x0 - 40, L.bounds.x1 + 40), cut = tight ? [Math.max(VIEW[0], Math.floor((view.x - hw * 2.1) / 400) * 400), Math.min(VIEW[0] + VIEW[2], Math.ceil((view.x + hw * 2.1) / 400) * 400)] : null, BOX = cut ? [cut[0], VIEW[1], cut[1] - cut[0], VIEW[3]] : VIEW, sceneOf = (x) => `scene ${name} ${x}${cut && x == level ? ` ${cut}` : ""}`;
     still.now = px;
-    const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (waits() ? Math.floor(t / 400) : "") : "", keyOf = (at) => [name, at, S.turn && !lod ? S.turn.litter.length + (waits() ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
+    const bags = layer == "hold" ? S.hold.items.reduce((a, x) => a + (x.st == "in" ? 1 : 0), 0) + S.hold.st + (waits() ? Math.floor(t / 400) : "") : "", keyOf = (at) => [name, where, at, S.turn && !lod ? S.turn.litter.length + (waits() ? Math.floor(t / 400) : "") : "", bags].join("|"), ends = [L.bounds.x0 - 40, L.bounds.x1 + 40];
     // The aircraft itself is only wanted while the still picture is made: once that has all of it, it is let go of
     const key = keyOf(level), done = still.key == key && !still.stale(key, s, view, wide, tall, ...ends, t), edge = !still.all && (view.x - hw * 1.5 < still.x0 && still.x0 > ends[0] || view.x + hw * 1.5 > still.x1 && still.x1 < ends[1]);
     let at = level, back = done && !edge ? null : picture(sceneOf(level), draws, BOX, level, true), from = BOX;
@@ -576,7 +596,8 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
     if (!back && !done) for (const x of [2.6, 1.8, 1.4, 1.1, 0.8, 0.55]) { const k = kept.get(`scene ${name} ${x}`); if (k?.img) { back = k.img; from = k.box; at = x; break; } }
     if (!back && !done && still.of == name) at = null;
     const made = at == null ? false : still.fit(keyOf(back || done ? at : 0), s, view, wide, tall, ...ends, t, (c) => {
-        // the wings, fading away from the aircraft
+  if (!lod) { surroundings(c, L, where); if (where != "sky" && layer != "upper") shadow(c, L); }
+              // the wings, fading away from the aircraft
         const [w0, w1, w2, w3, w4, far] = L.wing;
         if (layer != "upper") for (const up of [-1, 1]) {
           const y = up < 0 ? -14 : W + 14, g = c.createLinearGradient(0, y, 0, y + up * far); g.addColorStop(0, "#8b95a5"); g.addColorStop(1, "#8b95a500");

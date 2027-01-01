@@ -129,10 +129,10 @@ namespace LiveCabin
 
         void Mouse()
         {
-            Point from = default; double moved = 0; bool held = false, inStrip = false; string N(double v) => v.ToString("0.##", I); double D(double v) => v / Look.Scale;
-            scene.MouseDown += (_, e) => { scene.Focus(); if (e.Button != MouseButtons.Left) return; from = e.Location; moved = 0; held = true; inStrip = e.Y < StripHigh; if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; } };
-            scene.MouseMove += (_, e) => { if (!held) return; if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; return; } moved += Math.Abs(e.X - from.X) + Math.Abs(e.Y - from.Y); if (moved > 5) { js.String($"app.drag({T},{N(D(e.X - from.X))},{N(D(e.Y - from.Y))});''"); due = 0; } from = e.Location; };
-            scene.MouseUp += (_, e) => { if (!held) return; held = false; if (!inStrip && moved <= 5) { js.String($"app.pick({T},{N(D(e.X))},{N(D(e.Y - StripHigh))});''"); due = 0; } Take(); };
+            Point from = default; double moved = 0, vx = 0, vy = 0, when = 0, near = 0; bool held = false, inStrip = false; string N(double v) => v.ToString("0.##", I); double D(double v) => v / Look.Scale;
+            scene.MouseDown += (_, e) => { scene.Focus(); if (e.Button != MouseButtons.Left) return; from = e.Location; moved = 0; held = true; vx = vy = 0; when = clock.Elapsed.TotalMilliseconds; js.String("app.still();''"); inStrip = e.Y < StripHigh; if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; } };
+            scene.MouseMove += (_, e) => { double now = clock.Elapsed.TotalMilliseconds; if (!held) { if (!front && now - near > 500) { near = now; js.String($"app.touch({T});''"); } return; } { double dt = Math.Max(1, now - when), k = Math.Min(1, dt / 45); vx += ((e.X - from.X) / dt - vx) * k; vy += ((e.Y - from.Y) / dt - vy) * k; when = now; } if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; return; } moved += Math.Abs(e.X - from.X) + Math.Abs(e.Y - from.Y); if (moved > 5) { js.String($"app.drag({T},{N(D(e.X - from.X))},{N(D(e.Y - from.Y))});''"); due = 0; } from = e.Location; };
+            scene.MouseUp += (_, e) => { if (!held) return; held = false; if (!inStrip && moved <= 5) { js.String($"app.pick({T},{N(D(e.X))},{N(D(e.Y - StripHigh))});''"); due = 0; } else if (!inStrip && clock.Elapsed.TotalMilliseconds - when < 60) { js.String($"app.fling({T},{N(D(vx))},{N(D(vy))});''"); due = 0; } Take(); };
             scene.MouseWheel += (_, e) => { js.String($"app.zoom({T},{Math.Exp(e.Delta * .0014).ToString("0.####", I)},{N(D(e.X))},{N(D(Math.Max(0, e.Y - StripHigh)))});''"); due = 0; };
             scene.KeyDown += (_, e) => { int x = e.KeyCode == Keys.Left ? 1 : e.KeyCode == Keys.Right ? -1 : 0, y = e.KeyCode == Keys.Up ? 1 : e.KeyCode == Keys.Down ? -1 : 0; if (x != 0 || y != 0) js.String($"app.drag({T},{x * 90},{y * 60});''"); else if (e.KeyCode == Keys.Oemplus || e.KeyCode == Keys.Add) Press("in"); else if (e.KeyCode == Keys.OemMinus || e.KeyCode == Keys.Subtract) Press("out"); else return; e.Handled = true; due = 0; Take(); };
             scene.Resize += (_, __) => { repaint = true; due = 0; };
@@ -221,8 +221,15 @@ namespace LiveCabin
     sealed class Facts : Sheet
     {
         List<object> all = new List<object>(); public void Set(object l) { all = Made.List(l); Invalidate(); }
-        IEnumerable<(string, string, int, int)> Each(int w) { int x = Look.S(10), y = Look.S(5); foreach (var f in all) { string k = Made.At(f, 0), v = Made.At(f, 1); int n = Look.Wide(k, Look.Text(13)) + Look.S(5) + Look.Wide(v, Look.Text(13, true)); if (x > Look.S(10) && x + n > w - Look.S(8)) { x = Look.S(10); y += Look.S(20); } yield return (k, v, x, y); x += n + Look.S(16); } }
-        public int Place(int w) { int y = 0; foreach (var (_, __, ___, at) in Each(w)) y = at; return all.Count == 0 ? 0 : y + Look.S(25); }
-        protected override void OnPaint(PaintEventArgs e) { e.Graphics.Clear(BackColor); const TextFormatFlags F = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding; foreach (var (k, v, x, y) in Each(Width)) { TextRenderer.DrawText(e.Graphics, k, Look.Text(13), new Point(x, y), Look.Mute, F); TextRenderer.DrawText(e.Graphics, v, Look.Text(13, true), new Point(x + Look.Wide(k, Look.Text(13)) + Look.S(5), y), Look.Fore, F); } }
+// each with what it is below it; those that come to nothing are fainter
+        IEnumerable<(string, string, int, int, int)> Each(int w)
+        {
+            int most = 0, least = 0, x = Look.S(12), y = Look.S(7); var wide = all.Select(f => Math.Max(Look.Wide(Made.At(f, 0), Look.Text(11.5)), Look.Wide(Made.At(f, 1), Look.Text(15, true)))).ToList(); least = wide.Sum(); most = all.Count; if (most == 0) yield break;
+            // (spread out over the row where there is room)
+            int gap = Math.Max(Look.S(14), Math.Min(Look.S(30), (w - 2 * x - least) / Math.Max(1, most - 1)));
+            for (int i = 0; i < all.Count; i++) { if (x > Look.S(12) && x + wide[i] > w - Look.S(8)) { x = Look.S(12); y += Look.S(41); } yield return (Made.At(all[i], 0), Made.At(all[i], 1), x, y, wide[i]); x += wide[i] + gap; }
+        }
+        public int Place(int w) { int y = 0; foreach (var f in Each(w)) y = f.Item4; return all.Count == 0 ? 0 : y + Look.S(42); }
+        protected override void OnPaint(PaintEventArgs e) { e.Graphics.Clear(BackColor); const TextFormatFlags F = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding; foreach (var (k, v, x, y, _) in Each(Width)) { TextRenderer.DrawText(e.Graphics, v, Look.Text(15, true), new Point(x, y), v == "0" ? Look.Dim : Look.Fore, F); TextRenderer.DrawText(e.Graphics, k, Look.Text(11.5), new Point(x, y + Look.S(19)), Look.Mute, F); } }
     }
 }

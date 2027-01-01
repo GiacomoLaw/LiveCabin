@@ -113,7 +113,8 @@ export class Canvas {
 // a picture made of SVG. box is what of it is shown, and px how fine
 export function picture(svg, [x, y, w, h], px, big) {
   const id = 100 + ++images, width = Math.ceil(w * px), height = Math.ceil(h * px);
-  strings.push(svg); put(OP.picture, id, x, y, w, h, width, height, big ? 1 : 0);
+  // (one with nothing in it shows nothing, and is no reason to stop)
+  strings.push(typeof svg == "string" && svg ? svg : "<g></g>"); put(OP.picture, id, x, y, w, h, width, height, big ? 1 : 0);
   return { id, width, height, close() { if (!this.id) return; put(OP.free, this.id); this.id = this.width = this.height = 0; } };
 }
 export function lost() { shades.clear(); lines += 1000; now = [NaN]; }
