@@ -27,7 +27,7 @@ namespace LiveCabin
             try { var eco = new PowerThrottling { Version = 1, ControlMask = 1, StateMask = 1 }; SetProcessInformation(p.Handle, 4, ref eco, (uint)Marshal.SizeOf(typeof(PowerThrottling))); } catch (Exception) { }
         }
 
-        static bool away, behind;
+        static bool away, behind, hand;
 
         // whether the window is out of sight
         public static void Away(bool on)
@@ -45,12 +45,21 @@ namespace LiveCabin
             StayOutOfTheWay(Process.GetCurrentProcess());
         }
 
+        // While somebody drags or zooms the cabin it is not held back to save power, and for two seconds after: on a processor that is, the picture would stutter
+        // under the hand. It still comes after everything else on the PC that is at the usual priority
+        public static void Hand(bool on)
+        {
+            if (hand == on) return;
+            hand = on;
+            StayOutOfTheWay(Process.GetCurrentProcess());
+        }
+
         public static void StayOutOfTheWay(Process p)
         {
             try { p.PriorityClass = away || behind ? ProcessPriorityClass.Idle : ProcessPriorityClass.BelowNormal; } catch (Exception) { }
             try
             {
-                var eco = new PowerThrottling { Version = 1, ControlMask = 1, StateMask = 1 };
+                var eco = new PowerThrottling { Version = 1, ControlMask = 1, StateMask = hand && !away && !behind ? 0u : 1u };
                 SetProcessInformation(p.Handle, 4, ref eco, (uint)Marshal.SizeOf(typeof(PowerThrottling)));
             }
             catch (Exception) { } // (Windows without efficiency mode: the priority does it)

@@ -113,12 +113,14 @@ function keep(update = false) { renewing ||= update; keptAt = Date.now(); if (S 
 
 // Drawn as smoothly as the screen while this is in front, and about 15 times a second behind X-Plane (or 30, with Smooth on). A frame that would look
 // the same is not drawn again (draw.js)
-let touched = -1e9, front = true, idle = 0, stripAt = -1e9, stripNew = false;
+let touched = -1e9, front = true, idle = 0, stripAt = -1e9, stripNew = false, beat = 1000 / 60;
 const now = () => performance.now(), behind = () => !front && now() - touched > 1500;
 function pause() {
-  if (now() - touched < 1500) return 15;
-  const least = !behind() ? 15 : prefs.smooth ? 32 : 65;
-  return Math.max(idle > 3 ? (behind() ? 130 : 50) : least, 15);
+  // (in step with the screen: every picture it shows, or on a quick one every second or third, about 60 a second, and up to 144 under the hand)
+  const each = (ms) => { const n = Math.max(1, Math.round(ms / beat)); return n > 1 ? n * beat * 0.995 : beat * 0.85; };
+  if (now() - touched < 1500) return each(6.9);
+  if (behind()) return idle > 3 ? 130 : prefs.smooth ? 32 : 65;
+  return idle > 3 ? 50 : each(16.7);
 }
 
 // ---------- sound ----------
@@ -465,8 +467,8 @@ globalThis.app = {
     if (k?.S && Date.now() - k.at < 12 * 36e5) { start(k.flight, false, resume(k.S)); if (k.demo) { demo = { ...k.demo, at: Date.now() }; putBy(null); } } else loadAirports();
   },
   // a frame: gives how long to wait for the next, in milliseconds, or less than nothing where there was nothing new to draw
-  frame(t, w, h, strip, dpi) {
-    host.time = t; host.turn(); if (!S || looking) return -200; begin(); native.left = t - touched < 1500 ? 10 : 20; native.was = native.short; native.short = false; stripNew = false;
+  frame(t, w, h, strip, dpi, every = 16.7, took = 0) {
+    host.time = t; host.turn(); if (!S || looking) return -200; begin(); beat = every; native.slow = took > 11 ? 0.3 : took > 6 ? 0.6 : 1; native.left = Math.ceil((t - touched < 1500 ? 10 : 20) * native.slow); native.was = native.short; native.short = false; stripNew = false;
     for (const [c, high] of [[view$, h], [strip$, strip]]) if (c.width != w || c.height != high) { c.width = w; c.height = high; c.clientWidth = w / dpi; c.clientHeight = high / dpi; if (c == strip$) stripAt = -1e9; }
     advance(); const same = paint(t) === false; idle = same ? idle + 1 : 0; const any = end();
     return same && !stripNew && !any ? -pause() : pause();

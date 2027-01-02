@@ -7,6 +7,9 @@ const highOf = (s, h) => Math.ceil((2 * (h / 2 / s) + OVER) * s);
 // whether a still picture at this size has all of the aircraft
 export const whole = (s, h, x0, x1) => (x1 - x0) * s * highOf(s, h) <= MOST;
 
+const old = [];
+export const clearOut = (n = 1) => { while (n-- > 0 && old.length) { const x = old.pop(); for (const k of ["bare", "full"]) if (x[k]) x[k].canvas.width = 0; } };
+
 export class Still {
   constructor(bg) { this.bg = bg; this.strips = []; this.spare = []; this.key = null; this.n = 0; this.s = 0; this.last = 0; this.since = 0; this.i = 0; }
   // the first and the last strip (not included) that reach from a to b
@@ -62,6 +65,9 @@ export class Still {
     if (new_.length) { this.ends(x0, x1); this.clear(3); } return new_;
   }
   clear(most) { while (this.spare.length > most) { const x = this.spare.pop(); for (const k of ["bare", "full"]) if (x[k]) x[k].canvas.width = 0; } }
+  // (what it was made of is let go of a little at a time: a great many pictures at once take as long as a frame)
+  leave() { old.push(...this.strips, ...this.spare); this.strips = []; this.spare = []; this.key = null; }
+  strip(i) { return [((this.i + i) * STRIP) / this.s, ((this.i + i + 1) * STRIP) / this.s]; }
   free() { this.spare.push(...this.strips); this.strips = []; this.clear(0); this.key = null; }
   // whether it has all that is in view
   covers(s, ox, oy, w, h) { return ox + this.x0 * s <= 0.5 && ox + this.x1 * s >= w - 0.5 && oy + this.y0 * s <= 0.5 && oy + this.y1 * s >= h - 0.5; }

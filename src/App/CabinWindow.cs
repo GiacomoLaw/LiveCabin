@@ -19,7 +19,9 @@ namespace LiveCabin
     // The window: small, above X-Plane if wanted, and where it was left. The cabin itself is worked out by web/js, run by Engine, and drawn by Painter
     sealed class CabinWindow : Form
     {
-        [DllImport("user32.dll")] static extern uint MsgWaitForMultipleObjects(uint n, IntPtr h, bool all, uint ms, uint mask);
+        [DllImport("user32.dll")] static extern uint MsgWaitForMultipleObjects(uint n, IntPtr[] h, bool all, uint ms, uint mask);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateWaitableTimerExW(IntPtr security, string name, uint flags, uint access); [DllImport("kernel32.dll")] static extern bool SetWaitableTimer(IntPtr timer, ref long due, int period, IntPtr done, IntPtr arg, bool resume);
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateDC(string driver, string device, string output, IntPtr mode); [DllImport("gdi32.dll")] static extern int GetDeviceCaps(IntPtr dc, int what); [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
         readonly Engine js; readonly Painter painter; readonly unsafe float* list; readonly Link link; readonly Updates updates = new Updates(); readonly Voice voice = new Voice(); Release found; bool busy;
         readonly Stopwatch clock = Stopwatch.StartNew(); readonly string place = Path.Combine(Program.Folder, "window.txt"), prefs = Path.Combine(Program.Folder, "settings.json");
         readonly Bar head = new Bar(), update = new Bar(Look.Card), act = new Bar(), tools = new Bar(); readonly Sheet edge = new Sheet { BackColor = Look.Line }, edge2 = new Sheet { BackColor = Look.Line }; readonly Bar reviewBar = new Bar(); readonly Lines review = new Lines(), who = new Lines { BackColor = Look.Card }, log = new Lines(); readonly Btn unpick = new Btn("unpick", "×"); readonly Facts facts = new Facts(); readonly Scene scene = new Scene(); readonly Found finds = new Found(); readonly SetupPage setup; readonly NextForm next;
@@ -99,48 +101,72 @@ namespace LiveCabin
         // ---------- the drawing ----------
         int High => scene.Height - StripHigh; int StripHigh => Math.Min(Look.S(46), scene.Height / 4);
         // One look at whether it is time for something; gives how long there is until the next, in milliseconds
-        public uint Turn()
+        public double Turn()
         {
             if (turning || IsDisposed) return 20; turning = true;
-            try { uint ms = Go(); return ms; }
+            try { return Go(); }
             // (something wrong with one frame is no reason to close: the drawing is made anew, and what happened is written down)
             catch (Exception e) { Program.Wrong(e); painter.Reset(); double t = clock.Elapsed.TotalMilliseconds; due = Math.Max(due, t + Math.Min(5000, 200 * ++wrong)); ticked = t; return 100; }
             finally { turning = false; }
         }
         int wrong;
-        unsafe uint Go()
+        unsafe double Go()
         {
             {
-                double t = clock.Elapsed.TotalMilliseconds; if (t - looked > 500) { looked = t; Seen(); } if (t - stated > 1000) { stated = t; js.String($"app.state({T},{Engine.Quote(link.ToJson(DateTime.UtcNow))});''"); }
+                double t = clock.Elapsed.TotalMilliseconds; if (t - looked > 500) { looked = t; Seen(); Performance.Hand(front && !away && t - hand < 2000); } if (t - stated > 1000) { stated = t; js.String($"app.state({T},{Engine.Quote(link.ToJson(DateTime.UtcNow))});''"); }
                 bool shown = page == "flight" && !away && scene.Width > 8 && High > 8;
                 if (shown && t >= due)
                 {
                     painter.Size(scene.Width, scene.Height, StripHigh); if (painter.Lost) { js.String($"app.lost({T});''"); painter.Ready(); repaint = false; } else if (repaint) { js.String("app.again();''"); repaint = false; }
-                    double began = clock.Elapsed.TotalMilliseconds, wait = js.Number($"app.frame({T},{scene.Width},{High},{StripHigh},{Look.Scale.ToString(I)})");
-                    if (wait > 0) { List<object> words = list[1] > 0 ? Made.List(Json.Parse(js.String("app.strings()"))) : null; Took("cabin", began); began = clock.Elapsed.TotalMilliseconds; painter.Draw(list, i => (string)words[i]); Took("drawing", began); foreach (var x in painter.Spent) Took("- " + x.Key, clock.Elapsed.TotalMilliseconds - x.Value); frames++; if (wrong > 0 && frames % 200 == 0) wrong = 0; } due = t + Math.Abs(wait);
+                    Gap(t); double began = clock.Elapsed.TotalMilliseconds, wait = js.Number($"app.frame({T},{scene.Width},{High},{StripHigh},{Look.Scale.ToString(I)},{Beat(t).ToString("0.###", I)},{drawing.ToString("0.#", I)})");
+                    if (wait > 0) { List<object> words = list[1] > 0 ? Made.List(Json.Parse(js.String("app.strings()"))) : null; Took("cabin", began); began = clock.Elapsed.TotalMilliseconds; painter.Draw(list, i => (string)words[i]); Took("drawing", began); drawing = Math.Max(clock.Elapsed.TotalMilliseconds - began - (painter.Spent.TryGetValue("showing", out var sh) ? sh : 0), drawing * .6); foreach (var x in painter.Spent) Took("- " + x.Key, clock.Elapsed.TotalMilliseconds - x.Value); frames++; if (watched && clock.Elapsed.TotalMilliseconds - t > worst) { worst = clock.Elapsed.TotalMilliseconds - t; why = $"{worst:0.0}: cabin {began - t:0.0}, " + string.Join(", ", painter.Spent.Select(x => $"{x.Key} {x.Value:0.0}")); } if (wrong > 0 && frames % 200 == 0) wrong = 0; } wait = Math.Abs(wait); due = (t - due < wait * .4 ? due : t) + wait; // (from when it was due, not from when it began: that way they stay in step)
                 }
                 if (t - ticked > (front || !shown ? 500 : 1000)) { ticked = t; double began = clock.Elapsed.TotalMilliseconds; js.String($"app.tick({T},{(shown ? "false" : "true")});''"); Take(); Took("once a second", began); // (only while nobody is looking closely: everything waits for it)
                     if (t - tidied > 300000 && (!front || away) && t - moved > 20000) { tidied = t; began = clock.Elapsed.TotalMilliseconds; js.Tidy(); Took("tidying", began); } }
-                double left = Math.Min(shown ? due : double.MaxValue, ticked + 500) - clock.Elapsed.TotalMilliseconds; return (uint)Math.Max(1, Math.Min(500, left));
+                double left = Math.Min(shown ? due : double.MaxValue, ticked + 500) - clock.Elapsed.TotalMilliseconds; return Math.Max(0, Math.Min(500, left));
             }
         }
         // what took longest lately, by what it was, for finding out what holds it up: also in the report of a problem
         readonly Dictionary<string, (double Most, double Ever, int Long)> times = new Dictionary<string, (double, double, int)>();
         void Took(string what, double from) { double ms = clock.Elapsed.TotalMilliseconds - from; times.TryGetValue(what, out var w); times[what] = (Math.Max(w.Most, ms), Math.Max(w.Ever, ms), w.Long + (ms > 20 ? 1 : 0)); }
+        // (and how evenly frames follow one another while somebody has a hand on it: only for Watch)
+        readonly List<double> gaps = new List<double>(); double drew = -1e9, worst; string why = ""; bool watched;
+        void Gap(double t) { if (watched && t - hand < 1200 && t - drew < 200) gaps.Add(t - drew); drew = t; }
+        string Even() { if (gaps.Count < 5) return ""; gaps.Sort(); var s = $"a frame every {gaps.Average():0.0} (half under {gaps[gaps.Count / 2]:0.0}, 95 in 100 under {gaps[gaps.Count * 95 / 100]:0.0}, most {gaps[gaps.Count - 1]:0.0}), "; gaps.Clear(); s += "the longest " + why + "; "; worst = 0; why = ""; return s; }
         string Slow(bool lately) { var s = string.Join(", ", times.Select(x => $"{x.Key} {(lately ? x.Value.Most : x.Value.Ever):0.0}{(x.Value.Long > 0 ? $" ({x.Value.Long} over 20)" : "")}")); if (lately) foreach (var k in times.Keys.ToList()) times[k] = (0, times[k].Ever, times[k].Long); return s; }
         // (for finding out what it takes: a line every five seconds)
-        public void Watch() { var w = new Timer { Interval = 5000 }; w.Tick += (_, __) => { using (var p = Process.GetCurrentProcess()) Console.WriteLine($"{T} private {p.PrivateMemorySize64 / 1048576} set {p.WorkingSet64 / 1048576} net {GC.GetTotalMemory(false) / 1048576} cpu {p.TotalProcessorTime.TotalSeconds:0.0} frames {frames} | {painter.Held} | ms: {Slow(true)} | {js.Heap()} {js.String("app.memory()")}"); }; w.Start(); }
+        public void Watch() { watched = true; var w = new Timer { Interval = 5000 }; w.Tick += (_, __) => { using (var p = Process.GetCurrentProcess()) Console.WriteLine($"{T} private {p.PrivateMemorySize64 / 1048576} set {p.WorkingSet64 / 1048576} net {GC.GetTotalMemory(false) / 1048576} cpu {p.TotalProcessorTime.TotalSeconds:0.0} frames {frames} | {painter.Held} | ms: {Even()}{Slow(true)} | {js.Heap()} {js.String("app.memory()")}"); }; w.Start(); }
         int frames;
-        public void Run() { Show(); while (Created) { Application.DoEvents(); if (!Created) break; uint ms = Turn(); MsgWaitForMultipleObjects(0, IntPtr.Zero, false, ms, 0x1cff); } }
+        public void Run() { Show(); while (Created) { Application.DoEvents(); if (!Created) break; double ms = Turn(); Wait(ms); } }
+        // Waits for as long as it says, or until there is something to do. Left to itself Windows wakes it up 64 times a second at the most, so that a wait of
+        // one millisecond can take sixteen, and the next frame comes too late for the screen: a timer of its own keeps to the time. (On an older Windows
+        // without one, a short wait is none at all)
+        readonly IntPtr[] bell = { CreateWaitableTimerExW(IntPtr.Zero, null, 2, 0x1f0003) };
+        void Wait(double ms)
+        {
+            if (ms < .25) return;
+            if (ms < 60 && bell[0] != IntPtr.Zero) { long until = -(long)(ms * 10000); if (SetWaitableTimer(bell[0], ref until, 0, IntPtr.Zero, IntPtr.Zero, false)) { MsgWaitForMultipleObjects(1, bell, false, 500, 0x1cff); return; } }
+            if (bell[0] == IntPtr.Zero && ms < 3 && front) return; MsgWaitForMultipleObjects(0, null, false, (uint)Math.Ceiling(ms), 0x1cff);
+        }
+        // how long the screen it is on shows each picture, in milliseconds
+        double beat = 1000 / 60.0, asked = -1e9, drawing, hand = -1e9;
+        double Beat(double t)
+        {
+            if (t - asked < 10000) return beat; asked = t; var dc = CreateDC(null, Screen.FromHandle(Handle).DeviceName, null, IntPtr.Zero); int hz = dc == IntPtr.Zero ? 60 : GetDeviceCaps(dc, 116); if (dc != IntPtr.Zero) DeleteDC(dc);
+            return beat = 1000.0 / (hz < 24 || hz > 500 ? 60 : hz);
+        }
 
+        // (the next frame as soon as the screen can show it, and not one for every move of a mouse that tells of a thousand a second)
+        void Soon() => due = Math.Min(due, drew + Math.Max(5.9, beat * .85));
         void Mouse()
         {
             Point from = default; double moved = 0, vx = 0, vy = 0, when = 0, near = 0; bool held = false, inStrip = false; string N(double v) => v.ToString("0.##", I); double D(double v) => v / Look.Scale;
-            scene.MouseDown += (_, e) => { scene.Focus(); if (e.Button != MouseButtons.Left) return; from = e.Location; moved = 0; held = true; vx = vy = 0; when = clock.Elapsed.TotalMilliseconds; js.String("app.still();''"); inStrip = e.Y < StripHigh; if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; } };
-            scene.MouseMove += (_, e) => { double now = clock.Elapsed.TotalMilliseconds; this.moved = now; if (!held) { if (!front && now - near > 500) { near = now; js.String($"app.touch({T});''"); } return; } { double dt = Math.Max(1, now - when), k = Math.Min(1, dt / 45); vx += ((e.X - from.X) / dt - vx) * k; vy += ((e.Y - from.Y) / dt - vy) * k; when = now; } if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); due = 0; return; } moved += Math.Abs(e.X - from.X) + Math.Abs(e.Y - from.Y); if (moved > 5) { js.String($"app.drag({T},{N(D(e.X - from.X))},{N(D(e.Y - from.Y))});''"); due = 0; } from = e.Location; };
-            scene.MouseUp += (_, e) => { if (!held) return; held = false; if (!inStrip && moved <= 5) { js.String($"app.pick({T},{N(D(e.X))},{N(D(e.Y - StripHigh))});''"); due = 0; } else if (!inStrip && clock.Elapsed.TotalMilliseconds - when < 60) { js.String($"app.fling({T},{N(D(vx))},{N(D(vy))});''"); due = 0; } Take(); };
-            scene.MouseWheel += (_, e) => { js.String($"app.zoom({T},{Math.Exp(e.Delta * .0014).ToString("0.####", I)},{N(D(e.X))},{N(D(Math.Max(0, e.Y - StripHigh)))});''"); due = 0; };
-            scene.KeyDown += (_, e) => { int x = e.KeyCode == Keys.Left ? 1 : e.KeyCode == Keys.Right ? -1 : 0, y = e.KeyCode == Keys.Up ? 1 : e.KeyCode == Keys.Down ? -1 : 0; if (x != 0 || y != 0) js.String($"app.drag({T},{x * 90},{y * 60});''"); else if (e.KeyCode == Keys.Oemplus || e.KeyCode == Keys.Add) Press("in"); else if (e.KeyCode == Keys.OemMinus || e.KeyCode == Keys.Subtract) Press("out"); else return; e.Handled = true; due = 0; Take(); };
+            void Held() { bool first = clock.Elapsed.TotalMilliseconds - hand > 2000; hand = clock.Elapsed.TotalMilliseconds; if (first && front) Performance.Hand(true); }
+            scene.MouseDown += (_, e) => { scene.Focus(); Held(); if (e.Button != MouseButtons.Left) return; from = e.Location; moved = 0; held = true; vx = vy = 0; when = clock.Elapsed.TotalMilliseconds; js.String("app.still();''"); inStrip = e.Y < StripHigh; if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); Soon(); } };
+            scene.MouseMove += (_, e) => { double now = clock.Elapsed.TotalMilliseconds; this.moved = now; if (!held) { if (!front && now - near > 500) { near = now; js.String($"app.touch({T});''"); } return; } { double dt = Math.Max(1, now - when), k = Math.Min(1, dt / 45); vx += ((e.X - from.X) / dt - vx) * k; vy += ((e.Y - from.Y) / dt - vy) * k; when = now; } if (inStrip) { js.String($"app.strip({T},{N(D(e.X))});''"); Soon(); return; } moved += Math.Abs(e.X - from.X) + Math.Abs(e.Y - from.Y); if (moved > 5) { Held(); js.String($"app.drag({T},{N(D(e.X - from.X))},{N(D(e.Y - from.Y))});''"); Soon(); } from = e.Location; };
+            scene.MouseUp += (_, e) => { if (!held) return; held = false; if (!inStrip && moved <= 5) { js.String($"app.pick({T},{N(D(e.X))},{N(D(e.Y - StripHigh))});''"); Soon(); } else if (!inStrip && clock.Elapsed.TotalMilliseconds - when < 60) { js.String($"app.fling({T},{N(D(vx))},{N(D(vy))});''"); Soon(); } Take(); };
+            scene.MouseWheel += (_, e) => { Held(); js.String($"app.zoom({T},{Math.Exp(e.Delta * .0014).ToString("0.####", I)},{N(D(e.X))},{N(D(Math.Max(0, e.Y - StripHigh)))});''"); Soon(); };
+            scene.KeyDown += (_, e) => { int x = e.KeyCode == Keys.Left ? 1 : e.KeyCode == Keys.Right ? -1 : 0, y = e.KeyCode == Keys.Up ? 1 : e.KeyCode == Keys.Down ? -1 : 0; if (x != 0 || y != 0) js.String($"app.drag({T},{x * 90},{y * 60});''"); else if (e.KeyCode == Keys.Oemplus || e.KeyCode == Keys.Add) Press("in"); else if (e.KeyCode == Keys.OemMinus || e.KeyCode == Keys.Subtract) Press("out"); else return; e.Handled = true; Soon(); Take(); };
             scene.Resize += (_, __) => { repaint = true; due = 0; };
         }
 
