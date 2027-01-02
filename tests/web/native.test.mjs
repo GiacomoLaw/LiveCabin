@@ -485,3 +485,29 @@ test("readings that are not numbers never reach the cabin", () => {
   assert.equal(S.stage, "cruise");
   for (const p of [...S.people, ...S.crew, ...S.pilots]) assert.ok(Number.isFinite(p.x + p.y), p.act);
 });
+
+test("every aircraft there is can be chosen on the first screen, and every cabin of it", async () => {
+  const { a, ui, take, soon } = open(),
+    found = new Set();
+  await soon();
+  take();
+  const crafts = ui.setup.crafts.map((x) => x[0]);
+  assert.deepEqual(new Set(crafts), new Set(Object.values(LAYOUTS).map((l) => l.aircraft || "a320")));
+  assert.deepEqual(
+    ui.setup.crafts.map((x) => x[1].split(" ")[0]),
+    [...ui.setup.crafts.map((x) => x[1].split(" ")[0])].sort(),
+    "one maker after another",
+  );
+  for (const craft of crafts) {
+    a.set("craft", craft);
+    take();
+    assert.equal(ui.setup.crafts.find((x) => x[2])[0], craft);
+    for (const { k } of [...ui.setup.cabins]) {
+      a.set("layout", k);
+      take();
+      assert.equal(ui.setup.cabins.find((x) => x.on).k, k);
+      found.add(k);
+    }
+  }
+  assert.deepEqual(found, new Set(Object.keys(LAYOUTS)));
+});

@@ -1001,15 +1001,12 @@ function setup() {
     arrHint: hint("arr"),
     length: formNote?.text || length(),
     bad: formNote?.bad ? 1 : 0,
-    crafts: ["Airbus", "Boeing", "Embraer"].flatMap((m) =>
-      Object.entries(AIRCRAFT)
-        .filter(([, a]) => a.name.startsWith(m))
-        .sort((a, b) => a[1].name.localeCompare(b[1].name, "en", { numeric: true }))
-        .map(([k, { name }]) => {
-          const n = choices(k).length;
-          return [k, n > 1 ? `${name} (${n} cabins)` : name, k == c ? 1 : 0];
-        }),
-    ),
+    crafts: Object.entries(AIRCRAFT)
+      .sort((a, b) => a[1].name.localeCompare(b[1].name, "en", { numeric: true }))
+      .map(([k, { name }]) => {
+        const n = choices(k).length;
+        return [k, n > 1 ? `${name} (${n} cabins)` : name, k == c ? 1 : 0];
+      }),
     cabins: choices(c).map((k) => ({
       k,
       name: LAYOUTS[k].name,
