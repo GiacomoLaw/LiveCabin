@@ -2,6 +2,16 @@
   "private": true,
   "type": "module",
   "description": "Only for building and testing: Live Cabin itself needs nothing from here",
-  "scripts": { "prepare-app": "node tools/prepare.mjs", "test": "node --test tests/web/*.mjs" },
-  "devDependencies": { "esbuild": "0.28.2" }
+  "scripts": {
+    "prepare-app": "node tools/prepare.mjs",
+    "test": "node --test tests/web/*.mjs",
+    "format": "npx prettier@3 --write \"web/js/**/*.js\" \"tests/web/*.mjs\" \"tools/*.mjs\""
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "prettier": {
+    "printWidth": 150,
+    "objectWrap": "collapse"
+  }
 }
