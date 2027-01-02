@@ -4,7 +4,7 @@
   "description": "Only for building and testing: Live Cabin itself needs nothing from here",
   "scripts": {
     "prepare-app": "node tools/prepare.mjs",
-    "test": "node --test tests/web/*.mjs",
+    "test": "node --test tests/web/*.test.mjs",
     "format": "npx prettier@3 --write \"web/js/**/*.js\" \"tests/web/*.mjs\" \"tools/*.mjs\""
   },
   "devDependencies": {

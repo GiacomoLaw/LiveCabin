@@ -18,7 +18,7 @@ import { compsOf, LOADS, weights, whereIs } from "../hold.js";
 import { calls, callText } from "../landing.js";
 import { above, ABOVE, choices, layout, LAYOUTS, smokable } from "../layout.js";
 import { cast, lines, sentences } from "../lines.js";
-import { memberOf } from "../members.js";
+import { memberOf, upgraded } from "../members.js";
 import { about, mind } from "../personality.js";
 import { alternates, city } from "../places.js";
 import { against, review } from "../review.js";
@@ -635,6 +635,7 @@ function person() {
         : `Seat ${p.seat}, ${ageWords(p)}, ${{ alone: "travelling alone", work: "on a work trip", family: "with family", couple: "with a partner", friends: p.tie != null ? "travelling" : "with friends" }[p.kind]}${p.tie != null ? ` ${tieOf(p).with_}` : ""}${p.lap ? `, with ${p.lap.name}, ${p.lap.months} months${p.lap.cot == "in" ? ", asleep in a cot" : ""}` : ""}${p.tight && !p.child ? ", with a connection to catch" : ""}`,
   ]);
   if (memberOf(p)) out.push(["m", memberOf(p)]);
+  if (upgraded(S, p)) out.push(["m", upgraded(S, p)]);
   if (!p.staff) out.push(["p", about(S, p)]);
   out.push(["b", p.act]);
   if (p.st == "seat" && !p.crew && (p.rec || p.tray))
@@ -1022,6 +1023,12 @@ function setup() {
     both: a.one ? "" : a.wide ? "Board by doors 1 and 2" : "Use the aft door too",
     bothOn: form.both ? 1 : 0,
     smoking: smokable(form.layout) ? (form.smoking ? 2 : 1) : 0,
+    retro: ["b747", "cv990"].includes(LAYOUTS[form.layout].aircraft)
+      ? ["Smoking permitted", "Smokers sit at the back of each class. This aircraft is always in its own time: no phones, tablets or laptops."]
+      : [
+          "Retro flight, smoking permitted",
+          "As it was before smoking was banned: smokers at the back of each class, and no phones, tablets or laptops.",
+        ],
     quick: form.quick ? 1 : 0,
     last: prefs.review ? 1 : 0,
   };

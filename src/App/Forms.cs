@@ -31,7 +31,7 @@ namespace LiveCabin
     sealed class SetupPage : Sheet
     {
         readonly Field sb = new Field("SimBrief username or Pilot ID"), dep = new Field("ICAO code or city"), arr = new Field("ICAO code or city"), number = new Field("Optional"), pax = new Field(""), bags = new Field("Worked out for you"), cargo = new Field("");
-        readonly Pick craft = new Pick(), service = new Pick(), load = new Pick(); readonly Tick both = new Tick("Use the aft door too"), smoking = new Tick("Smoking permitted, as it was then"), quick = new Tick("Quick boarding and loading");
+        readonly Pick craft = new Pick(), service = new Pick(), load = new Pick(); readonly Tick both = new Tick("Use the aft door too"), quick = new Tick("Quick boarding and loading"); readonly SwitchCard smoking = new SwitchCard();
         readonly Btn plan = new Btn("sbgo", "Fill in from SimBrief"), open = new Btn("open", "Open the cabin", "p"), demo = new Btn("demo", "Try a demo flight"), last = new Btn("review", "Your last flight");
         // (what scrolls, and what stays at the bottom)
         readonly Sheet body = new Sheet(), foot = new Sheet { BackColor = Look.Card }, edge = new Sheet { BackColor = Look.Line }; readonly Slim bar = new Slim();
@@ -42,7 +42,7 @@ namespace LiveCabin
             this.found = found; this.set = set; this.find = find; BackColor = Look.Back; Controls.Add(edge); Controls.Add(foot); Controls.Add(bar); Controls.Add(body); bar.Scrolled = () => { found.Close(); body.Top = -bar.Value; }; body.Controls.Add(depHint); body.Controls.Add(arrHint); foot.Controls.Add(length); length.TextAlign = ContentAlignment.MiddleLeft; length.AutoEllipsis = true; length.BackColor = Look.Card;
             void Named(Control c, string n) { var l = L(12.5); l.Text = n; names[c] = l; body.Controls.Add(l); body.Controls.Add(c); if (c is Field f) f.Named(n); else c.AccessibleName = n; c.Enter += (_, __) => Show(c); }
             Named(sb, "SimBrief"); body.Controls.Add(plan); Named(dep, "From"); Named(arr, "To"); Named(number, "Flight number"); Named(pax, "Passengers"); Named(craft, "Aircraft"); Named(service, "Type of airline"); Named(bags, "Checked bags"); Named(cargo, "Cargo, kg"); Named(load, "Hold");
-            foreach (var t in new[] { both, smoking, quick }) { body.Controls.Add(t); t.Enter += (_, __) => Show(t); } both.Changed = on => set("both", on ? "1" : ""); smoking.Changed = on => set("smoking", on ? "1" : ""); quick.Changed = on => set("quick", on ? "1" : "");
+            foreach (var t in new Control[] { smoking, both, quick }) { body.Controls.Add(t); t.Enter += (_, __) => Show(t); } both.Changed = on => set("both", on ? "1" : ""); smoking.Changed = on => set("smoking", on ? "1" : ""); quick.Changed = on => set("quick", on ? "1" : "");
             foreach (var b in new[] { open, demo, last }) foot.Controls.Add(b); foreach (var b in new[] { plan, open, demo, last }) b.Click += (s, _) => { Commit(); press(((Btn)s).Do); };
             foreach (var (f, k) in new[] { (sb, "sb"), (dep, "dep"), (arr, "arr"), (number, "number"), (bags, "bags"), (cargo, "cargo"), (pax, "pax") })
             {
@@ -59,7 +59,7 @@ namespace LiveCabin
             bool again = Made.Num(m, "filled") != filled; filled = Made.Num(m, "filled"); void T(Field f, string k) { if (again || !f.Focused) f.Put(Made.Text(m, k)); }
             T(sb, "sb"); T(dep, "dep"); T(arr, "arr"); T(number, "number"); T(pax, "pax"); T(bags, "bags"); T(cargo, "cargo"); depHint.Text = Made.Text(m, "depHint"); arrHint.Text = Made.Text(m, "arrHint"); length.Text = Made.Text(m, "length"); length.ForeColor = Made.Num(m, "bad") == 1 ? Look.Bad : Look.Mute;
             craft.Put(Made.Of(m, "crafts")); service.Put(Made.Of(m, "services")); var loads = Made.List(Made.Of(m, "loads")); load.Put(loads); load.Visible = names[load].Visible = loads.Count > 0;
-            var b = Made.Text(m, "both"); both.Visible = b != ""; if (b != "") both.Text = b; both.On = Made.Num(m, "bothOn") == 1; smoking.Visible = Made.Num(m, "smoking") > 0; smoking.On = Made.Num(m, "smoking") == 2; quick.On = Made.Num(m, "quick") == 1; last.Visible = Made.Num(m, "last") == 1;
+            var b = Made.Text(m, "both"); both.Visible = b != ""; if (b != "") both.Text = b; both.On = Made.Num(m, "bothOn") == 1; var re = Made.List(Made.Of(m, "retro")); smoking.Set(Made.Str(re[0]), Made.Str(re[1])); smoking.Visible = Made.Num(m, "smoking") > 0; smoking.On = Made.Num(m, "smoking") == 2; quick.On = Made.Num(m, "quick") == 1; last.Visible = Made.Num(m, "last") == 1;
             var c = Made.List(Made.Of(m, "cabins")); while (cards.Count < c.Count) { var n = new CabinCard { Chosen = k => { Commit(); set("layout", k); } }; cards.Add(n); body.Controls.Add(n); } for (int i = 0; i < cards.Count; i++) { cards[i].Visible = i < c.Count; if (i < c.Count) cards[i].Set(c[i]); }
             count = c.Count; PerformLayout();
         }
@@ -72,7 +72,8 @@ namespace LiveCabin
             void Pair(Control a, Control b, Label ha = null, Label hb = null) { int y1 = Put(a, x, y, half, ha); y = two ? Math.Max(y1, Put(b, x2, y, half, hb)) : Put(b, x, y1, half, hb); }
             bool said = depHint.Text != "" || arrHint.Text != ""; depHint.Visible = arrHint.Visible = said; Pair(dep, arr, said ? depHint : null, said ? arrHint : null); Pair(number, pax); y = Put(craft, x, y, w) - S(4); int ch = S(116);
             for (int i = 0; i < count; i++) { int c = two ? i % 2 : 0; cards[i].SetBounds(c == 0 ? x : x2, y, half, ch); if (!two || c == 1 || i == count - 1) y += ch + S(12); }
-            y += S(2); y = Put(service, x, y, w); Pair(bags, cargo); if (load.Visible) y = Put(load, x, y, w); int tx = x; foreach (var t in new[] { both, smoking, quick }) { if (!t.Visible) continue; int tw = t.Fit().Width; if (tx > x && tx + tw > x + w) { tx = x; y += S(28); } t.SetBounds(tx, y, tw, S(26)); tx += tw + S(18); }
+            if (smoking.Visible) { int high = smoking.High(w); smoking.SetBounds(x, y, w, high); y += high + S(14); }
+            y += S(2); y = Put(service, x, y, w); Pair(bags, cargo); if (load.Visible) y = Put(load, x, y, w); int tx = x; foreach (var t in new[] { both, quick }) { if (!t.Visible) continue; int tw = t.Fit().Width; if (tx > x && tx + tw > x + w) { tx = x; y += S(28); } t.SetBounds(tx, y, tw, S(26)); tx += tw + S(18); }
             y += S(42); int bw = S(12); bar.SetBounds(wide - bw - 1, 0, bw, room); bar.Visible = y > room; bar.Fit(y, room); body.SetBounds(0, -bar.Value, wide - (bar.Visible ? bw + 1 : 0), y); body.ResumeLayout(false);
             // what begins it is always there, and how long the flight is beside it
             edge.SetBounds(0, room, wide, 1); foot.SetBounds(0, room + 1, wide, fh); int rx = x + w; foreach (var b in new[] { open, demo, last }) { if (!b.Visible) continue; int n = b.Fit().Width + (b == open ? S(16) : 0); rx -= n; bool fits = rx >= S(8); b.SetBounds(fits ? rx : -n, S(11), n, S(H)); rx -= S(8); } length.SetBounds(x, S(11), Math.Max(0, rx - x - S(6)), S(H));

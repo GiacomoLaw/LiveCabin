@@ -100,13 +100,17 @@ export function tellOfThem(S) {
     );
   }
 }
-export const memberOf = (p) =>
-  p.crew
-    ? ""
-    : [p.tier ? `${TIERS[p.tier]} member` : "", p.raised ? `moved up from ${CLASS[p.raised.from]}` : ""]
-        .filter(Boolean)
-        .join(", ")
-        .replace(/^./, (c) => c.toUpperCase());
+export const memberOf = (p) => (!p.crew && p.tier ? `${TIERS[p.tier]} member` : "");
+// Where somebody sat before they were moved up, and why it was them: for the card they hold, or for the one of whoever they travel with
+export function upgraded(S, p) {
+  if (p.crew || !p.raised) return "";
+  const was = `Upgraded from ${className(S, p.raised.from)} (${p.raised.seat})`,
+    holder = S.people.filter((q) => q.raised && q.tier && (q == p || q.group == p.group)).sort((a, b) => b.tier - a.tier || (b == p) - (a == p))[0];
+  if (!holder) return `${was}, with seats free in ${className(S, seatOf(S, p).cls)}`;
+  return holder == p
+    ? `${was} as a ${TIERS[p.tier]} member, with seats free in ${className(S, seatOf(S, p).cls)}`
+    : `${was} with ${holder.name}, a ${TIERS[holder.tier]} member`;
+}
 // what those who have never sat there do first
 function admiring(S) {
   for (const p of S.people)

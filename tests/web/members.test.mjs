@@ -7,7 +7,7 @@ import { waveName } from "../../web/js/boarding.js";
 import { demoAt } from "../../web/js/feed.js";
 import { layout, LAYOUTS } from "../../web/js/layout.js";
 import { lines, sentences } from "../../web/js/lines.js";
-import { LET_OFF, memberOf, messOf } from "../../web/js/members.js";
+import { LET_OFF, messOf, upgraded } from "../../web/js/members.js";
 
 const make = (cfg, load = 0.85) =>
   create(
@@ -55,7 +55,10 @@ test("those who fly a lot are moved up where there are seats free, one class at 
           assert.equal(there.indexOf(L.byId[p.seat].cls), there.indexOf(p.raised.from) - 1, `${id}: ${p.raised.from} to ${L.byId[p.seat].cls}`);
           assert.ok(S.people.some((q) => q.group == p.group && q.tier > 0));
           assert.ok(!p.child && !p.lap && !p.wheel);
-          assert.match(memberOf(p), /oved up from/);
+          assert.match(
+            upgraded(S, p),
+            /^Upgraded from [A-Z][\w ]+ \(\d+[A-L]\) (as a (Silver|Gold|Platinum) member, with seats free in [A-Z]|with \S.+, a (Silver|Gold|Platinum) member$)/,
+          );
         }
       }
   assert.ok(moved > 60, `${moved} moved up`);

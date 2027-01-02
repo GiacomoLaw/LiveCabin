@@ -158,9 +158,9 @@ The colours of Singapore Airlines, Cathay Pacific, Japan Airlines and Iberia are
 
 ### Older cabins
 
-The 747-200 and the Convair 990A are always in their own time, and so are the 767-200 and the A320 with **smoking permitted** ticked: nobody has a phone.
+The 747-200 and the Convair 990A are always in their own time. So are the 767-200 and the A320 with **Retro flight, smoking permitted** switched on, below the layouts on the first screen: as it was before smoking was banned, with no phones, tablets or laptops.
 
-**Smoking** can be ticked on all four. About three in ten of the grown-ups smoke, and nearly all sit in the rows for it, at the back of each class. They smoke in their seats or in the lounge only, and never with the no smoking sign on.
+**Smoking** can be switched on for all four. About three in ten of the grown-ups smoke, and nearly all sit in the rows for it, at the back of each class. They smoke in their seats or in the lounge only, and never with the no smoking sign on.
 
 | | Smoking rows | From |
 | --- | --- | --- |

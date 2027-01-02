@@ -387,6 +387,31 @@ bar.BackColor = BackColor; bar.Width = Look.S(12); bar.Fit(high, Height); if (fr
             TextRenderer.DrawText(g, Text, Look.Text(13), new Rectangle(s + Look.S(8), 0, Width, Height), Look.Fore, Look.One);
         }
     }
+    // Something that changes the whole flight, said in a line of its own, with a switch
+    sealed class SwitchCard : Sheet
+    {
+        bool on; string words = ""; public Action<bool> Changed; public bool On { get => on; set { if (on == value) return; on = value; Invalidate(); AccessibilityNotifyClients(AccessibleEvents.StateChange, -1); } }
+        public SwitchCard() { SetStyle(ControlStyles.Selectable, true); TabStop = true; AccessibleRole = AccessibleRole.CheckButton; BackColor = Look.Card; Cursor = Cursors.Hand; }
+        public void Set(string title, string what) { if (Text == title && words == what) return; Text = AccessibleName = title; AccessibleDescription = words = what; Invalidate(); }
+        void Turn() { On = !On; Changed?.Invoke(On); }
+        protected override void OnMouseDown(MouseEventArgs e) { Focus(); Turn(); base.OnMouseDown(e); } protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) Turn(); base.OnKeyDown(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); } protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+        protected override AccessibleObject CreateAccessibilityInstance() => new Said(this);
+        sealed class Said : ControlAccessibleObject { readonly SwitchCard of; public Said(SwitchCard c) : base(c) { of = c; } public override AccessibleStates State => base.State | (of.on ? AccessibleStates.Checked : 0); }
+        const TextFormatFlags Lines = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.Left;
+        int Room(int wide) => Math.Max(Look.S(80), wide - Look.S(14) - Look.S(46) - Look.S(30));
+        // (how high it has to be for what it says)
+        public int High(int wide) => Look.S(12) + Look.S(21) + TextRenderer.MeasureText(words, Look.Text(12.5), new Size(Room(wide), 1000), Lines).Height + Look.S(12);
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; g.Clear(Parent.BackColor); g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var p = Look.Round(new Rectangle(1, 1, Width - 3, Height - 3), Look.S(8))) using (var b = new SolidBrush(Look.Card)) using (var q = new Pen(on ? Look.Amber : Focused && ShowFocusCues ? Look.Fore : Look.Line, on ? 2 : 1)) { g.FillPath(b, p); g.DrawPath(q, p); }
+            int x = Look.S(14), room = Room(Width), sw = Look.S(42), sh = Look.S(24), sx = Width - Look.S(16) - sw, sy = (Height - sh) / 2, r = sh - Look.S(6);
+            TextRenderer.DrawText(g, Text, Look.Text(14, true), new Rectangle(x, Look.S(11), room, Look.S(22)), on ? Look.Amber : Look.Fore, Look.One); TextRenderer.DrawText(g, words, Look.Text(12.5), new Rectangle(x, Look.S(33), room, Height - Look.S(36)), Look.Mute, Lines);
+            using (var p = Look.Round(new Rectangle(sx, sy, sw, sh), sh / 2)) using (var b = new SolidBrush(on ? Look.Amber : Look.Card2)) using (var q = new Pen(on ? Look.Amber : Look.Mute)) { g.FillPath(b, p); g.DrawPath(q, p); }
+            using (var b = new SolidBrush(on ? Look.On : Look.Mute)) g.FillEllipse(b, on ? sx + sw - r - Look.S(3) : sx + Look.S(3), sy + Look.S(3), r, r);
+        }
+    }
     // a cabin to choose, with a small plan of it
     sealed class CabinCard : Sheet
     {

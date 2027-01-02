@@ -384,6 +384,8 @@ const leanFor = (S, p, s) => {
   p.k = k;
   p.act = act;
 };
+// Seats go back only once the crew are up and the cabin is not being made ready, and not at the exits or in the last row; a budget
+// airline's do not at all. Most do it to sleep, some for a film, fewer on a short flight, and nobody with a laptop or a tray in use.
 const canLean = (S, s) =>
   (!budget(S) || Boolean(s?.suite)) && Boolean(S.free) && !S.secure && !S.low && ["climb", "cruise", "descent"].includes(S.stage);
 function lean(S, p, s) {

@@ -1,6 +1,26 @@
 // The rounds with the trolleys, or by hand: what comes next, getting ready for it, and serving it row by row
 import { pa, SERVED } from "./announcements.js";
-import { budget, byHand, byTray, cheer, crew, free, go, handCrew, handed, inRow, L_, MIN, say, seated, seatOf, task, toJump, wait } from "./basis.js";
+import {
+  budget,
+  byHand,
+  byTray,
+  cheer,
+  crew,
+  free,
+  go,
+  handCrew,
+  handed,
+  inRow,
+  L_,
+  MIN,
+  say,
+  seated,
+  seatOf,
+  task,
+  toJump,
+  wait,
+  byThen,
+} from "./basis.js";
 import { plateOf } from "./children.js";
 import { choose, loadMeals, menuOf, SHOP, shopOf } from "./food.js";
 import { between, pick, rnd } from "./people.js";
@@ -346,7 +366,7 @@ function serve(S, p, k, mins) {
   }
   if (k == "gifts") {
     if (!p.child && rnd(S) < 0.05) {
-      const what = pick(S, ["a scratch card", "a model aircraft", "perfume", "a phone charger"]);
+      const what = pick(S, byThen(S, ["a scratch card", "a model aircraft", "perfume", "a phone charger"]));
       p.had.push(what);
       tally(S, "bought", what);
       S.svc.sold = (S.svc.sold || 0) + 1;

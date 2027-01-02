@@ -1,7 +1,7 @@
 // What makes one flight different from the next: who turns up and who does not, the doors and the headcount, a long wait, the weather and the
 // warmth of the cabin, a go-around, and landing somewhere else. All of it plain data in S, moved on by eventStep (cabin.js).
 import { pa, READY } from "./announcements.js";
-import { aboard, cheer, firstName, free, go, L_, MIN, say, sweepOps, task, unsecure, UP, wait } from "./basis.js";
+import { aboard, cheer, firstName, free, go, L_, MIN, say, sweepOps, task, unsecure, UP, wait, byThen } from "./basis.js";
 import { nudge } from "./crew.js";
 import { offload } from "./hold.js";
 import { between, pick, rnd } from "./people.js";
@@ -671,7 +671,7 @@ export function eventStep(S, dt, env) {
   if (S.crowd && awakeStage(S) && rnd(S) < dt / 150) {
     const list = S.people.filter((p) => p.tie != null && awake(p) && !p.have),
       p = list.length && pick(S, list);
-    if (p) doing(p, pick(S, TIES[p.tie].acts), between(S, 90, 300), "talk");
+    if (p) doing(p, pick(S, byThen(S, TIES[p.tie].acts)), between(S, 90, 300), "talk");
   }
   if (UP.includes(S.stage))
     for (const p of S.people)

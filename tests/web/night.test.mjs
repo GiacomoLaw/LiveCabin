@@ -163,3 +163,31 @@ test("before there were screens in the seats there is one film for everybody, af
     else assert.equal(most, 0);
   }
 });
+
+test("on a retro flight nobody has, does, buys or is anything of today", () => {
+  const today = /phone|tablet|laptop|wi-?fi|podcast|video|headphones|charger|\bapp\b|online|download|data analyst|software/i;
+  for (const [id, seed, service] of [
+    ["a320", 1, "budget"],
+    ["ba", 2, "full"],
+    ["b762", 3, "full"],
+    ["sr990", 4, "full"],
+  ]) {
+    const S = create({ real: true, seed, layout: id, smoking: true, service, pax: 120, dep: "EGLL", from: "London", to: "Rome", mins: 180 }, 0),
+      all = new Set();
+    press(S, "board");
+    for (let m = 0, i = 0; S.stage != "empty" && i < 20000; i++) {
+      step(S, 3, demoAt(m, 180));
+      if (!["waiting", "boarding"].includes(S.stage)) m += 1 / 20;
+      const a = action(S);
+      if (a?.[0]) press(S, a[0]);
+      if (i % 7 == 0) for (const p of [...S.people, ...S.crew]) all.add(p.act);
+    }
+    for (const p of S.people) for (const x of [p.job, p.trip, p.like, ...p.had]) all.add(x);
+    for (const l of S.log) all.add(l.text);
+    assert.deepEqual(
+      [...all].filter((x) => x && today.test(x)),
+      [],
+      id,
+    );
+  }
+});

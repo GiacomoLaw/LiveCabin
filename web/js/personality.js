@@ -1,7 +1,7 @@
 // Who the people are, beyond a name and a seat: what they do, why they are on this flight, what they are like, what they say they are
 // doing, and the small things that happen between them. Meant to be what you would really see on an ordinary flight.
 import { galleyTrip } from "./aboard.js";
-import { firstName, L_, period } from "./basis.js";
+import { firstName, L_, period, byThen, NOW } from "./basis.js";
 import { kidMind, kidWords, likeOf } from "./children.js";
 import { thinks } from "./events.js";
 import { between, pick, rnd } from "./people.js";
@@ -334,6 +334,7 @@ const THENS = {
   "Graphic designer": ["Draughtsman"],
   "Lab technician": ["Typewriter salesman"],
   "Fund manager": ["Stockbroker", "seeing three investors in a day"],
+  "Data analyst": ["Statistician", "presenting one very important chart"],
   Barista: ["Waiter", "travelling with one small bag and no plan"],
   Paramedic: ["Ambulance driver", "catching up on sleep somewhere warm"],
 };
@@ -480,7 +481,7 @@ export function personality(S) {
       if (p.trait == "restless") p.need += 20;
     }
   }
-  for (const p of S.people) p.like = p.child ? likeOf(S, p) : pick(S, (forward(S, p) && SERVED[p.trait]) || TRAITS[p.trait]);
+  for (const p of S.people) p.like = p.child ? likeOf(S, p) : pick(S, byThen(S, (forward(S, p) && SERVED[p.trait]) || TRAITS[p.trait]));
   S.crew.forEach((c, i) => {
     c.years = Math.round(i ? between(S, 1, 16) : between(S, 9, 27));
     c.trait = CREW[(Math.floor(rnd(S) * 2) + i * 2) % CREW.length];
@@ -1060,8 +1061,6 @@ export function diaries(S) {
   }
 }
 // The same in the years when people smoked on board: anything of today's put as it would have been then
-const NOW =
-  /wifi|phone|laptop|charger|tablet|podcast|\bapp\b|filming|headphone|e-?mail|online|download|photo|slides|spreadsheet|audiobook|neck pillow|hotel booking|the map on|screen/i;
 const THEN = {
   music: [
     "Listening to channel five on the headset",

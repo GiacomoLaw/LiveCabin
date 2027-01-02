@@ -121,8 +121,11 @@ export const bodyOf = (S) => S.body ?? S.hour ?? 12;
 export const small = (S) => bodyOf(S) >= 22 || bodyOf(S) < 5.5;
 export const nightly = (S) => !S.wake && (small(S) || Boolean(S.hush));
 export const ease = (s) => (s.aisle ? 1.5 : s.window ? 0.35 : 0.6);
-// Seats go back only once the crew are up and the cabin is not being made ready, and not at the exits or in the last row; a budget
-// airline's do not at all. Most do it to sleep, some for a film, fewer on a short flight, and nobody with a laptop or a tray in use.
+// What gives it away that something is of today. byThen leaves those out on a flight of another time
+export const NOW =
+  /wifi|phone|laptop|charger|tablet|podcast|\bapp\b|filming|headphone|e-?mail|online|download|photo|slides|spreadsheet|audiobook|neck pillow|hotel booking|the map on|screen|\bvideo/i;
+export const byThen = (S, list) => (period(S) ? list.filter((x) => !NOW.test(x)) : list);
+// what people do that nobody could then
 export const MODERN = ["phone", "podcast", "pictures", "game", "laptop", "plan"];
 export const teamOf = (S, c) => L_(S).team.find((x) => x.id == c.id);
 export const crew = (S, id) => S.crew.find((c) => c.id == id);
