@@ -21,7 +21,7 @@ function check(a, made) {
 }
 
 test("every aircraft flies a whole demo in the app, and all that is drawn can be read", async () => {
-  for (const id of ["a320", "ba321", "e145", "b762", "ly762", "a346", "rp747", "ba77w", "jal773"]) {
+  for (const id of ["a320", "ba321", "e145", "sr990", "b762", "ly762", "a346", "rp747", "ba77w", "jal773"]) {
     const { a, ui, take, soon } = open(), made = new Set(); await soon(); a.set("craft", LAYOUTS[id].aircraft || "a320"); a.set("layout", id); if (smokable(id)) a.set("smoking", "1"); take(); assert.equal(ui.setup.cabins.find((c) => c.on).k, id); assert.ok(ui.setup.cabins.every((c) => c.plan.seats.flat().length == c.seats * 2));
     let t = 1000; a.press(t, "demo"); await soon(); take(); assert.equal(ui.page, "flight"); a.press(t, "rate30"); a.press(t, "finish");
     for (let i = 0; i < 9000 && a.S.stage != "empty"; i++) {
@@ -90,4 +90,25 @@ test("while an update comes in, the bar says how far it is and has no buttons", 
 test("airports are found as they are typed, and a SimBrief plan that cannot be had says so", async () => {
   const { a, ui, take, soon } = open(); await soon(); a.set("dep", "heathrow"); assert.ok(JSON.parse(a.found("dep")).some((x) => x[0] == "EGLL")); a.set("dep", "EGLL"); a.set("arr", "LIRF"); take(); assert.match(ui.setup.length, /nm, about/); assert.match(ui.setup.depHint, /Heathrow/);
   a.set("sb", "nobody"); a.press(1000, "sbgo"); take(); await soon(); take(); assert.match(ui.setup.length, /No plan could be fetched/); assert.equal(ui.setup.bad, 1); a.press(1000, "open"); take(); assert.equal(ui.page, "flight"); assert.equal(ui.head.stage.length > 3, true);
+});
+
+test("a damaged flight never keeps the app from opening, and a fault in one thing leaves the rest going", () => {
+  const S = create({ real: true, layout: "sr990", pax: 60, seed: 3, dep: "LSZH", arr: "EGLL", mins: 95 }, Date.now()); press(S, "board"); for (let i = 0; i < 300; i++) step(S, 2, demoAt(0, 95));
+  const whole = { S: JSON.parse(JSON.stringify(S)), flight: { layout: "sr990", pax: 60, dep: null, arr: null, mins: 95 }, at: Date.now() };
+  for (const harm of [(k) => { k.S.people = null; }, (k) => { delete k.flight; }, (k) => { k.S.cfg = {}; k.S.v = 3; }, (k) => { k.S.crew = []; k.S.hold = 5; }, (k) => { k.S.people[3].seat = "99Z"; }, (k) => { k.S = "x"; }, (k) => { k.S.stage = null; k.S.log = null; }]) {
+    const k = structuredClone(whole); harm(k); const { a, ui } = open(null, JSON.stringify(k)); assert.ok(ui.page == "setup" || ui.page == "flight", String(harm));
+    for (let t = 1000; t < 2000; t += 50) { a.frame(t, 1010, 420, 46, 1); a.tick(t, false); }
+  }
+  for (const text of ["", "{", "null", "[]", "12"]) assert.equal(open(null, text).ui.page, "setup");
+  const { a, take, sent, ui } = open(null, JSON.stringify(whole)); assert.equal(ui.page, "flight");
+  for (const p of a.S.pilots) p.route = null; a.S.shift = { st: 1, left: 9, want: {} }; const before = a.S.t;
+  a.press(1000, "finish"); for (let t = 1000; t < 9000; t += 100) { a.frame(t, 1010, 420, 46, 1); a.tick(t, true); } take();
+  assert.ok(a.S.t >= before); assert.ok(sent.filter((m) => m[0] == "fault").length <= 3);
+  const bare = globalThis.native; globalThis.native = {}; try { const F = structuredClone(whole.S); F.pilots ||= []; F.pilots.forEach((p) => (p.route = null)); F.shift = { st: 1, left: 9, want: {} }; const t = F.t; for (let i = 0; i < 60; i++) step(F, 1, demoAt(45, 95)); assert.ok(F.t >= t + 60 && F.faults.pilots > F.t); } finally { globalThis.native = bare; }
+});
+
+test("readings that are not numbers never reach the cabin", () => {
+  const S = create({ real: true, layout: "b763", pax: 150, seed: 3, dep: "EGLL", arr: "KJFK", mins: 620 }, 0); press(S, "board"); while (S.stage != "ready") step(S, 2, demoAt(0, 620));
+  for (let m = 0; m < 90; m += 1 / 20) { const e = demoAt(m, 620); for (const k of ["toGo", "total", "agl", "alt", "gs", "hour", "now", "bump", "out"]) if (Math.round(m * 20) % 7 == k.length % 7) e[k] = [NaN, undefined, Infinity, null][Math.round(m * 20) % 4]; step(S, 3, e); const a = action(S); if (a?.[0]) press(S, a[0]); }
+  step(S, NaN, demoAt(90, 620)); assert.ok(Number.isFinite(S.t) && Number.isFinite(S.toGo) && Number.isFinite(S.hour)); assert.equal(S.stage, "cruise"); for (const p of [...S.people, ...S.crew, ...S.pilots]) assert.ok(Number.isFinite(p.x + p.y), p.act);
 });

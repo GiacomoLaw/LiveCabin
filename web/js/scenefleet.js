@@ -18,8 +18,14 @@ function flightDeck(L) {
     seat = (y) => `<g class="cv-crewseat" transform="translate(${x + 6} ${y}) rotate(180)">${under(-39, -25, 58, 50, 12)}<path class="cv-shell" d="M17 -25H-20Q-37 -25 -38 -9V9Q-37 25 -20 25H17Z"/>${box(-20, -18, 46, 36, 8, "cv-cush")}<path class="cv-back" d="M-22 -20Q-34 -19 -35 -8V8Q-34 19 -22 20Q-16 17 -16 11V-11Q-16 -17 -22 -20Z"/></g>`,
     pane = (a, b) => { const p = (t, k) => `${(x - 158 + k + wide * 0.75 * Math.abs(t) ** 1.8).toFixed(0)} ${(m + t * (wide + k * 0.5)).toFixed(0)}`; return `<path class="cv-glass" d="M${p(a, 0)}L${p((a + b) / 2, 0)}L${p(b, 0)}L${p(b, 32)}L${p((a + b) / 2, 32)}L${p(a, 32)}Z"/>`; };
   return `${[[-1, -0.55], [-0.5, -0.04], [0.04, 0.5], [0.55, 1]].map(([a, b]) => pane(a, b)).join("")}${fill(x - 89, m - wide * 0.85, 26, wide * 1.7, 6, "#23272e", ' stroke="#0008"')}${[-0.62, -0.42, -0.09, 0.09, 0.42, 0.62].map((d) => dial(x - 76, m + d * wide * 1.15)).join("")}
-    ${box(x - 57, m - Math.min(17, gap - 27), 92, 2 * Math.min(17, gap - 27), 4, "cv-console")}${[-43, -31, -19, -7].map((d) => fill(x + d, m - Math.min(10, gap - 32), 5, 2 * Math.min(10, gap - 32), 1, "#aab2bd")).join("")}${seat(m - gap)}${seat(m + gap)}${twin ? [-64, 64].map((d) => `<g transform="translate(${Math.min(x + 92, L.cockpit[0] - 36) - x} 0)">${seat(m + d)}</g>`).join("") : ""}
+    ${box(x - 57, m - Math.min(17, gap - 27), 92, 2 * Math.min(17, gap - 27), 4, "cv-console")}${[-43, -31, -19, -7].map((d) => fill(x + d, m - Math.min(10, gap - 32), 5, 2 * Math.min(10, gap - 32), 1, "#aab2bd")).join("")}${seat(m - gap)}${seat(m + gap)}${L.engineer ? `${box(x + 40, m - 118, 66, 20, 3, "cv-console")}${[0, 1, 2, 3, 4].map((i) => fill(x + 45 + i * 12, m - 114, 8, 12, 1.5, i % 2 ? "#6fb7d8" : "#aab2bd")).join("")}<g transform="translate(${x + 68} ${m - 56}) rotate(90) translate(${-x} ${-m})">${seat(m)}</g>` : ""}${twin ? [-64, 64].map((d) => `<g transform="translate(${Math.min(x + 92, L.cockpit[0] - 36) - x} 0)">${seat(m + d)}</g>`).join("") : ""}
     ${wall(door, m - half(door) + 18, m - 26)}${wall(door, m + 26, m + half(door) - 18)}`;
+}
+
+// two sofas for two, across a low table with a lamp and a glass or two on it
+function sofas(L) {
+  const { x, w, y, h } = L.lounge, [a, b, d] = cloth(L, "first"), m = y + h / 2, one = (v, back) => `${under(v, y, 58, h, 9)}${fill(v, y, 58, h, 9, b, ' stroke="#12161d" stroke-width="1.500"')}${fill(back ? v + 2 : v + 14, y + 7, 42, h - 14, 7, a, ' stroke="#0005"')}${line(`M${back ? v + 2 : v + 14} ${m}H${back ? v + 44 : v + 56}`, "#0006", 2)}${fill(back ? v + 44 : v + 2, y + 9, 12, h - 18, 5, d || b, ' stroke="#0004"')}`;
+  return `${fill(x + 2, y - 6, w - 4, h + 8, 6, "#3c3a42")}${one(x + 4, false)}${one(x + w - 62, true)}${under(x + w / 2 - 20, m - 40, 40, 80, 10)}${fill(x + w / 2 - 20, m - 40, 40, 80, 10, "#7a5230", ' stroke="#0007"')}${fill(x + w / 2 - 15, m - 35, 30, 70, 7, "#97683f")}<circle cx="${x + w / 2}" cy="${m}" r="8" fill="#f3e3b8" stroke="#0004"/><circle cx="${x + w / 2 - 5}" cy="${m - 22}" r="4" fill="#dfeaf2" fill-opacity=".8"/><circle cx="${x + w / 2 + 6}" cy="${m + 21}" r="4" fill="#dfeaf2" fill-opacity=".8"/>`;
 }
 
 export function deckBuilt(L) {
@@ -38,7 +44,7 @@ export function deckBuilt(L) {
     ${seats}
     ${L.rows.map((r) => Array.from({ length: L.aisles }, (_, a) => a).filter((a) => L.seats.some((s) => s.row == r.n && s.a == a)).map((a) => `<text x="${(r.x + 2).toFixed(0)}" y="${(L.ay(a, r.x) + 1).toFixed(0)}" style="font:600 13px Archivo,system-ui,sans-serif;fill:#ffffff5c;text-anchor:middle;dominant-baseline:middle">${r.n}</text>`).join("") + (r.exit ? [-1, 1].map((q) => { const y = MID + q * (half(r.x) - 6); return fill(r.x - 62, y - 3, 44, 6, 1, "#2f9e55"); }).join("") : "")).join("")}
     ${L.walls.map((x) => { const h = half(x) - 16, gaps = Array.from({ length: L.aisles }, (_, a) => L.ay(a, x)).sort((a, b) => a - b); let y = MID - h; const out = []; for (const g of gaps) { out.push(wall(x, y, g - 27)); y = g + 27; } return out.join("") + wall(x, y, MID + h); }).join("")}
-    ${L.boxes.map(({ at, ...b }) => [Object.values(b), at?.open]).map(([[what, x, y, w, h], open]) => (what == "gal" && w > 45 && h > 60 ? galley(x, y, w, h, open == 180) : closet(x, y, w, h))).join("")}${L.lavs.map(lavatory).join("")}${divided(L, half, MID)}${L.bulk.map(([x, y]) => wall(x, y - 19, y + 19)).join("")}${Object.values(L.jumps).map(crewSeat).join("")}`;
+    ${L.boxes.map(({ at, ...b }) => [Object.values(b), at?.open]).map(([[what, x, y, w, h], open]) => (what == "gal" && w > 45 && h > 60 ? galley(x, y, w, h, open == 180) : closet(x, y, w, h))).join("")}${L.lavs.map(lavatory).join("")}${divided(L, half, MID)}${L.bulk.map(([x, y]) => wall(x, y - 19, y + 19)).join("")}${Object.values(L.jumps).map(crewSeat).join("")}${L.lounge ? sofas(L) : ""}`;
 }
 
 export function holdBuilt(L) {

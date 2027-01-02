@@ -77,7 +77,7 @@ export function sleepStep(S, dt) {
   for (const p of S.people) {
     if (p.k != "sleep" || p.st != "seat" || tot(p)) continue; p.nap = (p.nap || 0) + dt; const s = seatOf(S, p), light = (1.25 - 0.6 * reach(S, s)) * (p.age > 65 ? 1.5 : 1) * (p.trait == "sleeper" ? 0.25 : 1);
     if (S.rough && rnd(S) < (dt / 400) * light) disturb(S, p, pick(S, ["Woken by the bumps", "Half awake, holding the armrest"]));
-    else if (s.aisle && moving.length && rnd(S) < (dt / 260) * light && moving.some((c) => c.a == s.a && Math.abs(c.x - s.x) < 60)) disturb(S, p, pick(S, ["Woken by the trolley going past", "Pulling an elbow in from the aisle"]), 2);
+    else if (s.aisle && moving.length && rnd(S) < (dt / 260) * light && moving.some((c) => c.a == s.a && Math.abs(c.x - s.x) < 60)) disturb(S, p, pick(S, [L_(S).carried ? "Woken by somebody going past" : "Woken by the trolley going past", "Pulling an elbow in from the aisle"]), 2);
     else if (rnd(S) < (dt / ((soundly(s) > 0.9 ? 75 : 40) * MIN)) * light) disturb(S, p, pick(S, ["Turning over", "Changing sides", "Awake for a moment, looking at the time", "Pulling the blanket back up", ...(soundly(s) > 0.9 ? [] : ["Half asleep, half listening", "Looking for somewhere to put both knees", "Head up again with a start"])]), 4);
   }
 }

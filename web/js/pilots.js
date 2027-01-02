@@ -18,16 +18,16 @@ function deckOf(L) {
   if (L.flightDeck) return L.flightDeck;
   if (L.upper) return (L.flightDeck = { deck: 1, mid: 305, at: { 0: [514, 367, 180], 1: [514, 243, 180], eng: [640, 210, 270], 2: [684, 401, 180], 3: [684, 401, 180] }, lane: 590, door: [780, 305] });
   const [[x, a], [, b]] = L.pilots, m = (a + b) / 2, far = L.cockpit[0] - 36;
-  return (L.flightDeck = { deck: 0, mid: m, at: { 0: [x, a, 180], 1: [x, b, 180], 2: [Math.min(x + 92, far), m + 64, 180], 3: [Math.min(x + 92, far), m - 64, 180] }, lane: x + 50, door: [L.cockpit[0], L.cockpit[1]] });
+  return (L.flightDeck = { deck: 0, mid: m, at: { 0: [x, a, 180], 1: [x, b, 180], 2: [Math.min(x + 92, far), m + 64, 180], 3: [Math.min(x + 92, far), m - 64, 180], ...(L.engineer ? { eng: [x + 68, m - 56, 270] } : {}) }, lane: x + 50, door: [L.cockpit[0], L.cockpit[1]] });
 }
 export function flightCrew(S) {
   // (by chances of their own, so that the rest of the flight is as it would have been)
   const R = { seed: (S.seed ^ 0x51f7a3) | 0 }, L = L_(S), A = airlineOf(S.cfg), own = A.first?.split(" "), last = A.last?.match(/van \w+|\S+/g) || LAST, D = deckOf(L), used = new Set(S.crew.map((c) => c.name)), her = own?.filter((n) => !HIM.has(n)), him = own?.filter((n) => HIM.has(n));
-  const roles = ["Captain", "First officer", ...(L.upper ? ["Flight engineer"] : []), ...["Relief pilot", "Relief pilot"].slice(0, relief(S))], list = [];
-  const woman = cast({ deck: true, him: HIM.has(S.crew[0]?.name.split(" ")[0]), us: S.cfg.layout == "rp747", seed: S.luck ?? S.seed })[1] == "f";
+  const roles = ["Captain", "First officer", ...(L.upper || L.engineer ? ["Flight engineer"] : []), ...["Relief pilot", "Relief pilot"].slice(0, relief(S))], list = [];
+  const woman = cast({ deck: true, him: HIM.has(S.crew[0]?.name.split(" ")[0]), us: ["rp747", "aa990"].includes(S.cfg.layout), seed: S.luck ?? S.seed })[1] == "f";
   roles.forEach((role, i) => {
     const f = i ? rnd(R) < 0.2 : woman, names = f ? (her?.length ? her : GIRLS) : him?.length ? him : BOYS; let name; for (let k = 0; k < 20; k++) { name = `${pick(R, names)} ${pick(R, last)}`; if (!used.has(name)) break; } used.add(name);
-    const place = role == "Flight engineer" ? "eng" : role == "Relief pilot" ? i - (L.upper ? 1 : 0) : i, [x, y, rot] = D.at[place];
+    const place = role == "Flight engineer" ? "eng" : role == "Relief pilot" ? i - (L.upper || L.engineer ? 1 : 0) : i, [x, y, rot] = D.at[place];
     list.push({ id: "pi" + i, crew: true, pilot: true, name, role, years: Math.round(role == "Captain" ? between(R, 14, 33) : between(R, 2, 15)), trait: pick(R, LIKE), top: "#e9ecf2", hair: pick(R, HAIR), skin: pick(R, SKIN), long: f, x, y, rot, deck: D.deck, place, path: [], route: [], item: "sit", act: "", hidden: false, next: 0 });
   });
   return list;

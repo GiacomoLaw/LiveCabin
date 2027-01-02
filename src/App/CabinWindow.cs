@@ -85,6 +85,7 @@ namespace LiveCabin
                 case "report": { bool ok = false; try { Clipboard.SetText(Report(v)); ok = true; } catch (Exception) { } BeginInvoke((Action)(() => { if (IsDisposed) return; js.String($"app.reported({(ok ? "true" : "false")});''"); Take(); })); break; }
                 case "notify": { var p = v.Split(new[] { '\n' }, 3); if (p[0] != "") voice.Chime(); Notify(p[1], p[2]); break; }
                 case "issue": try { Process.Start(new ProcessStartInfo("https://github.com/GiacomoLaw/LiveCabin/issues/new") { UseShellExecute = true }); } catch (Exception) { } break;
+                case "fault": Program.Wrong(new InvalidOperationException(v)); break;
                 case "check": _ = Check(true); break;
                 case "install": _ = Install(); break;
                 case "ask": { var p = v.Split(new[] { '\n' }, 3); _ = Answer(p[0], p[1], p[2]); break; }

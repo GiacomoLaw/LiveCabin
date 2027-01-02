@@ -33,7 +33,9 @@ const layouts = {};
 const mine_ = new WeakMap();
 export const L_ = (S) => { let L = mine_.get(S.cfg); if (!L) mine_.set(S.cfg, (L = layouts[S.cfg.layout + (S.cfg.smoking ? "+" : "")] ||= layout(S.cfg.layout, S.cfg.smoking))); return L; };
 // whether it is as it was before telephones and screens of one's own: with smoking, and always in a 747-200
-export const period = (S) => Boolean(S.cfg.smoking || L_(S).aircraft == "b747");
+export const period = (S) => Boolean(S.cfg.smoking || ["b747", "cv990"].includes(L_(S).aircraft));
+// where there are no trolleys, and the crew bring the trays by hand, nobody speaks of one
+const byTray = (S, a, b) => (L_(S).carried ? b : a);
 export const seatOf = (S, p) => L_(S).byId[p.seat];
 const legs = (s) => s.x - 29;
 export const say = (S, text, k = "") => { S.log.unshift({ t: S.now, text, k }); if (S.log.length > 400) S.log.length = 400; };
@@ -123,10 +125,16 @@ function replaced(S, c) {
   c.ops.forEach((o, i) => { out.push(o.go && late(c.ops[i + 1]) ? { ...o, ...spot(c.ops[i + 1]), act: o.act } : late(o) ? { ...o, rot: sits(o) ? j.rot : post.rot } : o); });
   c.ops = out;
 }
+// (tried out on a copy first, whichever version it is from)
+function tried(S) {
+  const R = structuredClone(S); if (!Array.isArray(S.log) || !Array.isArray(S.hold?.items) || !(S.stage in STAGES) || !S.people.every((p) => seatOf(S, p))) throw Error("damaged");
+  for (let i = 0; i < 5; i++) step(R, 1, { phase: "", alt: 20000, agl: 20000, belts: S.belts, bump: 0, hour: S.hour ?? 12, toGo: S.toGo ?? 60, total: S.total ?? 95, now: S.now });
+  summary(R);
+}
 export function resume(kept) {
   try {
     const S = structuredClone(kept);
-    if (S.v == VERSION) return S;
+    if (S.v == VERSION) { tried(S); return S; }
     const T = create({ ...S.cfg, seed: 1, pax: S.people.length }, S.now), fill = (to, from) => { for (const k in from) if (!(k in to)) to[k] = from[k]; };
     fill(S.cfg, T.cfg);
     if (S.people[0] && !S.people[0].trait) personality(S);
@@ -145,11 +153,7 @@ export function resume(kept) {
     S.q = { ...queues(S), ...S.q }; S.lavs = { ...empty(S), ...S.lavs };
     for (const p of S.people) if (p.st == "up" && !L_(S).banks[p.to]) { p.to = L_(S).bankOf(seatOf(S, p))[0]; S.q[p.to].push(p.id); p.there = null; }
     S.v = VERSION;
-    // (tried out on a copy first)
-    const R = structuredClone(S);
-    for (let i = 0; i < 5; i++) step(R, 1, { phase: "", alt: 20000, agl: 20000, belts: S.belts, bump: 0, hour: S.hour ?? 12, toGo: S.toGo ?? 60, total: S.total ?? 95, now: S.now });
-    summary(R);
-    return S;
+    tried(S); return S;
   } catch { return null; }
 }
 
@@ -384,12 +388,13 @@ function relax(S, p) {
   const s = seatOf(S, p), low = S.low, ground = !UP.includes(S.stage);
   // now and then somebody gets up: for something in the overhead bin, to stretch their legs, or to see a friend further back
   const L = L_(S);
-  if (L.upper?.bar && s.cls == "first" && !p.child && S.stage == "cruise" && canGoUp(S) && !S.told[40] && !S.svc && !S.fine?.k && !(p.have && !p.have.trash) && !(p.lounged > S.t) && rnd(S) < (p.smoker ? (p.crave > (p.every || 45) ? 0.7 : 0.3) : S.cfg.smoking ? 0.07 : 0.16)) {
-    const taken = S.people.filter((q) => q.st == "roam" && q.chair != null).map((q) => q.chair), free_ = L.upper.seats.map((_, i) => i).filter((i) => !taken.includes(i));
+  const bar = loungeOf(L);
+  if (bar && s.cls == "first" && !p.child && S.stage == "cruise" && canGoUp(S) && !S.told[40] && !S.svc && !S.fine?.k && !(p.have && !p.have.trash) && !(p.lounged > S.t) && rnd(S) < (p.smoker ? (p.crave > (p.every || 45) ? 0.7 : 0.3) : S.cfg.smoking ? 0.07 : 0.16)) {
+    const taken = S.people.filter((q) => q.st == "roam" && q.chair != null).map((q) => q.chair), free_ = bar.seats.map((_, i) => i).filter((i) => !taken.includes(i));
     if (free_.length) {
       if (p.have?.trash) p.have = null;
       p.tray = false; p.rec = false; p.chair = pick(S, free_); p.lounged = S.t + 90 * MIN;
-      Object.assign(p, { st: "roam", up: 1, fetch: 0, k: "", act: p.smoker ? "Going up to the lounge for a cigarette" : "Going up the spiral stairs to the lounge", then: null, left: between(S, 14, 45) * MIN, path: [...outOf(S, p), ...L.to({ x: legs(s), y: L.ay(s.a, legs(s)) }, ...L.upper.foot, 0)] });
+      Object.assign(p, { st: "roam", up: 1, fetch: 0, k: "", act: L.lounge ? "Going to sit in the lounge" : p.smoker ? "Going up to the lounge for a cigarette" : "Going up the spiral stairs to the lounge", then: null, left: between(S, 14, 45) * MIN, path: [...outOf(S, p), ...L.to({ x: legs(s), y: L.ay(s.a, legs(s)) }, ...bar.foot, 0)] });
       return;
     }
   }
@@ -592,7 +597,7 @@ function sitting(S, p, dt, env) {
     // (three at the most, and that only when there is a rush after a meal or before the landing)
     if (S.q[to].length > (p.need > 112 || (p.rush && S.rushed > S.t) ? 2 : 1)) return;
     // no way past a trolley: they wait for it to go by
-    if (S.carts.some((c) => c.a == s.a && (c.x - p.x) * (x - p.x) > -80 * Math.abs(x - p.x) && Math.abs(c.x - p.x) < Math.abs(x - p.x))) { if (rnd(S) < 0.2) p.act = "Waiting for the trolley to pass"; return; }
+    if (S.carts.some((c) => c.a == s.a && (c.x - p.x) * (x - p.x) > -80 * Math.abs(x - p.x) && Math.abs(c.x - p.x) < Math.abs(x - p.x))) { if (rnd(S) < 0.2) p.act = byTray(S, "Waiting for the trolley to pass", "Waiting for the crew to pass"); return; }
     // (and when the way out is clear for once, others in the row take the chance)
     for (const q of S.people) if (q != p && seated(q) && q.k != "sleep" && q.need > 70 && seatOf(S, q).row == s.row && seatOf(S, q).blk == s.blk && Math.abs(q.y - L.ay(s.a, s.x)) > Math.abs(p.y - L.ay(s.a, s.x)) && rnd(S) < 0.25) q.rush = S.t + between(S, 2, 8);
     for (const q of over) { q.act = q.child && q.age < 5 ? `Lifted up, to let ${p.seat} out` : `Letting ${p.seat} out`; q.k = "rest"; q.left = 12; if (q.asleepNow) cheer(q, -1); }
@@ -632,7 +637,7 @@ function walkers(S, dt) {
     // stepping out of the way of a trolley
     if (p.path.length && L.inAisle(p)) {
       const dir = Math.sign(p.path[0][0] - p.x), c = S.carts.find((c) => c.a == L.near(p.x, p.y) && (c.x - p.x) * dir > 0 && Math.abs(c.x - p.x) < 150);
-      if (c && (p.aside = (p.aside || 0) + dt) < 14) { p.act = "Waiting to get past the trolley"; continue; }
+      if (c && (p.aside = (p.aside || 0) + dt) < 14) { p.act = byTray(S, "Waiting to get past the trolley", "Waiting to get past the crew"); continue; }
     } else p.aside = 0;
     if (p.st == "roam" && p.chair != null) { upstairs(S, L, p, dt); continue; }
     if (p.st == "roam") {
@@ -676,26 +681,28 @@ function walkers(S, dt) {
     } else if (walk(p, dt, 72)) { sit(S, p); if (!(p.get && broughtBack(S, p))) relax(S, p); }
   }
 }
+// (upstairs in the 747, and behind the first door in the Convair)
+const loungeOf = (L) => (L.upper?.bar ? L.upper : L.lounge);
 // Up the stairs, a chair and a drink in the lounge, and down again. up is how far they have got
 function upstairs(S, L, p, dt) {
-  const U = L.upper, chair = U.seats[p.chair], stop = !canGoUp(S);
-  if (p.up < 4 && stop && p.up != 1) { p.up = 4; p.act = "Coming down, the seatbelt sign is on"; p.k = ""; p.path = [U.head]; }
+  const U = loungeOf(L), here = Boolean(L.lounge), chair = U.seats[p.chair], stop = !canGoUp(S);
+  if (p.up < 4 && stop && p.up != 1) { p.up = 4; p.act = here ? "Going back, the seatbelt sign is on" : "Coming down, the seatbelt sign is on"; p.k = ""; p.path = [U.head]; }
   if (p.up == 1) {
     if (stop) { p.chair = null; goBack(S, p); p.act = "Going back, the seatbelt sign is on"; return; }
     if (!walk(p, dt, 66)) return;
-    [p.x, p.y] = U.head; p.deck = 1; p.up = 2; p.path = [[chair.x, chair.y]]; p.act = "Finding a chair in the lounge";
+    [p.x, p.y] = U.head; p.deck = here ? 0 : 1; p.up = 2; p.path = [[chair.x, chair.y]]; p.act = "Finding a chair in the lounge";
   } else if (p.up == 2) {
     if (!walk(p, dt, 55)) return;
     p.up = 3; p.rot = chair.rot; p.next = 0;
-    if (S.crew.some((c) => c.deck)) p.had.push(pick(S, sober(S, ["a dry martini", "a whisky and soda", "a glass of champagne", "a gin and tonic", "a ginger ale", "a Bloody Mary"])));
+    if (here || S.crew.some((c) => c.deck)) p.had.push(pick(S, sober(S, ["a dry martini", "a whisky and soda", "a glass of champagne", "a gin and tonic", "a ginger ale", "a Bloody Mary"])));
   } else if (p.up == 3) {
-    if ((p.left -= dt) <= 0) { p.up = 4; p.k = ""; p.act = "Going back downstairs"; p.path = [U.head]; cheer(p, 5, "Time in the lounge upstairs"); return; }
+    if ((p.left -= dt) <= 0) { p.up = 4; p.k = ""; p.act = here ? "Going back to the seat" : "Going back downstairs"; p.path = [U.head]; cheer(p, 5, here ? "Time in the lounge" : "Time in the lounge upstairs"); return; }
     if ((p.next -= dt) > 0) return;
     p.next = between(S, 2, 6) * MIN;
     const smokes = p.smoker && (!p.packed || rnd(S) < 0.6);
     p.packed = smokes;
     p.k = smokes ? "smoke" : pick(S, ["drink", "talk", "talk", "mag"]);
-    p.act = { smoke: pick(S, ["Smoking in the lounge", "Smoking over a drink in the lounge", "Lighting somebody's cigarette in the lounge"]), drink: "Having a drink in the lounge", talk: pick(S, ["Talking business in the lounge", "Swapping stories at the bar", "Comparing notes on Tokyo hotels", "Laughing at the bar's jokes"]), mag: "Leafing through a magazine in the lounge" }[p.k];
+    p.act = { smoke: pick(S, ["Smoking in the lounge", "Smoking over a drink in the lounge", "Lighting somebody's cigarette in the lounge"]), drink: "Having a drink in the lounge", talk: pick(S, ["Talking business in the lounge", ...(here ? ["Swapping stories across the table", "Comparing notes on hotels", "Dealing a hand of cards"] : ["Swapping stories at the bar", "Comparing notes on Tokyo hotels", "Laughing at the bar's jokes"])]), mag: "Leafing through a magazine in the lounge" }[p.k];
     if (smokes) p.crave = 0;
   } else if (walk(p, dt, 55)) { [p.x, p.y] = U.foot; p.deck = 0; p.chair = null; p.up = 0; goBack(S, p); }
 }
@@ -837,7 +844,7 @@ const given = (k) => !["gifts", "duty", "collect"].includes(k);
 // about how many minutes a round takes: as long as the trolley with the most people to see
 const rounds = (S) => { const L = L_(S), hand = byHand(S); return hand.length ? L.cartRuns || L.runs.filter((x) => !hand.includes(x)) : L.runs; }, working = (S) => { const hand = handCrew(S); return S.crew.filter((c) => !hand.includes(c.id)); };
 const busiest = (S) => { const L = L_(S); return L.aisles == 1 ? S.people.length / L.runs.length : (S.people.length / L.seats.length) * Math.max(...rounds(S).map((r) => L.seats.filter((s) => s.a == r.a && r.rows.includes(s.row)).length)); };
-const lasts = (S, k) => (SERVICES[k][3] + 90 + busiest(S) * (SERVICES[k][1] / 6) * 1.2) / 60;
+const lasts = (S, k) => (SERVICES[k][3] + 90 + busiest(S) * (SERVICES[k][1] / 6) * 1.2 * (L_(S).carried ? 1.5 : 1)) / 60;
 // What to bring round next, if there is time for it: everything is to be over about 22 minutes before landing, when the cabin is made
 // ready. What is handed out has to be eaten and collected again too, which counts towards the time it needs.
 export function nextService(S, env) {
@@ -881,7 +888,7 @@ function services(S, dt, env) {
     if (working(S).some((c) => !free(c) && !["idle", "meal"].includes(c.job))) return;
     S.svc = { k, st: "prep", until: S.t + SERVICES[k][3] };
     const L = L_(S);
-    working(S).forEach((c) => task(c, "service", [go(L.posts[c.id].x, L.posts[c.id].y), ...prepare_(S, c, k, SERVICES[k][3]), ...(L.posts[c.id].deep && !L.posts[c.id].idle ? [standsBack(L.posts[c.id])] : []), wait(1e9, k.startsWith("collect") ? "Getting the rubbish trolley out" : `The trolley ready, ${SERVICES[k][0].toLowerCase()}`, L.posts[c.id].deep && !L.posts[c.id].idle ? "galley" : "", L.posts[c.id].rot)]));
+    working(S).forEach((c) => task(c, "service", [go(L.posts[c.id].x, L.posts[c.id].y), ...prepare_(S, c, k, SERVICES[k][3]), ...(L.posts[c.id].deep && !L.posts[c.id].idle ? [standsBack(L.posts[c.id])] : []), wait(1e9, k.startsWith("collect") ? byTray(S, "Getting the rubbish trolley out", "Ready to collect the trays") : `${byTray(S, "The trolley", "The first trays")} ready, ${SERVICES[k][0].toLowerCase()}`, L.posts[c.id].deep && !L.posts[c.id].idle ? "galley" : "", L.posts[c.id].rot)]));
     say(S, `The crew get ready: ${SERVICES[k][0].toLowerCase()}`);
     return;
   }
@@ -890,7 +897,7 @@ function services(S, dt, env) {
     v.st = "run";
     S.carts = rounds(S).map((c) => ({ ...c, x: c.home, k: v.k, i: 0, n: 0, left: 0 }));
     for (const c of S.carts) for (const id of c.crew) Object.assign(crew(S, id), { cart: c.id, ops: [], path: [] });
-    if (!v.k.startsWith("collect")) pa(S, SERVICES[v.k][0] + ": the trolleys are out", SERVED[v.k]);
+    if (!v.k.startsWith("collect")) pa(S, SERVICES[v.k][0] + byTray(S, ": the trolleys are out", ": the crew come round"), SERVED[v.k]);
     else say(S, "The crew come round for rubbish");
     if (["meal", "meal2", "snack", "snack2"].includes(v.k)) {
       loadMeals(S, v.k);
@@ -927,29 +934,34 @@ function cart(S, c, dt) {
   for (const id of c.crew) { const p = crew(S, id); if (p.cart != c.id && (free(p) || p.job != "bell")) Object.assign(p, { cart: c.id, job: "service", ops: [], path: [] }); }
   if (c.crew.every((id) => crew(S, id).cart != c.id)) return;
   const L = L_(S), away = c.i >= c.rows.length || S.rough, out = Math.sign(c.x - c.home), row = away ? null : L.rows.find((r) => r.n == c.rows[c.i]),
-    to = away ? c.home : row.x - 30, d = to - c.x, far = !away && !c.i && Math.abs(d) > 250, pace = (away ? (S.rough ? 95 : 65) : far ? 70 : 42) * dt;
+    to = away || c.fetch ? c.home : row.x - 30, d = to - c.x, far = !away && !c.i && Math.abs(d) > 250, pace = (away ? (S.rough ? 95 : 65) : L.carried ? 74 : far ? 70 : 42) * dt;
   // those that share a galley and an aisle leave it one after the other, the one with the furthest to go first, and wait behind each other on the way back
-  if (Math.abs(d) > 1 && S.carts.some((o) => o != c && o.a == c.a && o.home == c.home && (away ? !(o.back && o.x == o.home) && Math.abs(o.x - o.home) < Math.abs(c.x - c.home) && Math.abs(o.x - c.x) < 190 : c.x == c.home && !o.back && S.carts.indexOf(o) < S.carts.indexOf(c) && o.i < o.rows.length && Math.abs(o.x - o.home) < 230))) { for (const id of c.crew) if (crew(S, id).cart == c.id) crew(S, id).act = away ? "Waiting to take the trolley back" : "Bringing a trolley out of the galley"; return; }
+  if (!L.carried && Math.abs(d) > 1 && S.carts.some((o) => o != c && o.a == c.a && o.home == c.home && (away ? !(o.back && o.x == o.home) && Math.abs(o.x - o.home) < Math.abs(c.x - c.home) && Math.abs(o.x - c.x) < 190 : c.x == c.home && !o.back && S.carts.indexOf(o) < S.carts.indexOf(c) && o.i < o.rows.length && Math.abs(o.x - o.home) < 230))) { for (const id of c.crew) if (crew(S, id).cart == c.id) crew(S, id).act = away ? "Waiting to take the trolley back" : "Bringing a trolley out of the galley"; return; }
+  // (nor into the one ahead, which stands still while somebody has asked for its crew)
+  if (!L.carried && !away && Math.abs(d) > 1 && S.carts.some((o) => o != c && o.a == c.a && o.home == c.home && o.x != o.home && o.i < o.rows.length && (o.x - c.x) * Math.sign(d) > 0 && Math.abs(o.x - c.x) - pace < 125)) { for (const id of c.crew) if (crew(S, id).cart == c.id) crew(S, id).act = "Waiting behind the other trolley"; return; }
   c.x = Math.abs(d) <= pace ? to : c.x + Math.sign(d) * pace;
   c.back = away && c.x == c.home;
   const [name, per, mins] = SERVICES[c.k], label = c.k.startsWith("collect") ? "Collecting rubbish" : name;
   c.crew.forEach((id, i) => {
     const p = crew(S, id); if (p.cart != c.id) return;
-    const x = c.x + (i ? 58 : -58), g = x - p.x, m = 130 * dt;
+    const x = c.x + (L.carried ? [-30, 30, 78] : [-58, 58, 104])[i], g = x - p.x, m = 130 * dt;
     p.x += Math.abs(g) <= m ? g : Math.sign(g) * m;
     p.y += Math.max(-60 * dt, Math.min(60 * dt, L.ay(c.a, p.x) - p.y));
     p.rot = i ? 180 : 0;
     p.item = "serve";
     p.act = away ? (S.rough ? "Taking the trolley back, it is too rough" : "Taking the trolley back") : `${label}, row ${row.n}`;
     if (far) p.act = "Taking the trolley to the first row";
+    if (L.carried) { const what = c.k.startsWith("collect") ? ["Taking the empty trays away", "Collecting the trays"] : ["Going back for more", label]; p.act = away ? (S.rough ? "Going back to the galley, it is too rough" : "Going back to the galley") : c.fetch ? what[0] : `${what[1]}, row ${row.n}`; p.item = c.fetch && !c.k.startsWith("collect") ? "" : "serve"; p.rot = Math.abs(to - c.x) > 1 ? (to > c.x ? 0 : 180) : i % 2 ? 90 : 270; }
   });
+  // (by hand they have as many as they can carry, and then it is back to the galley for the next row)
+  if (c.fetch && !away) { if (c.x == c.home && (c.left += dt) > 12) { c.fetch = false; c.left = 0; } return; }
   // tables come down as a trolley with something on it gets close
   if (!away && given(c.k) && !c.k.startsWith("shop")) for (const n of c.rows.slice(c.i, c.i + 3)) for (const p of inRow(S, c.a, n)) if (seated(p) && !p.tray && p.k != "sleep" && !(p.scared > 0)) { p.tray = true; p.rec = false; }
   if (away || c.x != to) return;
   c.left += dt;
   const here = inRow(S, c.a, row.n).filter(seated), each = (per / 6) * (c.k == "snack" && row.cls != "eco" ? 1.4 : 1);
   while (c.n < here.length && c.left >= (c.n + 1) * each) serve(S, here[c.n++], c.k, mins);
-  if (c.left >= Math.max(3, here.length * each + 1)) { c.i++; c.n = 0; c.left = 0; }
+  if (c.left >= Math.max(3, here.length * each + 1)) { c.i++; c.n = 0; c.left = 0; if (L.carried && c.i < c.rows.length && (c.i % (/meal|snack/.test(c.k) ? 1 : 2) == 0)) c.fetch = true; }
 }
 function serve(S, p, k, mins) {
   if (k.startsWith("collect")) { if (p.have?.trash) p.have = null; if (!p.have) p.tray = false; return; }
@@ -1306,7 +1318,22 @@ export function overtake(S, env) {
   S.events.length = 0;
   return gone;
 }
+// What is not a number never gets in: the last that was is used instead, or what it is on the ground
+const GROUND = { alt: 0, agl: 0, gs: 0, toGo: 95, total: 95 }, heard_ = new WeakMap();
+function sound(S, env) {
+  const last = heard_.get(S) || {}; let out = env;
+  for (const k in env) if (typeof env[k] == "number" && !Number.isFinite(env[k])) { if (out == env) out = { ...env }; out[k] = last[k] ?? GROUND[k] ?? null; }
+  for (const k in GROUND) if (out[k] == null) { if (out == env) out = { ...env }; out[k] = last[k] ?? GROUND[k]; }
+  heard_.set(S, out); return out;
+}
+// Something that the flight can do without: should it go wrong in the app it is left alone for two minutes and written down, and all the rest goes on.
+// (Anywhere else, as in the tests, it is an error like any other)
+function aside(S, what, f) {
+  if (S.faults?.[what] > S.t) return;
+  try { f(); } catch (e) { if (!globalThis.native) throw e; (S.faults ||= {})[what] = S.t + 120; globalThis.fault?.(what, e); }
+}
 export function step(S, dt, env) {
+  if (!(dt >= 0)) dt = 0; env = sound(S, env);
   watch(S, dt);
   if (S.greet && S.t >= S.greet) {
     const lead = S.crew[0]?.name.split(" ")[0]; S.greet = 0;
@@ -1337,12 +1364,12 @@ function tick(S, dt, env) {
   if (belts != S.belts) { S.belts = belts; if (S.t > dt * 2 && S.stage != "waiting") say(S, `Seatbelt sign ${belts ? "on" : "off"}`, "sign"); S.beltsAt = S.t; if (!belts && ["climb", "cruise"].includes(S.stage) && !S.told[40]) { if (S.stirred) stir(S, 5, 2, 200); else stir(S, 18, 9, 300); S.stirred = true; } }
   if (!S.flown) pushBack(S, env, dt);
   stageFrom(S, env);
-  if (slow) { weather(S, slow, env); upsets(S, slow); }
+  if (slow) { aside(S, "weather", () => weather(S, slow, env)); aside(S, "upsets", () => upsets(S, slow)); }
 
   if (S.stage == "boarding") boarding(S, dt);
   stepHold(S, dt, (text, k) => say(S, text, k), { moving: !["waiting", "boarding", "ready", "parked", "leaving", "empty", "turn"].includes(S.stage), parked: (["parked", "leaving", "empty"].includes(S.stage) || (S.stage == "turn" && !(S.turn.next && !S.turn.hold))) && !env.engines });
   if (S.manual && (S.t > S.manual || S.stage == "leaving")) { S.manual = null; say(S, "Doors disarmed and cross-checked"); }
-  eventStep(S, dt, env);
+  aside(S, "events", () => eventStep(S, dt, env));
   // the safety demonstration, then the check, once they are on their way
   if (S.stage == "taxi" || (S.stage == "ready" && S.pushed && S.t > S.pushed + 20) || (S.stage == "ready" && env.engines && !S.door[L_(S).board[0]] && armed(S))) {
     const L = L_(S);
@@ -1366,8 +1393,8 @@ function tick(S, dt, env) {
     securing(S, dt);
     if (S.stage == "approach" && env.agl < 2200 && !S.sat) { S.carts = []; S.svc = null; S.secured ||= S.t; sitCrew(S); }
   } else { bells(S); services(S, dt, env); if (slow) fineStep(S, env); idling(S, env); }
-  if (slow) { calling(S, slow); smokeStep(S, slow); babies(S, slow); }
-  if (slow) moments(S, slow, (text) => say(S, text, "life"));
+  if (slow) { aside(S, "calls", () => calling(S, slow)); aside(S, "smoking", () => smokeStep(S, slow)); aside(S, "babies", () => babies(S, slow)); }
+  if (slow) aside(S, "moments", () => moments(S, slow, (text) => say(S, text, "life")));
   if (S.stage == "waiting" || S.stage == "boarding") {
     const L = L_(S); if (S.stage == "waiting" && S.cfg.real) briefing(S);
     for (const c of S.crew) if (free(c)) {
@@ -1387,13 +1414,13 @@ function tick(S, dt, env) {
   if (slow && !["parked", "leaving", "empty", "turn"].includes(S.stage)) for (const p of S.people) if (seated(p)) sitting(S, p, slow, env);
   walkers(S, dt);
   for (const c of S.crew) ops(S, c, dt);
-  pilotStep(S, dt); if (slow) { sleepStep(S, slow); cotStep(S, slow); aboardStep(S, slow); membersStep(S, slow); }
-  if (slow) diaries(S);
+  aside(S, "pilots", () => pilotStep(S, dt)); if (slow) for (const [what, f] of SIDES) aside(S, what, () => f(S, slow));
   // the cabin lights: down for takeoff and landing in the dark, and low through the night
   // (looked at with the night, which has the last word)
   if (slow || !S.lights) S.lights = !S.dark ? "Bright" : ["taxi", "takeoff", "approach", "taxiin"].includes(S.stage) || S.low ? "Dimmed" : S.stage == "ready" && S.close?.st == "done" ? "Soft" : S.stage == "cruise" && !S.svc ? "Low" : S.stage == "climb" || S.stage == "descent" ? "Soft" : "Bright";
-  if (slow) nightStep(S, slow, env);
+  if (slow) aside(S, "night", () => nightStep(S, slow, env));
 }
+const SIDES = [["sleep", (S, dt) => sleepStep(S, dt)], ["cots", (S, dt) => cotStep(S, dt)], ["aboard", (S, dt) => aboardStep(S, dt)], ["members", (S, dt) => membersStep(S, dt)], ["diaries", (S) => diaries(S)]];
 
 // ---------- how it is going ----------
 export function summary(S) {

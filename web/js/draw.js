@@ -136,7 +136,7 @@ function pose(p) {
     if (/asked|wants|Looking after/.test(p.act)) return ["stand", "talk"];
     return ["stand", CREW[p.item] || (p.item == "galley" ? "work" : "none")];
   }
-  if (p.deck && p.up == 3) return ["seat", { smoke: "yawn", drink: "drink", mag: "magazine" }[p.k] || "talk"];
+  if (p.chair != null && p.up == 3) return ["seat", { smoke: "yawn", drink: "drink", mag: "magazine" }[p.k] || "talk"];
   if (p.st == "roam" && !p.path.length) return ["stand", /overhead bin/.test(p.act) ? "stow" : /talk|water/.test(p.act) ? "talk" : "stretch", p.rot == 90 ? 1 : -1];
   if (p.wheel && ["in", "off"].includes(p.st)) return ["seat", "none"];
   if (p.st == "led") return ["stand", p.going ? "walk" : "none"];
@@ -532,7 +532,7 @@ function looks(S, L, still, t, px, close, seen, s, picked) {
   for (const d of L.doors) out.push(S.door[d.id] ? 1 : 0);
   for (const l of L.lavs) out.push(!S.lavs[l.id] ? 0 : within(S, S.lavs[l.id]) ? 2 : 1);
   out.push(S.dark ? 1 : 0, S.hush || S.reel ? Math.round(blinds(S) * 200) : -1, Math.round((S.dim || 0) * 250), S.wake ? 1 : 0, S.lights);
-  for (const k of S.carts) if (k.x != k.home && seen(k.x)) out.push(k.k, at(k.x), k.a);
+  for (const k of S.carts) if (k.x != k.home && seen(k.x) && !L.carried) out.push(k.k, at(k.x), k.a);
   for (const p of S.people) {
     if (p.st == "out" || p.st == "gone" || p.hidden || p.deck || !seen(p.x)) continue;
     if (p.call || p.cry > 0) runs = true;
@@ -634,6 +634,8 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
       if (layer != "upper" && a < w4 && b > w0) for (const up of [-1, 1]) {
         const y = up < 0 ? -14 : W + 14, g = c.createLinearGradient(0, y, 0, y + up * far); g.addColorStop(0, "#8b95a5"); g.addColorStop(1, "#8b95a500");
         c.fillStyle = g; c.beginPath(); c.moveTo(w0, y); c.quadraticCurveTo(w0 + (w1 - w0) * 0.74, y + up * 14, w1, y + up * 60); c.lineTo(w2, y + up * far); c.lineTo(w3, y + up * far); c.lineTo(w4, y); c.closePath(); c.fill();
+        // (the pods behind the Convair's wing, which kept the air from breaking away there)
+        if (L.frame?.pods) for (const u of [0.3, 0.72]) { const x = w4 + (w3 - w4) * u, v = y + up * far * u; c.fillStyle = `rgba(139,149,165,${1 - u * 0.9})`; c.beginPath(); c.moveTo(x - 150, v); c.bezierCurveTo(x - 90, v - 27, x + 60, v - 25, x + 190, v); c.bezierCurveTo(x + 60, v + 25, x - 90, v + 27, x - 150, v); c.fill(); }
       }
       c.drawScene(aircraft(name, draws), a, ya, b, yb);
       const had = must; must = true;
@@ -712,7 +714,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   if (lod) {
     dark(c, S, L); nightfall(c, S, L, gloom, true, seen);
     for (const p of people) { c.fillStyle = p.call ? "#f0a65a" : p.k == "sleep" ? "#7f93b5" : "#ece7dc"; c.beginPath(); c.arc(p.x, p.y, p.st == "seat" ? 14 : 18, 0, TAU); c.fill(); }
-    c.fillStyle = "#dfe5ea"; for (const k of S.carts) if (k.x != k.home && !above(k.x)) c.fillRect(k.x - 36, L.ay(k.a, k.x) - 20, 72, 40);
+    c.fillStyle = "#dfe5ea"; for (const k of S.carts) if (k.x != k.home && !L.carried && !above(k.x)) c.fillRect(k.x - 36, L.ay(k.a, k.x) - 20, 72, 40);
     for (const p of S.turn?.staff || []) { c.fillStyle = "#f0a65a"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
     for (const p of S.crew) if (!p.deck && !p.hidden && !above(p.x)) { c.fillStyle = "#e2574c"; c.beginPath(); c.arc(p.x, p.y, 21, 0, TAU); c.fill(); }
     if (frame) outline(c, view, frame, L.W);
@@ -724,7 +726,7 @@ export function draw(canvas, S, view, { lod = false, picked = null, t = 0, frame
   for (const p of S.crew) if (p.item == "sit" && !p.path.length && !p.deck && !p.hidden && seen(p.x)) { const j = L.jumps[p.id]; if (j && Math.abs(j.x - p.x) + Math.abs(j.y - p.y) < 8) turned(c, j, picture(`crew seat|${px}`, () => crewPan, [-18, -20, 34, 40], px), [-18, -20, 34, 40]); }
   for (const p of pilotsOf(S, L)) if (seen(p.x)) { if (near == p) chosen(c, p.x, p.y, t); person(c, p, t, px, close); }
   if (near && !near.deck && !["out", "gone"].includes(near.st) && near.st == "seat") chosen(c, near.x, near.y, t);
-  for (const k of S.carts) if (seen(k.x) && k.x != k.home) pushed(c, L, k, px);
+  for (const k of S.carts) if (seen(k.x) && k.x != k.home && !L.carried) pushed(c, L, k, px);
   if (near && !near.pilot && !near.deck && near.st != "seat" && !["out", "gone"].includes(near.st)) chosen(c, near.x, near.y, t);
   // (and whoever is just sitting down, until they are settled and in the still picture)
   for (const p of people) if (p.st == "seat" && (t - facing(p, t).since <= SETTLE || !still.men.has(p.id))) person(c, p, t, px, close);

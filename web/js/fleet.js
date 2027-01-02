@@ -15,6 +15,8 @@ export const FRAMES = {
   e175: { name: "Embraer 175", W: 274, LEN: 2308, start: 300, nose: 500, tail: [420, 42], wing: [900, 1010, 1170, 1410, 1450, 460], holds: [["fwd", "Forward hold", "1", 470, 870, 660, 110], ["aft", "Aft hold", "2", 1480, 1990, 1820, 110]], gear: 1370, finest: 2.6 },
   e190: { name: "Embraer 190", W: 274, LEN: 2770, start: 300, nose: 500, tail: [440, 42], wing: [1080, 1200, 1400, 1680, 1720, 500], holds: [["fwd", "Forward hold", "1", 470, 1050, 720, 110], ["aft", "Aft hold", "2", 1760, 2440, 2230, 110]], gear: 1640, finest: 2.6 },
   e195: { name: "Embraer 195", W: 274, LEN: 3011, start: 300, nose: 500, tail: [440, 42], wing: [1200, 1320, 1520, 1800, 1840, 500], holds: [["fwd", "Forward hold", "1", 470, 1170, 780, 110], ["aft", "Aft hold", "2", 1880, 2680, 2440, 110]], gear: 1760, finest: 2.6 },
+  // (Convair's figures: a cabin of 30.10 m by 3.25 m, two pairs of doors, and a wing with a root of 10.26 m and pods behind it. engineer: a third at the controls)
+  cv990: { name: "Convair 990A", W: 325, LEN: 3356, start: 330, nose: 580, tail: [560, 46], wing: [1290, 1420, 1720, 2420, 2450, 460], pods: true, engineer: true, holds: [["fwd", "Forward hold", "1", 560, 1230, 800, 130], ["aft", "Aft hold", "2", 2390, 3020, 2620, 130]], gear: 2170, finest: 2.6 },
   b763: { name: "Boeing 767-300", W: 472, LEN: 4560, start: 420, nose: 700, tail: [760, 84], wing: [1720, 1900, 2350, 2760, 2900, 600], can: [160, 186, 176, "DPE"], holds: [["fwd", "Forward hold", "1 and 2", 860, 1660, 1040, 178], ["aft", "Aft hold", "3 and 4", 2960, 3780, 3620, 178], ["bulk", "Bulk hold", "5", 3810, 4120, 3980, 100]], gear: 2690, finest: 1.8 },
   // (the 300 with 6.43 m less of it: 3.07 ahead of the wing and the rest behind)
   b762: { name: "Boeing 767-200", W: 472, LEN: 3917, start: 420, nose: 700, tail: [760, 84], wing: [1413, 1593, 2043, 2453, 2593, 600], can: [160, 186, 176, "DPE"], holds: [["fwd", "Forward hold", "1 and 2", 860, 1400, 1040, 178], ["aft", "Aft hold", "3 and 4", 2640, 3160, 3000, 178], ["bulk", "Bulk hold", "5", 3190, 3480, 3340, 100]], gear: 2383, finest: 1.8 },
@@ -41,6 +43,26 @@ export const CABINS = {
   e175two: { aircraft: "e175", name: "Two classes", names: { biz: "First" }, cloth: { biz: "pale", eco: "ink" }, parts: [{ m: { L: ["lav:88"], R: ["gal:88"] } }, { d: 1 }, { r: [1, 4], cls: "biz", p: 92, s: "A-CD" }, { r: [6, 21], cls: "eco", p: 79, s: "AB-CD" }, { m: { L: ["lav:92"], R: [] } }, { d: 2 }, { m: { L: ["gal:86"], R: ["gal:86"] } }], runs: [["fwd", 1, 4, 1, "hand"], ["aft", 6, 21, 2]] },
   e190: { aircraft: "e190", name: "Standard", cloth: { eco: "ink" }, parts: [{ m: { L: ["lav:88"], R: ["gal:88"] } }, { d: 1 }, { r: [1, 25], cls: "eco", p: 81, s: "AB-CD", at: { 25: "-CD" }, exit: [12] }, { m: { L: ["lav:92"], R: [] }, back: 60 }, { d: 2 }, { m: { L: ["gal:86"], R: ["gal:86"] } }], runs: [["fwd", 1, 12, 1], ["aft", 13, 25, 2]] },
   e195: { aircraft: "e195", name: "Standard", cloth: { eco: "ink" }, parts: [{ m: { L: ["lav:88"], R: ["gal:88"] } }, { d: 1 }, { r: [1, 29], cls: "eco", p: 80, s: "AB-CD", exit: [13] }, { m: { L: ["lav:92"], R: [] } }, { d: 2 }, { m: { L: ["gal:86"], R: ["gal:86"] } }], runs: [["fwd", 1, 14, 1], ["aft", 15, 29, 2], ["aft2", 0, 0, 2]] },
+  // The narrow four-engined one of 1962, with two on the left and three on the right. carried: the aisle was too narrow for trolleys, and the trays were
+  // brought from the galley by hand, a row at a time. Here all in one class, 121 of them, 34 inches apart
+  cv990: {
+    aircraft: "cv990", name: "Standard", cloth: { eco: "ink" }, carried: true,
+    parts: [{ m: { L: ["lav:104", "clo:90"], R: ["gal:194"] } }, { d: 1 }, { m: { L: ["clo:100"], R: ["clo:100"] } }, { r: [1, 25], cls: "eco", p: 86, s: "AB-CDE", sp: 53, at: { 1: "-CDE", 25: "-CDE" }, exit: [12, 14] }, { m: { L: ["lav:110"], R: ["lav:110"] } }, { d: 2 }, { m: { L: ["gal:180"], R: ["gal:180"] } }],
+    runs: [["fwd", 1, 12, 1, "", 2], ["aft", 13, 25, 2, "", 2], ["aft2", 0, 0, 2]],
+  },
+  // Swissair's Coronado, as the one in the museum in Lucerne is: three rows of First and a lounge for four behind the door, one toilet at each end and the
+  // main galley at the back. How many rows of Economy there are is worked out from "just over 100" in all
+  sr990: {
+    aircraft: "cv990", name: "Swissair", names: { first: "First" }, cloth: { first: "wine", eco: "navy" }, carried: true, welcome: true,
+    parts: [{ m: { L: ["lav:110"], R: ["gal:150"] } }, { d: 1 }, { m: { L: ["sofa:176"], R: ["clo:110"] } }, { r: [1, 3], cls: "first", p: 102, s: "AB-CD", sp: 65 }, { w: 1 }, { m: { L: ["clo:70"], R: ["clo:70"] } }, { r: [4, 22], cls: "eco", p: 86, s: "AB-CDE", sp: 53, exit: [9, 11] }, { m: { L: ["lav:112"], R: ["clo:112"] } }, { d: 2 }, { m: { L: ["gal:180"], R: ["gal:180"] } }],
+    runs: [["first", 1, 3, 1, "hand"], ["fwd", 4, 12, 1, "", 2], ["aft", 13, 22, 2, "", 2]],
+  },
+  // American's Astrojet: 42 in First and 57 in Coach, and a lounge for four
+  aa990: {
+    aircraft: "cv990", name: "American Airlines, Astrojet", names: { first: "First", eco: "Coach" }, cloth: { first: "slate", eco: "coal" }, carried: true, welcome: true,
+    parts: [{ m: { L: ["lav:110"], R: ["gal:150"] } }, { d: 1 }, { m: { L: ["sofa:176"], R: ["clo:110"] } }, { r: [1, 11], cls: "first", p: 100, s: "AB-CD", sp: 65, at: { 11: "-CD" }, exit: [9] }, { w: 1 }, { r: [12, 23], cls: "eco", p: 86, s: "AB-CDE", sp: 53, at: { 23: "AB-" }, exit: [12] }, { m: { L: ["lav:112"], R: ["lav:112"] } }, { d: 2 }, { m: { L: ["gal:180"], R: ["gal:180"] } }],
+    runs: [["fwd", 1, 11, 1, "hand", 2], ["aft", 12, 23, 2, "", 2], ["aft2", 0, 0, 2]],
+  },
   b763: {
     aircraft: "b763", name: "Standard", names: BUSINESS, cloth: { biz: "slate", eco: "ink" }, crew: 10, bunk: true, welcome: true,
     parts: [{ m: { L: ["lav:100"], C: ["gal:90"], R: ["gal:100"] } }, { d: 1 }, { w: 1 }, { r: [1, 5], cls: "biz", p: 150, s: "AC-DG-HK", sp: 62 }, { m: { L: ["lav:100"], C: ["gal:100"], R: ["lav:100"] } }, { d: 2 }, { r: [15, 28], cls: "eco", p: 81, s: "AC-DEG-HK" }, { m: { L: ["lav:100"], C: ["clo:60"], R: ["lav:100"] } }, { r: [30, 45], cls: "eco", p: 81, s: "AC-DEG-HK", at: { 45: "-DEG-" } }, { d: 3 }, { m: { L: ["lav:100"], C: ["gal:150"], R: ["lav:100"] } }],
@@ -242,14 +264,16 @@ export function build(id) {
   for (const s of seats) s.aisle = !seats.some((o) => o.row == s.row && o.blk == s.blk && Math.abs(o.y - ay(o.a, o.x)) < Math.abs(s.y - ay(s.a, s.x)));
 
   // what stands between the rows
-  const lavs = [], clear = twin ? 31 : 28, skin = halfOf(F);
+  let lounge = null; const lavs = [], clear = twin ? 31 : 28, skin = halfOf(F);
   for (const z of zones) for (const side of ["L", "C", "R"]) {
     let v = side == "L" && z.back ? z.x - z.back : z.x;
     for (const t of z.m[side] || []) {
       // (as far as the side of the aircraft, which comes in at the nose and the tail; and behind the last door the aisles are over)
       const [what, len] = t.split(":"), w = +len, thin = Math.max(0, W / 2 + 14 - Math.min(skin(v), skin(v + w))), over = v > doors.at(-1).x ? 24 : 0, y0 = z.ay[0] - over, y1 = (z.ay[1] ?? z.ay[0]) + over, [a, b] = side == "L" ? [y0 + clear, W - 6 - thin] : side == "R" ? [6 + thin, y1 - clear] : [y1 + clear + 4, y0 - clear - 4];
       const lav = (left, a, b) => { const h = Math.min(b - a, 112), y = side == "R" ? b - h : side == "L" ? a : left ? b - h : a, open = left && side == "C" ? y + h : side == "L" ? y : side == "C" && !left ? y : y + h, lane = side == "L" || (side == "C" && left) ? 0 : twin ? 1 : 0; lavs.push({ id: "", x: v, y, w, h, up: open > y, a: lane, z, way: [[v + w / 2, ay(lane, v + w / 2)], [v + w / 2, y + h / 2]], gap: [v + w / 2 - 24, open - 2.5, 48, 5], mark: [v + w - 10, open] }); };
-      if (what == "lav") lav(true, a, b); else if (what == "lav2") { lav(true, MID + 1, b); lav(false, a, MID - 1); } else boxes.push([what, v, a, w - 4, b - a]);
+      // (two and two across a table, and nothing else there: they come and go from the aisle beside it)
+      if (what == "sofa") { const mid = v + w / 2, ys = [W - EDGE - 33, W - EDGE - 97]; lounge = { x: v, w, y: ys[1] - 33, h: 130, foot: [mid, ay(0, mid)], head: [mid, ay(0, mid)], seats: [[v + 34, 0], [v + w - 34, 180]].flatMap(([q, rot]) => ys.map((u) => ({ x: q, y: u, rot }))) }; }
+      else if (what == "lav") lav(true, a, b); else if (what == "lav2") { lav(true, MID + 1, b); lav(false, a, MID - 1); } else boxes.push([what, v, a, w - 4, b - a]);
       v += w;
     }
   }
@@ -290,6 +314,7 @@ export function build(id) {
   stations(posts, boxes.filter((b) => b[0] == "gal").map((b) => (b.at = b.slice(1))), [...D, ...zones.filter((z) => z.m.behind).map((z) => z.x + long(z.m.C) + 30)]);
   const two = twin ? D[1] : D.at(-1), half = rows[Math.floor(rows.length / 2)].x, board = doors.length > 1 ? ["1L", (twin ? 2 : doors.length) + "L"] : ["1L"];
   const span = (T) => { const same = team.filter((q) => q.a == T.a), i = same.findIndex((q) => q.r0 == T.r0), lo = i ? X(T.r0) - 60 : -1e9, after = same.find((q) => q.r0 > T.r1); return [lo, after ? X(after.r0) - 60 : 1e9]; };
+  if (C.carried) for (const c in posts) posts[c].deep = false;
   const L = {
     id, aircraft: C.aircraft, name: F.name, built: true, names: C.names || {}, cloth: C.cloth, frame: F, W, LEN, lane: 22, aisles: twin ? 2 : 1, ay: (a, v) => ay(twin ? a : 0, v), turns: path.filter((p, i) => i && Math.abs(p[1][0] - path[i - 1][1][0]) > 2).flatMap((p) => { const i = path.indexOf(p); return [path[i - 1][0], p[0]]; }).filter((v, i, l) => l.indexOf(v) == i).sort((a, b) => a - b), cross: twin ? D : [], bounds: { x0: -30, x1: LEN + (twin ? 640 : 330), y0: -34, y1: W + 34 }, smoking: false, view: [-60, -34, LEN + (twin ? 740 : 420), W + 68], wing: F.wing, finest: F.finest, suites: false, beds: Boolean(C.beds), cotRows: C.cots,
     pilots: twin ? [[285, MID + Math.min(57, W * 0.11)], [285, MID - Math.min(57, W * 0.11)]] : [[F.start - 108, MID + Math.min(46, W * 0.2)], [F.start - 108, MID - Math.min(46, W * 0.2)]], end: Math.max(end - 60, rows.at(-1).x + 42), rows, seats, blocked: [], byId: Object.fromEntries(seats.map((s) => [s.id, s])), ahead: Math.max(0, ...rows.filter((r) => ["first", "biz"].includes(r.cls)).map((r) => r.n)), front: 1, lavs, boxes, walls, floor,
@@ -301,7 +326,7 @@ export function build(id) {
         board: (both) => (greet(both) ? [door, "Welcoming everyone at the door", 90] : aft && both ? [[end, W - 62], "Welcoming everyone at the aft door", 90] : i % 2 || i > 7 ? [at, "Getting the galley ready", posts[c].rot] : [[mid, ay(T.a, mid)+ (T.a ? -7 : 7)], "Helping people find their seats", 180]),
         bye: (both) => (greet(both) ? [door, "Saying goodbye at the door", "", 90] : aft && both ? [[end, W - 62], "Saying goodbye at the aft door", "", 90] : [at, i % 3 ? "Waiting for the cabin to empty" : "Tidying the galley", i % 3 ? "" : "galley", posts[c].rot]) };
     }),
-    cockpit: [F.start - 24, MID], toClean: lavs.reduce((o, l, i) => { const j = twin ? ((i * 2) % 8) + l.a : i % 4; (o[j] ||= []).push(l.id); return o; }, {}), runs, ...(runs.some((r) => r.hand) ? { hand: runs.filter((r) => r.hand).map((r) => r.id) } : {}), welcome: Boolean(C.welcome), brisk: Boolean(C.brisk), packets: C.packets, ...(C.bunk ? { bunk: [end + 20, MID] } : {}),
+    cockpit: [F.start - 24, MID], toClean: lavs.reduce((o, l, i) => { const j = twin ? ((i * 2) % 8) + l.a : i % 4; (o[j] ||= []).push(l.id); return o; }, {}), runs, ...(runs.some((r) => r.hand) ? { hand: runs.filter((r) => r.hand).map((r) => r.id) } : {}), welcome: Boolean(C.welcome), brisk: Boolean(C.brisk), packets: C.packets, carried: Boolean(C.carried), engineer: Boolean(F.engineer), lounge, ...(C.bunk ? { bunk: [end + 20, MID] } : {}),
     stretch: (v, r, q) => { const d = D.reduce((b, u) => (Math.abs(u - v) < Math.abs(b - v) ? u : b)); return twin ? { to: [d - 18 + r * 36, q < 0.5 ? 74 + r * 36 : W - 110 + r * 36], face: q < 0.5 ? 270 : 90, door: "nearest" } : { to: [d - 14 + r * 28, ay(0, d) + (q < 0.5 ? -34 : 34)], face: q < 0.5 ? 0 : 180, door: "nearest" }; },
     cater: doors.length > 1 ? [{ door: (twin ? 2 : 1) + "R", name: "forward", n: twin ? 9 : 2, few: twin ? 4 : 1, at: twin ? [two, MID - 40] : [top, 70], rot: 180 }, { door: doors.length + "R", name: "aft", n: twin ? 14 : 4, few: twin ? 6 : 2, at: twin ? [end + 20, MID - 40] : [end, 70], rot: 0 }] : [{ door: "1R", name: "forward", n: 2, few: 1, at: [top, 70], rot: 180 }],
     holds: F.holds?.map(([hid, name, no, x0, x1, door, w]) => ({ id: hid, name, no, x0, x1, door, w })), can: F.can, sides: [Math.min(48, W * 0.17), W - Math.min(48, W * 0.17)], spread: k,
