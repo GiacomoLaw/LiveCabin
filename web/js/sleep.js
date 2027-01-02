@@ -19,8 +19,17 @@ export function settledIn(S, p) {
 }
 // the most there would be asleep before it leaves, of a hundred
 export const early = (S) => { const h = S.body ?? S.hour ?? 12; return h < 7 || h >= 21 ? 4 : 1.5; };
+// How well a class sleeps, beside one that lies flat. Measured with sensors on the wrist, those in Business from Singapore to Europe slept 6.1 hours of a night
+// flight (give or take 1.7) and 2.0 of one by day (1.3). In Economy most are somewhere between asleep and awake, and about four in five sleep at all
+export const soundly = (s) => (s.suite || s.cls == "first" ? 1.12 : ["biz", "club"].includes(s.cls) ? 1.1 : s.cls == "plus" ? 0.86 : 0.76);
+const dark = (S) => { const h = S.body ?? S.hour ?? 12; return h >= 20 || h < 7; };
+// how long they are off for, in minutes: in Economy little by little
+export const spell = (S, s, x = 1) => { const e = soundly(s); return between(S, e > 0.9 ? 75 : 24, e > 0.9 ? 190 : s.cls == "plus" ? 110 : 85) * x * (dark(S) ? 1 : 0.5); };
+// Each has had enough at some point: after a night of it, or by day after a nap
+const need = (S, p) => (dark(S) ? 5.6 + 3 * p.sleepy : 0.8 + 2.3 * p.sleepy) * 60 * MIN;
+export const tired = (S, p) => tot(p) || (p.nap || 0) < need(S, p);
 // Some hardly ever sleep on an aircraft, and some always do; better lying down, or nearly
-export const sleeps = (S, p) => (0.05 + 1.8 * p.sleepy ** 1.3) * (1 + 0.5 * reach(S, seatOf(S, p)));
+export const sleeps = (S, p) => { const s = seatOf(S, p), r = reach(S, s); return soundly(s) < 0.9 && p.sleepy < 0.16 ? 0 : (0.05 + 0.5 * r + 1.8 * p.sleepy ** 1.3) * (tired(S, p) ? 1 : 0.06); };
 
 // ---------- the seat ----------
 // How far a seat goes back: 1 for one that lies flat, 0.8 for First before there were any (nearly flat, with something for the legs), less for Business, and
@@ -66,9 +75,9 @@ export function sleepStep(S, dt) {
   S.slept = (S.slept || 0) + dt; if (S.slept < 1) return; dt = S.slept; S.slept = 0;
   const moving = S.carts.filter((c) => c.x != c.home);
   for (const p of S.people) {
-    if (p.k != "sleep" || p.st != "seat" || tot(p)) continue; const s = seatOf(S, p), light = (1.25 - 0.6 * reach(S, s)) * (p.age > 65 ? 1.5 : 1) * (p.trait == "sleeper" ? 0.25 : 1);
+    if (p.k != "sleep" || p.st != "seat" || tot(p)) continue; p.nap = (p.nap || 0) + dt; const s = seatOf(S, p), light = (1.25 - 0.6 * reach(S, s)) * (p.age > 65 ? 1.5 : 1) * (p.trait == "sleeper" ? 0.25 : 1);
     if (S.rough && rnd(S) < (dt / 400) * light) disturb(S, p, pick(S, ["Woken by the bumps", "Half awake, holding the armrest"]));
-    else if (s.aisle && moving.length && rnd(S) < (dt / 260) * light && moving.some((c) => c.a == s.a && Math.abs(c.x - s.x) < 60)) disturb(S, p, pick(S, ["Woken by the trolley going past", "Pulling an elbow in from the aisle"]), 2);
-    else if (rnd(S) < (dt / (75 * MIN)) * light) disturb(S, p, pick(S, ["Turning over", "Changing sides", "Awake for a moment, looking at the time", "Pulling the blanket back up"]), 4);
+    else if (s.aisle && moving.length && rnd(S) < (dt / 260) * light && moving.some((c) => c.a == s.a && Math.abs(c.x - s.x) < 60)) disturb(S, p, pick(S, [L_(S).carried ? "Woken by somebody going past" : "Woken by the trolley going past", "Pulling an elbow in from the aisle"]), 2);
+    else if (rnd(S) < (dt / ((soundly(s) > 0.9 ? 75 : 40) * MIN)) * light) disturb(S, p, pick(S, ["Turning over", "Changing sides", "Awake for a moment, looking at the time", "Pulling the blanket back up", ...(soundly(s) > 0.9 ? [] : ["Half asleep, half listening", "Looking for somewhere to put both knees", "Head up again with a start"])]), 4);
   }
 }

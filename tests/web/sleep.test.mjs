@@ -43,3 +43,16 @@ test("First goes back nearly flat where it has no beds, in every row, and more t
     const of = (x, c) => x[c][0] / x[c][1]; assert.ok(of(lie, "first") > 0.75, `${id}: ${of(lie, "first")} of those asleep in First`); assert.ok(of(back, "first") > of(back, "eco") * 1.2, `${id}: ${of(back, "first")} and ${of(back, "eco")}`);
   }
 });
+
+test("Business sleeps for as long as has been measured, by night and by day, and about four in five in Economy sleep at all at night", () => {
+  // Singapore to Europe, with sensors on the wrist: 6.1 hours by night (give or take 1.7), 2.0 by day (1.3). doi.org: Sleep 48, Supplement 1, A218
+  const all = {};
+  for (const [when, start] of [["night", 23], ["day", 9]]) {
+    const z = {}, S = fly("ba77w", 800, start, (S) => { for (const p of S.people) if (p.k == "sleep") z[p.id] = (z[p.id] || 0) + 2; }, { dep: "WSSS", arr: "EGLL" }), L = L_(S), by = (all[when] = {});
+    for (const p of S.people) if (!p.child) (by[L.byId[p.seat].cls] ||= []).push((z[p.id] || 0) / 3600);
+  }
+  const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length, some = (v) => v.filter((x) => x > 1 / 3).length / v.length, { night, day } = all;
+  console.log("hours asleep, Business:", mean(night.biz).toFixed(1), "by night,", mean(day.biz).toFixed(1), "by day; Economy:", mean(night.eco).toFixed(1), mean(day.eco).toFixed(1), "and", (some(night.eco) * 100).toFixed(0), "% slept at night");
+  assert.ok(Math.abs(mean(night.biz) - 6.1) < 0.9, `${mean(night.biz)} hours by night`); assert.ok(Math.abs(mean(day.biz) - 2) < 0.6, `${mean(day.biz)} hours by day`);
+  assert.ok(Math.abs(some(night.eco) - 0.8) < 0.08, `${some(night.eco)} of Economy`); assert.ok(mean(night.eco) < mean(night.biz) * 0.75);
+});

@@ -38,6 +38,9 @@ Every aircraft has a layout called **Standard**, which is what it opens with. Th
 <tr><td>JAL, standard</td><td>244</td><td>JAL's own seat map</td></tr>
 <tr><td>JAL, high density</td><td>500</td><td>The real number in each class; the rows are worked out</td></tr>
 <tr><td>Singapore Airlines</td><td>264</td><td>Three published maps that agree on every seat; galleys, toilets and colours are partly estimated</td></tr>
+<tr><td rowspan="3" valign="top"><b>Convair 990A</b></td><td>Standard</td><td>121</td><td>The typical single class, two on the left and three on the right; the rows are worked out</td></tr>
+<tr><td>Swissair</td><td>107</td><td>The Coronado in the museum in Lucerne: three rows of First and a lounge for four, a toilet at each end and the main galley at the back. How many rows Economy had is worked out</td></tr>
+<tr><td>American Airlines, Astrojet</td><td>99</td><td>The real number in each class (42 in First and 57 in Coach) and a lounge for four; the rows are worked out</td></tr>
 <tr><td rowspan="2" valign="top"><b>Embraer 135</b></td><td>Standard</td><td>37</td><td>Published maps: one seat in row 1, then twelve rows of three</td></tr>
 <tr><td>Airlink</td><td>37</td><td>Published maps; its crisps, nuts and dried fruit are from people who have flown it, and the colour of its seats is a guess</td></tr>
 <tr><td rowspan="1" valign="top"><b>Embraer 145</b></td><td>Standard</td><td>50</td><td>Embraer's standard cabin</td></tr>
@@ -50,19 +53,22 @@ Every aircraft has a layout called **Standard**, which is what it opens with. Th
 
 Who people are goes by where they sit: only the rich are in First, those in Business do well or have a firm that pays, and now and then somebody there has saved up for it.
 
-How many sleep goes by the time where the flight set off, kept by X-Plane's clock: a few in a hundred by day, more on a flight that left at dawn, and most of them overnight. Beds are only made up at night or once the lights are down. Children under six are carried or led by the hand, on and off the aircraft and to the toilet.
+How long people sleep follows a study of passengers who wore sensors on their wrists (*Sleep* 48, Supplement 1, A218): about six hours of a long night flight in Business and two of one by day. In Economy it is less, and about four in five sleep at all at night. How many sleep goes by the time where the flight set off, kept by X-Plane's clock: a few in a hundred by day, more on a flight that left at dawn, and most of them overnight. Beds are only made up at night or once the lights are down. Children under six are carried or led by the hand, on and off the aircraft and to the toilet.
 
 Each airline has its own crew: what they wear, their names and how they welcome everyone, and food of its own beside what is from the airport it leaves from. In a Standard or full economy cabin the flight number says whose it is (BAW, SAA, IBE, CPA, SIA, ANA, JAL and LNK, or BA, SA, IB, CX, SQ, NH, JL and 4Z). The colours of Singapore Airlines, Cathay Pacific, Japan Airlines and Iberia are as they are described; the others, and the food, are close to theirs or a guess. They are in `airlines.js`.
 
 On most of these where each toilet, galley and cupboard is, and what the holds are like, is partly estimated.
 
-On the 747-200, the 767-200 and the A320 **smoking permitted** can be ticked. About three in ten of the grown-ups smoke, and nearly all sit in the rows for it, at the back of each class. They smoke in their seats or in the 747's lounge only, never with the no smoking sign on, and nobody on board has a phone.
+On the 747-200, the 767-200, the A320 and the Convair 990A **smoking permitted** can be ticked. About three in ten of the grown-ups smoke, and nearly all sit in the rows for it, at the back of each class. They smoke in their seats or in the 747's lounge only, never with the no smoking sign on, and nobody on board has a phone.
 
 | | Smoking rows | From |
 | --- | --- | --- |
 | 747-200, Retro with lounge | First 6 and 7, Business 23 to 25, Economy 47 to 53 | United's map |
 | 767-200 | Standard: Business 3, Economy 28 to 39. El Al: Business 12 and 13, Economy 55 to 64 | TWA's map of its 767-200: one row of three in First, and the last 40% of Coach |
+| Convair 990A | First: the last third. Economy: the last 40% | Estimated. Until the early seventies people could mostly smoke anywhere |
 | A320 | The last third of each class | Estimated. British Airways' A320 map of March 1992 gives no rows, only that it was at the rear of each cabin |
+
+**The Convair 990A** is always in its own time: a flight engineer at the controls, no phones and no film. Its aisle was too narrow for trolleys, so the crew bring the trays by hand, a row at a time, and go back to the galley for more.
 
 **The film.** In the 747-200, and in the 767-200 with smoking, there are no screens in the seats. On flights of about three hours or more one film is shown to everybody once the meal is cleared: blinds down, lights low, a projector in the ceiling for each part of the cabin and a screen on the wall ahead of it, the sound through tubes from the armrest. Now and then the film snaps.
  The airline can be full service, with food and drinks included, or budget, where they are for sale and most people go without or bring their own. What is served depends on the airport it leaves from and the time of day. Each meal has three to choose from, one of them without meat, and the favourite can run out.

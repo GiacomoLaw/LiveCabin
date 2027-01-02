@@ -85,6 +85,7 @@ namespace LiveCabin
                 case "report": { bool ok = false; try { Clipboard.SetText(Report(v)); ok = true; } catch (Exception) { } BeginInvoke((Action)(() => { if (IsDisposed) return; js.String($"app.reported({(ok ? "true" : "false")});''"); Take(); })); break; }
                 case "notify": { var p = v.Split(new[] { '\n' }, 3); if (p[0] != "") voice.Chime(); Notify(p[1], p[2]); break; }
                 case "issue": try { Process.Start(new ProcessStartInfo("https://github.com/GiacomoLaw/LiveCabin/issues/new") { UseShellExecute = true }); } catch (Exception) { } break;
+                case "fault": Program.Wrong(new InvalidOperationException(v)); break;
                 case "check": _ = Check(true); break;
                 case "install": _ = Install(); break;
                 case "ask": { var p = v.Split(new[] { '\n' }, 3); _ = Answer(p[0], p[1], p[2]); break; }
@@ -113,7 +114,7 @@ namespace LiveCabin
         unsafe double Go()
         {
             {
-                double t = clock.Elapsed.TotalMilliseconds; if (t - looked > 500) { looked = t; Seen(); Performance.Hand(front && !away && t - hand < 2000); } if (t - stated > 1000) { stated = t; js.String($"app.state({T},{Engine.Quote(link.ToJson(DateTime.UtcNow))});''"); }
+                double t = clock.Elapsed.TotalMilliseconds; busyAt = Worked(); if (t - looked > 500) { looked = t; Seen(); Performance.Hand(front && !away && t - hand < 2000); } if (t - stated > 1000) { stated = t; js.String($"app.state({T},{Engine.Quote(link.ToJson(DateTime.UtcNow))});''"); }
                 bool shown = page == "flight" && !away && scene.Width > 8 && High > 8;
                 if (shown && t >= due)
                 {
@@ -128,12 +129,15 @@ namespace LiveCabin
         }
         // what took longest lately, by what it was, for finding out what holds it up: also in the report of a problem
         readonly Dictionary<string, (double Most, double Ever, int Long)> times = new Dictionary<string, (double, double, int)>();
-        void Took(string what, double from) { double ms = clock.Elapsed.TotalMilliseconds - from; times.TryGetValue(what, out var w); times[what] = (Math.Max(w.Most, ms), Math.Max(w.Ever, ms), w.Long + (ms > 20 ? 1 : 0)); }
+        // (and how much of a long one was work: the rest of it somebody else had the processor, which X-Plane may have whenever it wants it)
+        [DllImport("kernel32.dll")] static extern bool GetThreadTimes(IntPtr thread, out long made, out long over, out long system, out long user); [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+        static double Worked() => GetThreadTimes(GetCurrentThread(), out _, out _, out var a, out var b) ? (a + b) / 1e4 : 0; double busyAt; readonly Dictionary<string, double> work = new Dictionary<string, double>();
+        void Took(string what, double from) { double ms = clock.Elapsed.TotalMilliseconds - from; times.TryGetValue(what, out var w); if (ms > 60 && ms > w.Ever) work[what] = Math.Min(ms, Worked() - busyAt); times[what] = (Math.Max(w.Most, ms), Math.Max(w.Ever, ms), w.Long + (ms > 20 ? 1 : 0)); }
         // (and how evenly frames follow one another while somebody has a hand on it: only for Watch)
         readonly List<double> gaps = new List<double>(); double drew = -1e9, worst; string why = ""; bool watched;
         void Gap(double t) { if (watched && t - hand < 1200 && t - drew < 200) gaps.Add(t - drew); drew = t; }
         string Even() { if (gaps.Count < 5) return ""; gaps.Sort(); var s = $"a frame every {gaps.Average():0.0} (half under {gaps[gaps.Count / 2]:0.0}, 95 in 100 under {gaps[gaps.Count * 95 / 100]:0.0}, most {gaps[gaps.Count - 1]:0.0}), "; gaps.Clear(); s += "the longest " + why + "; "; worst = 0; why = ""; return s; }
-        string Slow(bool lately) { var s = string.Join(", ", times.Select(x => $"{x.Key} {(lately ? x.Value.Most : x.Value.Ever):0.0}{(x.Value.Long > 0 ? $" ({x.Value.Long} over 20)" : "")}")); if (lately) foreach (var k in times.Keys.ToList()) times[k] = (0, times[k].Ever, times[k].Long); return s; }
+        string Slow(bool lately) { var s = string.Join(", ", times.Select(x => $"{x.Key} {(lately ? x.Value.Most : x.Value.Ever):0.0}{(x.Value.Long > 0 ? $" ({x.Value.Long} over 20)" : "")}{(!lately && work.TryGetValue(x.Key, out var d) ? $" [{d:0} of it work]" : "")}")); if (lately) foreach (var k in times.Keys.ToList()) times[k] = (0, times[k].Ever, times[k].Long); return s; }
         // (for finding out what it takes: a line every five seconds)
         public void Watch() { watched = true; var w = new Timer { Interval = 5000 }; w.Tick += (_, __) => { using (var p = Process.GetCurrentProcess()) Console.WriteLine($"{T} private {p.PrivateMemorySize64 / 1048576} set {p.WorkingSet64 / 1048576} net {GC.GetTotalMemory(false) / 1048576} cpu {p.TotalProcessorTime.TotalSeconds:0.0} frames {frames} | {painter.Held} | ms: {Even()}{Slow(true)} | {js.Heap()} {js.String("app.memory()")}"); }; w.Start(); }
         int frames;
@@ -234,10 +238,18 @@ namespace LiveCabin
         {
             var at = head.Where("more"); if (at == null) return; open?.Dispose(); open = new Menu(); foreach (var m in menu) open.Add(Made.At(m, 0), Made.At(m, 1), Made.At(m, 2), Press); open.Show(at, new Point(at.Width, at.Height + Look.S(4)), ToolStripDropDownDirection.BelowLeft);
         }
+        // What this version wrote down, each thing once with how often and when; and of those before it, which may long have been put right, only how many
+        static string Faults(string all)
+        {
+            var list = System.Text.RegularExpressions.Regex.Split(all, @"(?m)^(?=\d{4}-\d\d-\d\d \d\d:\d\d:\d\d )").Where(x => x.Length > 20).Select(x => { var n = x.IndexOf('\n'); var top = (n < 0 ? x : x.Substring(0, n)).Trim(); return (At: top.Substring(0, Math.Min(19, top.Length)), Of: top.Length > 20 ? top.Substring(20).Split(' ')[0] : "", What: n < 0 ? "" : x.Substring(n).Trim()); }).ToList();
+            var now = list.Where(x => x.Of == Updater.Current.ToString()).ToList(); int old = list.Count - now.Count;
+            var s = string.Join("\n\n", now.GroupBy(x => x.What).OrderByDescending(g => g.Last().At).Select(g => (g.Count() > 1 ? $"{g.Count()} times, from {g.First().At} to {g.Last().At}" : g.First().At) + "\n" + g.Key)); if (s.Length > 6000) s = s.Substring(0, 6000) + "…";
+            return (s == "" ? "none in this version" : s) + (old > 0 ? $"\n\n({old} from versions before this one left out)" : "");
+        }
         // (without the name of whoever's PC it is, which is in the paths)
         string Report(string cabin)
         {
-            string wrong = "none"; try { var f = Path.Combine(Program.Folder, "errors.txt"); if (File.Exists(f)) { var all = File.ReadAllText(f); wrong = all.Length > 6000 ? "…" + all.Substring(all.Length - 6000) : all; } } catch (Exception) { }
+            string wrong = "none"; try { var f = Path.Combine(Program.Folder, "errors.txt"); if (File.Exists(f)) { var all = File.ReadAllText(f); wrong = Faults(all); } } catch (Exception) { }
             string windows = ""; try { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) windows = $"{k.GetValue("DisplayVersion")} {k.GetValue("CurrentBuild")}"; } catch (Exception) { }
             long mb = 0; try { using (var p = Process.GetCurrentProcess()) mb = p.PrivateMemorySize64 / 1048576; } catch (Exception) { }
             var s = $"Live Cabin {Updater.Current}\nWindows {windows}, {Look.Scale * 100:0}%, {Screen.AllScreens.Length} screens\n{cabin}\nRunning for {clock.Elapsed.TotalMinutes:0} minutes, {mb} MB, {frames} frames\nLongest, ms: {Slow(false)}\n\nErrors:\n{wrong.Trim()}";

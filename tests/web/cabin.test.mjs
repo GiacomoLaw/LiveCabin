@@ -521,7 +521,8 @@ test("a long flight has its night: served by hand at the front, lights and blind
       if (S.secure) assert.ok(!q.resting && !S.crew.some((c) => c.hidden));
     }
     console.log(layout_, "most asleep in the night", night, "after it", day, "crew resting", resting, "by hand", String(S.fine.done), "trolleys", String(S.done));
-    assert.equal(S.stage, "empty"); assert.deepEqual(S.fine.done, ["drinks", "dinner", "after", "brunch"]); assert.ok(night > 65 && day < 45 && resting == S.crew.length / 2);
+    assert.equal(S.stage, "empty"); assert.deepEqual(S.fine.done, ["drinks", "dinner", "after", "brunch"]); // (it is the afternoon for those on board, who slept two hours of such a flight where it was measured: sleep.test.mjs)
+    assert.ok(night > 30 && night < 90 && day < 45 && resting == S.crew.length / 2);
     // (on average about 85 in a hundred, and from 80 to 100 from one flight to the next)
     assert.ok(hand.filter((p) => p.had.length >= 4).length > hand.length * 0.72);
     if (L.suites) assert.ok(S.people.some((p) => p.bed == "made"));
@@ -566,7 +567,7 @@ test("boarding is by group, and trolleys come from a galley one behind the other
 });
 
 test("every other aircraft has the seats it should, none over another or in an aisle, and flies from gate to gate and on again", () => {
-  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, cx321: 202, a321: 184, a321eco: 220, e135: 37, link135: 37, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, b762: 216, ly762: 189, b763: 236, a346: 317, a320: 150, b747: 369, jal747: 286, b772: 305, b77w: 368, ib346: 346, a339: 287, sb339: 291, cx346: 288, cx77w: 294, sq77w: 264, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
+  const SEATS = { ba319: 143, a319: 124, a319eco: 150, ba321: 218, cx321: 202, a321: 184, a321eco: 220, e135: 37, link135: 37, e145: 50, e170: 72, e175: 78, e175two: 76, e190: 98, e195: 116, cv990: 121, sr990: 107, aa990: 99, b762: 216, ly762: 189, b763: 236, a346: 317, a320: 150, b747: 369, jal747: 286, b772: 305, b77w: 368, ib346: 346, a339: 287, sb339: 291, cx346: 288, cx77w: 294, sq77w: 264, ana77w: 212, ana773: 514, jal77w: 244, jal773: 500 };
   for (const [id, n] of Object.entries(SEATS)) {
     const L = layout(id), at = new Set(L.seats.map((s) => s.id)), rows = {};
     // (British Airways' middle seats kept free in Club are there, but not for sale)
@@ -746,7 +747,7 @@ test("few sleep in the middle of the day, and most of them through the night", (
   };
   const noon = at("a320", 136, 120, 13, 30, 90), day = at("cx77w", 250, 130, 14, 40, 95), night = at("jal77w", 220, 720, 21.5, 200, 480);
   console.log("asleep: two hours after lunch", noon[0], "% and", day[0], "%, overnight", night[0], "%, beds", night[1]);
-  assert.ok(noon[0] < 12 && day[0] < 12 && day[1] == 0 && night[0] > 50 && night[0] < 82 && night[1] > 15);
+  assert.ok(noon[0] < 12 && day[0] < 12 && day[1] == 0 && night[0] > 42 && night[0] < 75 && night[1] > 15);
 });
 
 test("nobody under six goes anywhere alone, and everybody upstairs in a 747 gets there and back", () => {

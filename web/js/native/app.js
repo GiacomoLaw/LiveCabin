@@ -38,6 +38,7 @@ const AIRCRAFT = {
   e175: { name: "Embraer 175", most: [120, 1500], pax: 67, cargo: 200, icao: /^E175$|^E75/, loose: true },
   e190: { name: "Embraer 190", most: [150, 2000], pax: 84, cargo: 300, icao: /^E190$|^E290$/, loose: true },
   e195: { name: "Embraer 195", most: [180, 2200], pax: 100, cargo: 300, icao: /^E195$|^E295$/, loose: true },
+  cv990: { name: "Convair 990A", most: [190, 4000], pax: 92, cargo: 600, icao: /^CV?-?990?/, loose: true },
   b762: { name: "Boeing 767-200", most: [330, 11000], pax: 185, cargo: 3500, icao: /^B762/, wide: true },
   b763: { name: "Boeing 767-300", most: [420, 14000], pax: 205, cargo: 5000, icao: /^B76/, wide: true },
   a346: { name: "Airbus A340-600", most: [560, 24000], pax: 275, cargo: 9000, icao: /^A34/, wide: true },
@@ -125,7 +126,7 @@ function pause() {
 
 // ---------- sound ----------
 // (whoever is in charge of the cabin speaks for the crew, and the captain for the flight deck)
-const voiceOf = (deck) => { const him = HIM.has(S.crew[0]?.name.split(" ")[0]); return [cast({ deck, him, us: S.cfg.layout == "rp747", seed: S.luck }), deck ? "deck" : him ? "him" : "her"]; };
+const voiceOf = (deck) => { const him = HIM.has(S.crew[0]?.name.split(" ")[0]); return [cast({ deck, him, us: ["rp747", "aa990"].includes(S.cfg.layout), seed: S.luck }), deck ? "deck" : him ? "him" : "her"]; };
 function speak(e) { if (prefs.sound && S) { const [voice, plain] = voiceOf(e.deck); tell("speak", JSON.stringify({ voice, plain, text: e.text, parts: sentences(e.text) })); } }
 // everything that can be said on this flight is made into sound before it leaves, and again only when it is another one (src/App/Voice.cs)
 let voiced = "", making = "";
@@ -457,14 +458,18 @@ function pressed(k) {
 }
 
 // ---------- for the app ----------
-const was = {};
+const was = {}, faults = new Map();
+// (once each, and not thousands of times)
+const fault = (globalThis.fault = (what, e) => { const n = (faults.get(what) || 0) + 1; faults.set(what, n); if (n < 4) tell("fault", `${what}: ${e?.stack || e}`); });
 globalThis.app = {
   buffer: () => buffer, strings: () => JSON.stringify(strings), styles: () => wrap("", [0, 0, 1, 1], 1).match(/<style>(.*?)<\/style>/s)[1], defs: () => DEFS,
   start(t, saved, kept) {
     host.time = last = t; try { Object.assign(prefs, saved ? JSON.parse(saved) : {}); } catch {} Object.assign(form, prefs.form); keepPrefs({ standard: true, moved: true }); if (!LAYOUTS[form.layout]) form.layout = "a320"; tell("ontop", prefs.ontop ? "1" : "");
     let k = null; try { k = kept ? JSON.parse(kept) : null; } catch {}
     // (should it not carry over from the version before, the same flight with a new cabin, which joins it wherever it is)
-    if (k?.S && Date.now() - k.at < 12 * 36e5) { start(k.flight, false, resume(k.S)); if (k.demo) { demo = { ...k.demo, at: Date.now() }; putBy(null); } } else loadAirports();
+    // (and one that is damaged is given up, as the app would otherwise never open again)
+    if (k?.S && Date.now() - k.at < 12 * 36e5) try { start(k.flight, false, resume(k.S)); action(S); summary(S); if (k.demo) { demo = { ...k.demo, at: Date.now() }; putBy(null); } return; } catch (e) { fault("the flight that was kept", e); S = demo = flight = picked = null; putBy(null); }
+    loadAirports();
   },
   // a frame: gives how long to wait for the next, in milliseconds, or less than nothing where there was nothing new to draw
   frame(t, w, h, strip, dpi, every = 16.7, took = 0) {

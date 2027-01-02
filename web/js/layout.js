@@ -276,7 +276,7 @@ function ways(L) {
 // The aircraft people smoked on, and how much of each class at the back of it. In the 767-200 it is what TWA printed on its seat map: one row of three in
 // First, 11 to 14 of the nine numbers in Ambassador Class, and 30 to 37 of the twenty in Coach. For the A320 British Airways' map of March 1992 only says
 // that it "will generally be permitted in seat rows at the rear of each cabin": here the last third
-const SMOKED = { b747: () => 0, b762: (cls, n) => (cls == "eco" ? 0.4 : n < 4 ? 0.34 : 0.45), a320: () => 0.34 };
+const SMOKED = { b747: () => 0, cv990: (cls) => (cls == "eco" ? 0.4 : 0.34), b762: (cls, n) => (cls == "eco" ? 0.4 : n < 4 ? 0.34 : 0.45), a320: () => 0.34 };
 export const smokable = (id) => (LAYOUTS[id]?.aircraft || "a320") in SMOKED;
 export function layout(id = FIRST, smoking = false) {
   if (!LAYOUTS[id]) id = FIRST;
