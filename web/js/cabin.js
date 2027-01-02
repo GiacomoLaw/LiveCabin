@@ -16,7 +16,7 @@ import { armed, closeNow, disarm, DOORS, eventStep, goneAround, holdBack, maySta
 import { between, crewOf, passengers, pick, rnd } from "./people.js";
 import { aboardStep, apart, briefing, broughtBack, chatWith, eats, endBriefing, forTheNight, litterRound, settledIt } from "./aboard.js";
 import { hurried, hurryOff, memberships, membersStep, packGiven, staysPut, tellOfThem } from "./members.js";
-import { comingTo, deep, dropOff, early, heard, leans, LEANS, settledIn, sleeps, sleepStep } from "./sleep.js";
+import { comingTo, deep, dropOff, early, heard, leans, LEANS, settledIn, sleeps, sleepStep, soundly, spell, tired } from "./sleep.js";
 import { cotFitted, cotStep, seatBabies } from "./cots.js";
 import { flightCrew, pilotStep } from "./pilots.js";
 import { tripLikes, tripSays } from "./trips.js";
@@ -398,8 +398,8 @@ function relax(S, p) {
   if (trip) p.roamed = S.t + 50 * MIN;
   if (trip) return void wander(S, p, s, trip);
   // asleep for the night, people wake now and then, turn over and are off again
-  if (p.k == "sleep" && !(p.on?.left > 60) && nightly(S) && !low && S.toGo > 75 && rnd(S) < 0.65) {
-    Object.assign(p, { on: { k: "sleep", act: words(S, p, "sleep", []), left: between(S, 35, 110) * MIN, begun: 2 }, k: "rest", act: pick(S, ["Turning over", "Trying to get comfortable", "Awake for a moment, looking at the time"]), left: between(S, 0.7, 5) * MIN });
+  if (p.k == "sleep" && !(p.on?.left > 60) && nightly(S) && !low && S.toGo > 75 && tired(S, p) && rnd(S) < 0.45 + 0.35 * soundly(s)) {
+    Object.assign(p, { on: { k: "sleep", act: words(S, p, "sleep", []), left: spell(S, s, 0.7) * MIN, begun: 2 }, k: "rest", act: pick(S, ["Turning over", "Trying to get comfortable", "Awake for a moment, looking at the time"]), left: between(S, 0.7, 5) * MIN });
     return;
   }
   // (it takes a while to fall asleep, and a while to come to)
@@ -420,7 +420,7 @@ function relax(S, p) {
     return;
   }
   p.short = false;
-  const k = choice(S, p, s, PASTIMES.map((x) => x[0]).filter((k) => !BRIEF[k])) || "rest", [from, to] = k == "sleep" ? (nightly(S) ? (small(S) || S.total > 420 ? [50, 170] : [30, 90]) : S.stage == "cruise" || S.stage == "climb" ? (S.total > 300 ? [20, 70] : [10, 36]) : [6, 18]) : SPELL[k], mins = between(S, from, to);
+  const k = choice(S, p, s, PASTIMES.map((x) => x[0]).filter((k) => !BRIEF[k])) || "rest", [from, to] = k == "sleep" ? (nightly(S) ? [0, 0] : S.stage == "cruise" || S.stage == "climb" ? (S.total > 300 ? [20, 70] : [10, 36]) : [6, 18]) : SPELL[k], mins = k == "sleep" && nightly(S) ? spell(S, s, small(S) || S.total > 420 ? 1 : 0.55) : between(S, from, to);
   p.on = null;
   if (k == "talk") {
     if (chat(S, p, s, mins * MIN)) return;
@@ -447,12 +447,12 @@ const DOZE = [[0, 52], [3, 60], [5, 46], [6, 27], [7, 17], [8.5, 9], [10, 4], [1
 export function dozing(S) {
   const b = bodyOf(S), i = Math.max(1, DOZE.findIndex((x) => b < x[0])), [h0, v0] = DOZE[i - 1], [h1, v1] = DOZE[i] || DOZE.at(-1), T = S.total || 95;
   let n = v0 + ((v1 - v0) * (b - h0)) / (h1 - h0 || 1);
-  if (n < 20) n *= T > 540 ? 3 : T > 300 ? 2.4 : T < 75 ? 0.6 : 1; else if (T < 100) n *= 0.7;
-  if (S.hush && !S.wake) n = small(S) || b > 20 || b < 7 ? 74 : Math.max(n, 34);
+  if (n < 20) n *= T > 540 ? 2.2 : T > 300 ? 2 : T < 75 ? 0.6 : 1; else if (T < 100) n *= 0.7;
+  if (S.hush && !S.wake) n = small(S) || b > 20 || b < 7 ? 82 : Math.max(n, 22);
   return n * (S.wake ? 0.2 : 1) * (UP.includes(S.stage) ? (S.toGo < 25 ? 0.2 : S.toGo < 45 ? 0.55 : 1) : 0.4);
 }
 // (looked at every few seconds, not for each of them)
-const asleepShare = (S) => { if (!(S.t - (S.napAt ?? -99) < 5)) { S.napAt = S.t; S.naps = (S.people.filter((p) => p.k == "sleep" || p.on?.k == "sleep").length / Math.max(1, S.people.length)) * 100; } return S.naps; };
+const asleepShare = (S, cls) => { if (!(S.t - (S.napAt ?? -99) < 5) || typeof S.naps != "object") { S.napAt = S.t; const L = L_(S), n = {}; for (const p of S.people) for (const c of ["all", L.byId[p.seat]?.cls]) { const x = (n[c] ||= [0, 0]); x[1]++; if (p.k == "sleep" || p.on?.k == "sleep") x[0]++; } S.naps = Object.fromEntries(Object.entries(n).map(([c, [a, b]]) => [c, (a / b) * 100])); } return S.naps[cls] ?? 0; };
 // whether something can be done just now
 const may = (S, p, k) => !((S.low || !UP.includes(S.stage) || S.secure) && !QUIET.includes(k)) && !(period(S) && (MODERN.includes(k) || (k == "film" && !showing(S)))) && !(k == "sleep" && (p.noise > S.t || p.awake > S.t));
 // what each is fond of, which stays the same for the whole flight
@@ -469,8 +469,8 @@ function choice(S, p, s, keys) {
     // by the clock where they are; not before the meal on a long flight, and hardly any more once it is nearly there
     if (k == "sleep") {
       // (no more of them than there would be at this time; but the smallest sleep when they like)
-      const in_ = settledIn(S, p), want = S.airAt == null ? early(S) : dozing(S) * in_, tot = p.child && p.age < 4;
-      w *= !in_ ? 0 : tot ? 1.6 : asleepShare(S) >= want ? 0 : Math.max(0.35, Math.min(6, want * 0.1)) * (p.child ? 0.7 : 1) * sleeps(S, p) * (s.window ? 1.25 : 1) * (fed ? 1 : 0.4);
+      const in_ = settledIn(S, p), want = S.airAt == null ? early(S) : dozing(S) * in_ * soundly(s), tot = p.child && p.age < 4;
+      w *= !in_ ? 0 : tot ? 1.6 : asleepShare(S, S.airAt == null ? "all" : s.cls) >= want ? 0 : Math.max(0.35, Math.min(6, want * 0.1)) * (p.child ? 0.7 : 1) * sleeps(S, p) * (s.window ? 1.25 : 1) * (fed ? 1 : 0.4);
     }
     if (k == "laptop") w *= p.child ? 0 : p.kind == "work" ? (nightly(S) ? 1.5 : 5) : 0.5;
     // the screen in front, on a long flight; on a short one there is only what they brought, and no time for a whole film

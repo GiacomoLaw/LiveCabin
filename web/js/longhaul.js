@@ -1,5 +1,6 @@
 // What makes a long flight long: First and Club served by hand from the galley, course by course, and beds made up for them; the lights and the
 // blinds down once everyone has eaten, half of the crew at a time off to rest, and the lights slowly up again before the last meal.
+import { soundly } from "./sleep.js";
 import { reelStep, shade, showing } from "./reel.js";
 import { airlineOf } from "./airlines.js";
 import { ranOut, tally } from "./review.js";
@@ -172,7 +173,7 @@ export function nightStep(S, dt, env) {
     S.wake = S.t;
     say(S, "The lights come up slowly", "mark");
     // they wake in their own time over the next twenty minutes, some of them not until the meal
-    for (const p of S.people) if (p.k == "sleep" && rnd(S) < 0.7) { p.on = null; p.left = Math.min(p.left, between(S, 1, 20) * MIN); }
+    for (const p of S.people) if (p.k == "sleep" && rnd(S) < (soundly(seatOf(S, p)) > 0.9 ? 0.35 : 0.7)) { p.on = null; p.left = Math.min(p.left, between(S, 1, 20) * MIN); }
     backToWork(S);
   }
   if (asleepNow(S)) rest(S, env);
