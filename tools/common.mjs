@@ -5,7 +5,7 @@ export const VOICES = Object.values(CAST).flatMap((c) => Object.values(c).flat()
 export function common(voice) {
   const us = CAST.us.her.includes(voice) || CAST.us.him.includes(voice), all = new Set();
   for (const layout of Object.keys(LAYOUTS)) for (const smoking of smokable(layout) ? [true, false] : [false]) for (const service of ["full", "budget"]) {
-    if ((layout == "rp747") != us) continue;
+    if (["rp747", "aa990"].includes(layout) != us) continue;
     const of = (to, seed) => { const S = create({ layout, smoking, service, to, pax: 5, dep: "EGLL", from: "London", cargo: 0, seed }, 0); S.alts = [to + " Two"]; S.crew[0].name = to + " Smith"; return [50, 100, ...Array.from({ length: 12 }, (_, i) => 160 + i * 80)].flatMap((m) => lines(S, m).map(([t]) => t)); };
     const other = new Set(of("Oslo", 2)); for (const t of of("Rome", 1)) if (other.has(t)) all.add(t);
   }
