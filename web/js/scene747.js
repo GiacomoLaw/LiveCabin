@@ -29,6 +29,11 @@ export const shape = (first, [a, b]) => {
     ${fill(-17, -h - 1, f + 18, first ? 8 : 5.5, 2.6, b, st)}${fill(-17, h - (first ? 7 : 4.5), f + 18, first ? 8 : 5.5, 2.6, b, st)}`;
 };
 export const back = (first, [a, b]) => { const h = first ? 30 : 24.5; return `<path d="M-19 ${-h + 3}Q-33 ${-h + 4} -34 ${-h + 13}V${h - 13}Q-33 ${h - 4} -19 ${h - 3}Q-11 ${h - 6} -11 ${h - 12}V${-h + 12}Q-11 ${-h + 6} -19 ${-h + 3}Z" fill="${a}" stroke="#0008"/>${fill(-31, -12, 12, 24, 5, "#efe9dc", ' stroke="#0004"')}`; };
+// A seat in First that goes back until it is nearly flat: what is between the back and the seat then, and what comes up for the legs; and the blanket over
+// somebody asleep in one. Both as the one who sits there faces
+export const DEEP = [-52, -32, 124, 64];
+export const deepSeat = ([a, b]) => `${fill(-50, -25, 40, 50, 5, a, ' stroke="#0006"')}<path d="M-46 -22H-14M-46 22H-14" stroke="#fff" stroke-opacity=".16"/>${fill(22, -21, 36, 42, 7, b, ' stroke="#0007"')}${fill(25, -18, 30, 36, 5, a, ' stroke="#0003"')}<path d="M35 -16V16M45 -16V16" stroke="#0002" stroke-width="1.500"/>`;
+export const rug = (c) => `<path d="M4 -21Q0 0 4 21H36Q50 19 60 15V-15Q50 -19 36 -21Z" fill="${c}" stroke="#0005"/><path d="M4 -21Q0 0 4 21L13 21Q8 0 13 -21Z" fill="#fff" fill-opacity=".28"/><path d="M25 -14Q35 -3 30 12M43 -12Q50 0 45 11" fill="none" stroke="#0002" stroke-width="2"/>`;
 // the back of a seat by itself, for one that is reclined
 export const seatBack747 = (first, cloth) => `<g transform="rotate(180)"><path d="M-18 ${first ? -30 : -24.5}Q-36 ${first ? -30 : -24.5} -37 0Q-36 ${first ? 30 : 24.5} -18 ${first ? 30 : 24.5}Z" fill="${CLOTH[cloth][1]}"/>${back(first, CLOTH[cloth])}</g>`;
 

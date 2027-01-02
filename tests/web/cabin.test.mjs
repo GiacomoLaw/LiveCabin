@@ -888,9 +888,10 @@ test("a toilet is only taken by somebody who is there, and nobody waits while on
     for (let m = 0; m < 300; m += 1 / 30) {
       step(S, 2, env(m)); const a = action(S); if (a?.[0]) press(S, a[0]); if (S.stage != "cruise") continue;
       for (const l of L.lavs) { const p = S.lavs[l.id] && S.people[+S.lavs[l.id].slice(1)]; if (p && !p.hidden) { took[l.id] = (took[l.id] || 0) + 2; long = Math.max(long, took[l.id]); } else { if (took[l.id]) visits++; took[l.id] = 0; } }
-      for (const p of S.people) if (p.act == "Waiting for the lavatory" && L.lavs.some((l) => (l.bank || l.id) == p.to && !S.lavs[l.id])) idle += 2;
+      for (const p of S.people) if (p.act == "Waiting for the lavatory" && L.lavs.some((l) => (l.bank || l.id) == p.to && !S.lavs[l.id])) { p.idle_ = (p.idle_ || 0) + 2; idle = Math.max(idle, p.idle_); } else p.idle_ = 0;
     }
-    console.log(id, "visits", visits, "longest locked and empty", long, "s, waiting with one free", idle, "s"); assert.ok(visits > 40 && long < 45 && idle < 30);
+    console.log(id, "visits", visits, "longest locked and empty", long, "s, longest wait with one free", idle, "s"); assert.ok(visits > 40 && long < 45);
+    assert.ok(idle <= 2, `${id}: somebody waited ${idle} s with one free`); // (one step: whoever was in it has only just come out)
   }
 });
 

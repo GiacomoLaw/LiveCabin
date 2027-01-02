@@ -158,7 +158,8 @@ function b747(id, smoking) {
       if (above(x)) return 305;
       const k = a ? 2 : 1; if (x <= 1700) return AT[0][k] + (a ? nose(x) : -nose(x)); if (x >= AT[3][0]) return AT[3][k];
       const i = AT.findIndex((q) => x < q[0]), p = AT[i - 1], q = AT[i]; return p[k] + ((q[k] - p[k]) * (x - p[0])) / (q[0] - p[0]);
-    }, fixed = jal ? [4, 7, 8, 18, 23, 53, 84] : std ? [4, 7, 16, 23, 36, 51, 53, 84] : [4, 7, 25, 36, 40, 51, 53];
+    }, // (all of First goes back, the last of its rows too: there is room behind each)
+    fixed = jal ? [18, 23, 53, 84] : std ? [16, 23, 36, 51, 53, 84] : [25, 36, 40, 51, 53];
   const smokes = jal ? { first: [7, 8], biz: [20, 23], eco: [50, 53] } : std ? { first: [4, 4], biz: [14, 16], eco: [47, 53] } : { first: [6, 7], biz: [23, 25], eco: [47, 53] }, add = (n, x, cls, list) => {
     const [s0, s1] = smokes[cls]; rows.push({ n, x, cls, exit: false, fixed: fixed.includes(n) });
     for (const [l, y0, a, blk] of list) { const y = y0 + (blk == "L" ? -nose(x) : blk == "R" ? nose(x) : 0) * (cls == "first" ? 1 : 0); seats.push({ id: n + l, row: n, l, x, y, cls, exit: false, fixed: fixed.includes(n), a, side: y > ay(a, x) ? 1 : -1, blk, smoke: Boolean(smoking) && n >= s0 && n <= s1, window: l == "A" || l == (cls == "first" ? "F" : cls == "biz" ? "H" : "K"), aisle: false, middle: false, bank: [] }); }

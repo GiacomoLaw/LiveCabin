@@ -9,6 +9,7 @@ const shapeOf = (L) => (L.lines ||= (() => { const half = halfOf(L.frame), twin 
 const big = (s) => ["first", "biz"].includes(s.cls), cloth = (L, cls) => CLOTH[L.cloth[cls]], scale = (s) => s.sp / (big(s) ? 63 : 50);
 export const insideBuilt = (L) => shapeOf(L).body(14, L.LEN - 6, 13);
 export const windowsBuilt = (L) => windowsAt(L, shapeOf(L).half, L.W / 2, L.frame.start + 90, L.LEN - (L.aisles > 1 ? 230 : 160), 52);
+export const clothBuilt = (L, s) => cloth(L, s.cls);
 export const backBuilt = (L, s) => { const c = cloth(L, s.cls), b = big(s), h = b ? 30 : 24.5; return `<g transform="rotate(180) scale(1 ${scale(s)})"><path d="M-18 ${-h}Q-36 ${-h} -37 0Q-36 ${h} -18 ${h}Z" fill="${c[1]}"/>${back(b, c)}</g>`; };
 
 const dial = (x, y) => fill(x - 6, y - 9, 12, 18, 2, "#0c1118", ' stroke="#59616e" stroke-width=".8"') + line(`M${x} ${y - 5}V${y + 5}`, "#6fb7d8", 1.2);

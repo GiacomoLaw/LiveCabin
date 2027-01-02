@@ -6,11 +6,12 @@ import { COT, cot, cotLook, babySeat, grow, heldChild, heldLook, lapBaby, lapLoo
 import { FIGURES } from "./art.js";
 import { L_, period } from "./cabin.js";
 import { compsOf, DOLLY, sides } from "./hold.js";
-import { clothOf, crewPan, deck747, hold747, inside747, insideUpper, seatBack747, upper747, windows747 } from "./scene747.js";
+import { CLOTH, clothOf, crewPan, DEEP, deepSeat, deck747, hold747, inside747, insideUpper, rug, seatBack747, upper747, windows747 } from "./scene747.js";
 import { BED, bed, cloth777, deck777, duvet, hold777, inside777, seatBack777, windows777 } from "./scene777.js";
 import { blinds } from "./longhaul.js";
 import { showing } from "./reel.js";
-import { backBuilt, deckBuilt, holdBuilt, insideBuilt, windowsBuilt } from "./scenefleet.js";
+import { backBuilt, deckBuilt, holdBuilt, insideBuilt, windowsBuilt, clothBuilt } from "./scenefleet.js";
+import { deep } from "./sleep.js";
 import { clearOut, Still } from "./still.js";
 import { dye, cabinScene, holdScene, windows320, wrap, seatBack } from "./scene.js";
 
@@ -381,6 +382,8 @@ function outline(c, view, f, W) { c.strokeStyle = "#f0a65a"; c.lineWidth = 2.5 /
 // Draws the cabin into a canvas. view: { x, y, k } is the middle of what is shown and how many pixels a centimetre is
 // Whoever is in a seat is part of the still picture too, and only drawn again when they do something else or move a little, a few of them a
 // frame, so that a full cabin costs no more than an empty one
+// (what comes out from under a seat, as far as it has come)
+const part = (c, p, img, far) => { if (img) { c.save(); c.translate(p.x, p.y); c.rotate((p.rot * Math.PI) / 180); c.translate((far - 1) * 24, 0); put(c, img, DEEP); c.restore(); } };
 // bit by bit: into a picture that nobody sees yet, a strip or two with every frame. Gives how many are left
 function seats(still, S, L, t, seen, calm, hold = false, bits = 0) {
   // (a few times a second, all at once: touching the picture is what costs. Whoever is not in it yet, or has got up, does not wait for that)
@@ -389,7 +392,9 @@ function seats(still, S, L, t, seen, calm, hold = false, bits = 0) {
   let few = 24;
   const backOf = (o) => picture(`back ${L.built || L.aircraft == "b747" || L.dye ? L.id : L.kin || L.aircraft} ${o.cls}|${px}`, () => (L.built ? backBuilt(L, o) : L.suites ? seatBack777(o.cls) : L.aircraft == "b747" ? seatBack747(o.cls != "eco", clothOf(o)) : L.dye ? dye(L.dye[o.cls == "biz" ? "biz" : "eco"], seatBack(o.cls == "biz")) : seatBack(o.cls == "biz")), BACK, px);
   // (beds are only there once their pictures are)
-  const made = (L.suites || L.beds) && Boolean(picture(`bed|${px}`, bed, BED, px) && picture(`duvet|${px}`, duvet, BED, px)), flat = (p) => made && (p.k == "sleep" || p.k == "bed") && p.tilt > 0;
+  const made = (L.suites || L.beds) && Boolean(picture(`bed|${px}`, bed, BED, px) && picture(`duvet|${px}`, duvet, BED, px)), flat = (p) => p.tilt > 0 && ((made && (p.k == "sleep" || p.k == "bed")) || deep(L.byId[p.seat]));
+  // (one in First from before there were beds, which goes back until it is nearly flat)
+  const under = (o) => picture(`deep ${L.id}|${px}`, () => deepSeat(L.built ? clothBuilt(L, o) : CLOTH[clothOf(o)]), DEEP, px), over = (p) => { const n = +p.id.slice(1) % 3; return picture(`rug ${n}|${px}`, () => rug(["#8c6a5c", "#5d6f88", "#a39a86"][n]), DEEP, px); };
   for (const p of S.people) {
     const was = men.get(p.id); if (!due && (was ? p.st == "seat" && !p.hidden : p.st != "seat")) continue;
     const on = p.st == "seat" && !p.hidden && p.x > still.x0 - 60 && p.x < still.x1 + 60 && t - facing(p, t).since > SETTLE;
@@ -410,8 +415,10 @@ function seats(still, S, L, t, seen, calm, hold = false, bits = 0) {
     // From the tail forward, so that a back that is reclined, a little further aft, goes over the table of whoever sits behind it
     for (let i = list.length - 1; i >= 0; i--) {
       const { p, f, tilt } = list[i], o = L.byId[p.seat], img = tilt > 0 && !o.suite && backOf(o);
-      if (img) { c.save(); c.translate(p.x + tilt * 10, p.y); put(c, img, BACK); c.restore(); }
-      person(c, p, t, px, close, f, p.rot, tilt);
+      const low = tilt > 0 && deep(o); if (low) part(c, p, under(o), tilt);
+      if (img) { c.save(); c.translate(p.x + tilt * (low ? 18 : 10), p.y); put(c, img, BACK); c.restore(); }
+      person(c, p, t, px, close, f, p.rot, low ? tilt * 1.8 : tilt);
+      if (low && p.k == "sleep" && !p.child) part(c, p, over(p), tilt);
       if (tilt > 0 && p.k == "sleep" && o.suite) turned(c, p, picture(`duvet|${px}`, duvet, BED, px), BED, o.slim);
     }
   };

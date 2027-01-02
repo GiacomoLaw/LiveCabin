@@ -228,7 +228,7 @@ export function build(id) {
           letters.forEach((l, i2) => { let y = A.at[l] + (q == 0 || (q == 1 && !i2) ? -aside : aside); if (short) y = q == 0 ? W - EDGE - 4 - A.sp * (i2 + 0.5) : EDGE + 4 + A.sp * (letters.length - i2 - 0.5); list.push([l, y, q, last]); });
         });
         const facing = { A: 180 - p.turn, D: 180 + p.turn, G: 180 - p.turn, K: 180 + p.turn }, back = p.room && n % 2 == 1, here = p.stag ? list.filter(([l]) => (n % 2 ? "ADHL" : "CEGJ").includes(l)) : p.room ? list.filter(([l]) => (back ? "AEFK" : "CDGH").includes(l)) : list;
-        rows.push({ n, x: cx, cls: p.cls, exit: Boolean(p.exit?.includes(n)), fixed: j == p.r[1] - p.r[0] && !C.beds?.includes(p.cls) });
+        rows.push({ n, x: cx, cls: p.cls, exit: Boolean(p.exit?.includes(n)), fixed: j == p.r[1] - p.r[0] && p.cls != "first" && !C.beds?.includes(p.cls) });
         for (const [l, y0, q, last] of here) {
           const left = q == 0, right = last, a = twin ? (left ? 0 : right ? 1 : y0 >= MID - 1 ? 0 : 1) : 0, y = y0 - (left ? 1 : right ? -1 : 0) * taper(cx);
           seats.push({ id: n + l, row: n, l, x: cx + (p.turn && (left || right) ? 42 : 0), y, cls: p.cls, exit: rows.at(-1).exit, fixed: rows.at(-1).fixed, a, side: y > A.ay[a] ? 1 : -1, blk: left ? "L" : right ? "R" : "M" + a, rot: p.turn ? facing[l] : back ? 0 : 180, suite: Boolean(C.beds?.includes(p.cls)), ...(p.solo ? { shelf: (q == 0 || (q == 1 && y0 > MID) ? 1 : -1) * (n % 2 == p.solo % 2 ? 1 : -1) } : {}), slim: p.stag ? 0.8 : p.wide || 1, sp: A.sp, window: l == base[0][0] || l == base.at(-1).at(-1), aisle: false, middle: false, bank: [] });
